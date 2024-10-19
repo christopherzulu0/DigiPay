@@ -1,0 +1,51 @@
+import { NextResponse } from 'next/server';
+import { PrismaClient } from '@prisma/client';
+
+const prisma = new PrismaClient();
+
+// READ: Get a single bank account by ID
+export async function GET(request: Request, { params }: { params: { id: string } }) {
+  try {
+    const bankAccount = await prisma.bankAccount.findUnique({
+      where: { id: parseInt(params.id) },
+      include: { user: true },
+    });
+    if (!bankAccount) {
+      return NextResponse.json({ error: 'Bank account not found' }, { status: 404 });
+    }
+    return NextResponse.json(bankAccount);
+  } catch (error) {
+    return NextResponse.json({ error: 'Error fetching bank account' }, { status: 500 });
+  }
+}
+
+// UPDATE: Update a bank account by ID
+export async function PUT(request: Request, { params }: { params: { id: string } }) {
+  try {
+    const body = await request.json();
+    const updatedBankAccount = await prisma.bankAccount.update({
+      where: { id: parseInt(params.id) },
+      data: {
+        accountName: body.accountName,
+        accountNumber: body.accountNumber,
+        bankName: body.bankName,
+        sortCode: body.sortCode,
+      },
+    });
+    return NextResponse.json(updatedBankAccount);
+  } catch (error) {
+    return NextResponse.json({ error: 'Error updating bank account' }, { status: 500 });
+  }
+}
+
+// DELETE: Delete a bank account by ID
+export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+  try {
+    await prisma.bankAccount.delete({
+      where: { id: parseInt(params.id) },
+    });
+    return NextResponse.json({ message: 'Bank account deleted successfully' });
+  } catch (error) {
+    return NextResponse.json({ error: 'Error deleting bank account' }, { status: 500 });
+  }
+}

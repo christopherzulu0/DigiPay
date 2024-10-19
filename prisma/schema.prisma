@@ -1,0 +1,169 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   Int                   @id @default(autoincrement())
+  firstName            String?
+  lastName             String?
+  nrcPassportNumber    String?               @unique
+  nrcPassportImage     Bytes?
+  residentialAddress   String?
+  gender               String?
+  dob                  DateTime?
+  primaryContact       String?
+  email                String?               @unique
+  joinedDate           DateTime?
+  status               String?
+  role                 String?
+  kyc                  KYC[]
+  dependents           Dependent[]
+  mobileMoneyAccounts  MobileMoneyAccount[]
+  bankAccounts         BankAccount[]
+  loanApplications     LoanApplication[]
+  accountTransactions  AccountTransaction[]
+  creditRatings        CreditRating[]
+  loanManagement       LoanManagement[]
+  issues               Issue[]
+  approvedDisbursements LoanDisbursement[]   @relation("ApprovedBy")
+}
+
+model KYC {
+  id           Int       @id @default(autoincrement())
+  user         User      @relation(fields: [userId], references: [id])
+  userId       Int
+  status       String?
+  verifiedDate DateTime?
+  rejectedDate DateTime?
+}
+
+model Dependent {
+  id                            Int       @id @default(autoincrement())
+  user                          User      @relation(fields: [userId], references: [id])
+  userId                        Int
+  firstName                     String?
+  lastName                      String?
+  relationship                  String?
+  nrcPassportBirthRecordNumber  String?
+  nrcPassportBirthRecordImage   Bytes?
+  residentialAddress            String?
+  gender                        String?
+  dob                           DateTime?
+  primaryContact                String?
+  email                         String?
+}
+
+model MobileMoneyAccount {
+  id            Int     @id @default(autoincrement())
+  user          User    @relation(fields: [userId], references: [id])
+  userId        Int
+  network       String?
+  accountNumber String? @unique
+}
+
+model BankAccount {
+  id            Int     @id @default(autoincrement())
+  user          User    @relation(fields: [userId], references: [id])
+  userId        Int
+  accountName   String?
+  accountNumber String? @unique
+  bankName      String?
+  sortCode      String?
+}
+
+model LoanCategory {
+  id       Int     @id @default(autoincrement())
+  name     String?
+  loans    Loan[]
+}
+
+model Loan {
+  id                Int               @id @default(autoincrement())
+  category          LoanCategory      @relation(fields: [categoryId], references: [id])
+  categoryId        Int
+  name              String?
+  amount            Float?
+  duration          Int?
+  percentage        Float?
+  description       String?
+  loanApplications  LoanApplication[]
+}
+
+model LoanApplication {
+  id                Int               @id @default(autoincrement())
+  user              User              @relation(fields: [userId], references: [id])
+  userId            Int
+  loan              Loan              @relation(fields: [loanId], references: [id])
+  loanId            Int
+  amountRequested   Float?
+  repaymentPeriod   Int?
+  incomeProof       Bytes?
+  creditRating      String?
+  status            String?
+  applicationDate   DateTime?
+  loanDisbursements LoanDisbursement[]
+}
+
+model LoanDisbursement {
+  id                 Int              @id @default(autoincrement())
+  loanApplication    LoanApplication  @relation(fields: [loanApplicationId], references: [id])
+  loanApplicationId  Int
+  amountDisbursed    Float?
+  disbursementDate   DateTime?
+  approvedBy         User             @relation("ApprovedBy", fields: [approvedById], references: [id])
+  approvedById       Int
+  otpSent            String?
+  status             String?
+}
+
+model TransactionType {
+  id                 Int                  @id @default(autoincrement())
+  name               String?
+  accountTransactions AccountTransaction[]
+}
+
+model AccountTransaction {
+  id                Int             @id @default(autoincrement())
+  user              User            @relation(fields: [userId], references: [id])
+  userId            Int
+  transactionType   TransactionType @relation(fields: [transactionTypeId], references: [id])
+  transactionTypeId Int
+  amount            Float?
+  transactionDate   DateTime?
+  referenceNumber   String?
+}
+
+model CreditRating {
+  id           Int       @id @default(autoincrement())
+  user         User      @relation(fields: [userId], references: [id])
+  userId       Int
+  ratingLevel  String?
+  incomeProof  Bytes?
+  rentalIncome Float?
+  ratingDate   DateTime?
+  lastUpdated  DateTime?
+}
+
+model LoanManagement {
+  id             Int     @id @default(autoincrement())
+  user           User    @relation(fields: [userId], references: [id])
+  userId         Int
+  amountApproved Float?
+  interestRate   Float?
+  tenure         Int?
+  status         String?
+}
+
+model Issue {
+  id          Int       @id @default(autoincrement())
+  user        User      @relation(fields: [userId], references: [id])
+  userId      Int
+  issueType   String?
+  description String?
+  issueDate   DateTime?
+}
