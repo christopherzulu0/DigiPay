@@ -4,6 +4,7 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 // READ: Get a single account transaction by ID
+
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
     const accountTransaction = await prisma.accountTransaction.findUnique({
@@ -15,6 +16,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     }
     return NextResponse.json(accountTransaction);
   } catch (error) {
+    console.error('Error fetching account transaction:', error);
     return NextResponse.json({ error: 'Error fetching account transaction' }, { status: 500 });
   }
 }
