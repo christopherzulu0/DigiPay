@@ -1,24 +1,366 @@
+'use client'
 
+import React, { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Progress } from '@/components/ui/progress'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { AlertCircle, CalendarIcon, CheckCircle2, ChevronDown, CreditCard, DollarSign, Download, FileText, TrendingUp } from 'lucide-react'
-import React from 'react'
-import { Bar, BarChart, CartesianGrid, Pie, PieChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { ColumnDef, ColumnFiltersState, flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, SortingState, useReactTable, VisibilityState } from '@tanstack/react-table'
+import { AlertCircle, CalendarIcon, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, DollarSign, Download, FileText, MoreHorizontal, TrendingUp } from 'lucide-react'
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Sector } from 'recharts'
+
+import { format } from 'date-fns'
+import { Badge } from '@/components/ui/badge'
+
+
+
+interface DataTableProps<TData, TValue> {
+  columns: ColumnDef<TData, TValue>[]
+  data: TData[]
+  table: any;
+}
+
+function DataTable<TData, TValue>({
+  columns,
+  data,
+}: DataTableProps<TData, TValue>) {
+  const [sorting, setSorting] = useState<SortingState>([])
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
+  const [rowSelection, setRowSelection] = useState({})
+
+
+  const table = useReactTable({
+    data,
+    columns,
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
+    state: {
+      sorting,
+      columnFilters,
+      columnVisibility,
+      rowSelection,
+    },
+  })
+
+  return (
+    <div className="w-full">
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  return (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows?.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() && "selected"}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-24 text-center">
+                  No results.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="flex items-center justify-end space-x-2 py-4">
+        <div className="flex-1 text-sm text-muted-foreground">
+          {table.getFilteredSelectedRowModel().rows.length} of{" "}
+          {table.getFilteredRowModel().rows.length} row(s) selected.
+        </div>
+        <div className="space-x-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+
+const mockPaymentSchedule = [
+  { id: 1, loanName: "Personal Loan", dueDate: "2024-03-15", amountDue: 250.00, status: "Upcoming", loanId: 1 },
+  { id: 2, loanName: "Business Loan", dueDate: "2024-03-20", amountDue: 500.00, status: "Upcoming", loanId: 2 },
+  { id: 3, loanName: "Home Improvement Loan", dueDate: "2024-04-01", amountDue: 750.00, status: "Scheduled", loanId: 3 },
+  { id: 4, loanName: "Personal Loan", dueDate: "2024-04-15", amountDue: 250.00, status: "Scheduled", loanId: 1 },
+  { id: 5, loanName: "Business Loan", dueDate: "2024-04-20", amountDue: 500.00, status: "Scheduled", loanId: 2 },
+  { id: 6, loanName: "Home Improvement Loan", dueDate: "2024-05-01", amountDue: 750.00, status: "Scheduled", loanId: 3 },
+  { id: 7, loanName: "Personal Loan", dueDate: "2024-05-15", amountDue: 250.00, status: "Scheduled", loanId: 1 },
+  { id: 8, loanName: "Business Loan", dueDate: "2024-05-20", amountDue: 500.00, status: "Scheduled", loanId: 2 },
+  { id: 9, loanName: "Home Improvement Loan", dueDate: "2024-06-01", amountDue: 750.00, status: "Scheduled", loanId: 3 },
+]
+
+
+const mockLoans = [
+  { id: 1, categoryId: 1, name: "Personal Loan", amount: 5000, remainingBalance: 3500, nextPayment: "2024-03-15", status: "Active", interestRate: 5.5, duration: 24 },
+  { id: 2, categoryId: 2, name: "Business Loan", amount: 10000, remainingBalance: 8000, nextPayment: "2024-03-20", status: "Active", interestRate: 6.0, duration: 36 },
+  { id: 3, categoryId: 3, name: "Home Improvement Loan", amount: 15000, remainingBalance: 12000, nextPayment: "2024-04-01", status: "Pending Approval", interestRate: 4.5, duration: 48 },
+]
+
+const loanComparison = [
+  { name: 'Personal Loan', interestRate: 5.5, amount: 5000 },
+  { name: 'Business Loan', interestRate: 6.0, amount: 10000 },
+  { name: 'Home Improvement', interestRate: 4.5, amount: 15000 },
+]
+
+
+
+
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042']
 
 export default function Loans() {
+  const [isBulkPaymentDialogOpen, setIsBulkPaymentDialogOpen] = useState(false)
+  const [isReminderDialogOpen, setIsReminderDialogOpen] = useState(false)
+  const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
+  const [paymentAmount, setPaymentAmount] = useState(0)
+  const [loanAmount, setLoanAmount] = useState(5000)
+  const [loanTerm, setLoanTerm] = useState(12)
+  const [interestRate, setInterestRate] = useState(5)
+  const [selectedPayment, setSelectedPayment] = useState(null)
+  const [paymentSchedule, setPaymentSchedule] = useState(mockPaymentSchedule);
+  const [isAutoPayEnabled, setIsAutoPayEnabled] = useState(false)
+  const [selectedLoan, setSelectedLoan] = useState(null)
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+
+
+  const loanDistribution = mockLoans.map(loan => ({
+    name: loan.name,
+    value: loan.amount
+  }))
+
+
+  const handlePayment = (payment) => {
+    setSelectedPayment(payment)
+    setIsPaymentDialogOpen(true)
+  }
+
+  const handleMakePayment = (loanId) => {
+    setSelectedLoan(mockLoans.find(loan => loan.id === loanId))
+    setIsPaymentDialogOpen(true)
+  }
+  
+  const confirmPayment = () => {
+    console.log(`Processing payment of ${selectedPayment.amountDue} for ${selectedPayment.loanName}`)
+    setIsPaymentDialogOpen(false)
+    const updatedSchedule = paymentSchedule.map(payment => 
+      payment.id === selectedPayment.id ? {...payment, status: "Paid"} : payment
+    )
+    setPaymentSchedule(updatedSchedule)
+  }
+
+  const handleBulkPayment = () => {
+    const selectedPayments = table.getFilteredSelectedRowModel().rows
+    if (selectedPayments.length > 0) {
+      setIsBulkPaymentDialogOpen(true)
+    } else {
+      alert("Please select at least one payment to process.")
+    }
+  }
+
+  const confirmBulkPayment = () => {
+    const selectedPayments = table.getFilteredSelectedRowModel().rows
+    console.log(`Processing bulk payment for ${selectedPayments.length} selected payments`)
+    setIsBulkPaymentDialogOpen(false)
+    const updatedSchedule = paymentSchedule.map(payment => 
+      selectedPayments.some(row => row.original.id === payment.id) ? {...payment, status: "Paid"} : payment
+    )
+    setPaymentSchedule(updatedSchedule)
+    table.toggleAllPageRowsSelected(false)
+  }
+
+  const handleSetReminder = (payment) => {
+    setSelectedPayment(payment)
+    setIsReminderDialogOpen(true)
+  }
+
+  const confirmSetReminder = () => {
+    console.log(`Setting reminder for payment of ${selectedPayment.amountDue} for ${selectedPayment.loanName}`)
+    setIsReminderDialogOpen(false)
+  }
+
+
+  const submitPayment = () => {
+    // Here you would typically make an API call to process the payment
+    console.log(`Processing payment of $${paymentAmount} for loan ${selectedLoan.id}`)
+    setIsPaymentDialogOpen(false)
+    setPaymentAmount(0)
+  }
+
+  const toggleAutoPay = (loanId) => {
+    setIsAutoPayEnabled(!isAutoPayEnabled)
+    // Here you would typically make an API call to update the auto-pay settings
+    console.log(`Auto-pay ${isAutoPayEnabled ? 'enabled' : 'disabled'} for loan ${loanId}`)
+  }
+
+
+
+  const columns: ColumnDef<typeof mockPaymentSchedule[0]>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected()}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "loanName",
+      header: "Loan",
+      cell: ({ row }) => <div className="font-medium">{row.getValue("loanName")}</div>,
+    },
+    {
+      accessorKey: "dueDate",
+      header: "Due Date",
+      cell: ({ row }) => format(new Date(row.getValue("dueDate")), "MMM d, yyyy"),
+    },
+    {
+      accessorKey: "amountDue",
+      header: "Amount",
+      cell: ({ row }) => <div className="text-right"> ZMK {row.getValue<number>("amountDue").toFixed(2)}</div>,
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        const status = row.getValue("status") as string
+        return (
+          <Badge variant={status === "Paid" ? "success" : status === "Upcoming" ? "destructive" : "secondary"}>
+            {status}
+          </Badge>
+        )
+      },
+    },
+    {
+      id: "actions",
+      cell: ({ row }) => {
+        const payment = row.original
+        return (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-8 w-8 p-0">
+                <span className="sr-only">Open menu</span>
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => handlePayment(payment)}>
+                Make Payment
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => console.log("View details", payment)}>
+                View Details
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={() => handleSetReminder(payment)}>
+                Set Reminder
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )
+      },
+    },
+  ]
+
+
+  const table = useReactTable({
+    data: paymentSchedule,
+    columns,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    onColumnVisibilityChange: setColumnVisibility,
+    state: {
+      columnVisibility,
+    },
+  })
+
+
+  const totalDue = useMemo(() => paymentSchedule.reduce((sum, payment) => sum + payment.amountDue, 0), [paymentSchedule])
+  const upcomingCount = useMemo(() => paymentSchedule.filter(payment => payment.status === "Upcoming").length, [paymentSchedule])
+
+  const paymentsByLoan = useMemo(() => {
+    const grouped = paymentSchedule.reduce((acc, payment) => {
+      if (!acc[payment.loanName]) {
+        acc[payment.loanName] = 0;
+      }
+      acc[payment.loanName] += payment.amountDue;
+      return acc;
+    }, {} as Record<string, number>);
+    return Object.entries(grouped).map(([name, total]) => ({ name, total }));
+  }, [paymentSchedule]);
+
+
   return (
    <>
-          {/* <TabsContent value="loans" className="space-y-6">
+      
+      <TabsContent value="loans" className="space-y-6">
             <Card className="w-full">
       <CardHeader>
         <CardTitle className="text-2xl font-bold">Payment Schedule</CardTitle>
@@ -91,7 +433,7 @@ export default function Loans() {
                   <DollarSign className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                  <div className="text-2xl font-bold">${totalDue.toFixed(2)}</div>
+                  <div className="text-2xl font-bold"> ZMK {totalDue.toFixed(2)}</div>
                   <p className="text-xs text-muted-foreground">
                     +2.1% from last month
                   </p>
@@ -172,7 +514,7 @@ export default function Loans() {
               <Input
                 id="payment-amount"
                 type="text"
-                value={selectedPayment ? `$${selectedPayment.amountDue.toFixed(2)}` : ""}
+                value={selectedPayment ? ` ZMK ${selectedPayment.amountDue.toFixed(2)}` : ""}
                 className="col-span-3"
                 readOnly
               />
@@ -234,7 +576,7 @@ export default function Loans() {
               <Input
                 id="bulk-payment-amount"
                 type="text"
-                value={`$${table.getFilteredSelectedRowModel().rows.reduce((sum, row) => sum + row.original.amountDue, 0).toFixed(2)}`}
+                value={` ZMK ${table.getFilteredSelectedRowModel().rows.reduce((sum, row) => sum + row.original.amountDue, 0).toFixed(2)}`}
                 className="col-span-3"
                 readOnly
               />
@@ -325,7 +667,7 @@ export default function Loans() {
             </CardHeader>
             <CardContent>
               <div className="mt-2 flex justify-between items-baseline">
-                <div className="text-2xl font-bold">${loan.amount.toFixed(2)}</div>
+                <div className="text-2xl font-bold"> ZMK {loan.amount.toFixed(2)}</div>
                 <Badge variant={loan.status === 'Active' ? 'default' : 'secondary'}>
                   {loan.status}
                 </Badge>
@@ -335,7 +677,7 @@ export default function Loans() {
                 className="mt-4"
               />
               <div className="mt-2 text-sm text-muted-foreground">
-                ${loan.remainingBalance.toFixed(2)} remaining
+              ZMK {loan.remainingBalance.toFixed(2)} remaining
               </div>
               <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
                 <div>
@@ -457,201 +799,7 @@ export default function Loans() {
         </Card>
       </div>
 
-      <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="text-2xl font-bold">Payment Schedule</CardTitle>
-        <CardDescription>Manage and track your upcoming loan payments</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Tabs defaultValue="table" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="table">Table View</TabsTrigger>
-            <TabsTrigger value="summary">Summary</TabsTrigger>
-          </TabsList>
-          <TabsContent value="table" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex flex-1 items-center space-x-2">
-                <Input
-                  placeholder="Filter loans..."
-                  value={(table.getColumn("loanName")?.getFilterValue() as string) ?? ""}
-                  onChange={(event) =>
-                    table.getColumn("loanName")?.setFilterValue(event.target.value)
-                  }
-                  className="max-w-sm"
-                />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="ml-auto">
-                      Columns <ChevronDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {table
-                      .getAllColumns()
-                      .filter((column) => column.getCanHide())
-                      .map((column) => {
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={column.id}
-                            className="capitalize"
-                            checked={column.getIsVisible()}
-                            onCheckedChange={(value) => column.toggleVisibility(!!value)}
-                          >
-                            {column.id}
-                          </DropdownMenuCheckboxItem>
-                        )
-                      })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Button variant="outline" onClick={() => console.log("Bulk pay selected")}>
-                  Pay Selected
-                </Button>
-                <Button variant="outline" onClick={() => console.log("Set reminders for selected")}>
-                  Set Reminders
-                </Button>
-              </div>
-            </div>
-            <DataTable columns={columns} data={paymentSchedule} table={table} />
-          </TabsContent>
-          <TabsContent value="summary" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm  font-medium">
-                    Total Due
-                  </CardTitle>
-                  <DollarSign className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">${totalDue.toFixed(2)}</div>
-                  <p className="text-xs text-muted-foreground">
-                    +2.1% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Upcoming Payments
-                  </CardTitle>
-                  <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{upcomingCount}</div>
-                  <p className="text-xs text-muted-foreground">
-                    -3 from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Payment Progress
-                  </CardTitle>
-                  <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">68%</div>
-                  <Progress value={68} className="mt-2" />
-                </CardContent>
-              </Card>
-            </div>
-            <Card>
-              <CardHeader>
-                <CardTitle>Payments by Loan</CardTitle>
-              </CardHeader>
-              <CardContent className="pl-2">
-                <ResponsiveContainer width="100%" height={350}>
-                  <TooltipProvider>
-                  <BarChart data={paymentsByLoan}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="total" fill="#8884d8" />
-                  </BarChart>
-                  </TooltipProvider>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-      <CardFooter className="flex justify-between">
-        <Button variant="outline">
-          <Download className="mr-2 h-4 w-4" />
-          Download Schedule
-        </Button>
-        <Button variant="default">
-          <CreditCard className="mr-2 h-4 w-4" />
-          Set Up Auto-Pay
-        </Button>
-      </CardFooter>
-
-      <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Make a Payment</DialogTitle>
-            <DialogDescription>
-              Confirm the payment details for {selectedPayment?.loanName}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-amount" className="text-right">
-                Amount
-              </Label>
-              <Input
-                id="payment-amount"
-                type="text"
-                value={selectedPayment ? `$${selectedPayment.amountDue.toFixed(2)}` : ""}
-                className="col-span-3"
-                readOnly
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-date" className="text-right">
-                Due Date
-              </Label>
-              <Input
-                id="payment-date"
-                type="text"
-                value={selectedPayment ? format(new Date(selectedPayment.dueDate), "MMM d, yyyy") : ""}
-                className="col-span-3"
-                readOnly
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-method" className="text-right">
-                Payment Method
-              </Label>
-              <Select defaultValue="bank">
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bank">Bank Transfer</SelectItem>
-                  <SelectItem value="card">Credit Card</SelectItem>
-                  <SelectItem value="mobile">Mobile Money</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox id="terms" />
-              <Label htmlFor="terms">I agree to the terms and conditions</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={confirmPayment}>Confirm Payment</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
+      
 
       <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
@@ -710,7 +858,7 @@ export default function Loans() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </TabsContent> */}
+    </TabsContent>  
    </>
   )
 }
