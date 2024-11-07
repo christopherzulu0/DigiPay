@@ -58,7 +58,7 @@ const contributions = [
   // Add more mock data here to demonstrate pagination
   ...Array.from({ length: 50 }, (_, i) => ({
     id: i + 6,
-    name: name,
+    name: i + 6,
     amount: Math.floor(Math.random() * 500) + 100,
     contributionDate: new Date(2023, 10, Math.floor(Math.random() * 30) + 1).toISOString().split('T')[0],
     paymentMethod: ['Bank Transfer', 'Mobile Money', 'Cash'][Math.floor(Math.random() * 3)],
