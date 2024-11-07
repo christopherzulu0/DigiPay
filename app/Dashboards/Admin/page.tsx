@@ -529,7 +529,7 @@ export default function Component() {
                 <TabsTrigger value="disbursement">Disbursement</TabsTrigger>
                 <TabsTrigger value="kyc" className="rounded-md transition-all">KYC</TabsTrigger>
                 <TabsTrigger value="dependants">Dependants</TabsTrigger>
-                <TabsTrigger value="contributions">Dependants</TabsTrigger>
+                <TabsTrigger value="contributions">Contributions</TabsTrigger>
               </TabsList>
              <Overview/>
               <Loans/>

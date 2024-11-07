@@ -1,68 +1,102 @@
-'use client'
+"use client"
 
-import { useState, useEffect } from 'react'
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Checkbox } from "@/components/ui/checkbox"
-
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { format } from "date-fns"
-import { Calendar as CalendarIcon, Download, Upload, History, DollarSign, Users, Clock, CheckCircle } from "lucide-react"
-import { DateRange } from "react-day-picker"
-import { cn } from "@/lib/utils"
+import * as React from "react"
+import { useState } from 'react'
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import { Calendar } from "@/components/ui/calendar"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer } from 'recharts'
+  ColumnDef,
+  ColumnFiltersState,
+  SortingState,
+  VisibilityState,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getPaginationRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table"
+import { ArrowUpDown, ChevronDown, MoreHorizontal } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { useToast } from "@/hooks/use-toast"
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { Textarea } from "@/components/ui/textarea"
+import { Badge } from "@/components/ui/badge"
+import { Check, X, Eye, Search, DollarSign, Users, TrendingUp, ArrowUpRight, Calendar } from "lucide-react"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Pie, PieChart, Cell, Tooltip, Legend } from "recharts"
+import { format } from "date-fns"
+import { Calendar as CalendarComponent } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 
-// Mock data for demonstration purposes
-const mockContributions = [
-  { id: 1, userId: 101, amount: 500, contributionDate: '2023-06-01', paymentMethod: 'Bank Transfer', status: 'Pending', approvedById: null, approvedAt: null, notes: '' },
-  { id: 2, userId: 102, amount: 750, contributionDate: '2023-06-02', paymentMethod: 'Mobile Money', status: 'Approved', approvedById: 201, approvedAt: '2023-06-03', notes: 'Regular contributor' },
-  { id: 3, userId: 103, amount: 1000, contributionDate: '2023-06-03', paymentMethod: 'Bank Transfer', status: 'Pending', approvedById: null, approvedAt: null, notes: '' },
-  { id: 4, userId: 104, amount: 250, contributionDate: '2023-06-04', paymentMethod: 'Mobile Money', status: 'Rejected', approvedById: null, approvedAt: null, notes: 'Insufficient funds' },
-  { id: 5, userId: 105, amount: 1500, contributionDate: '2023-06-05', paymentMethod: 'Bank Transfer', status: 'Approved', approvedById: 202, approvedAt: '2023-06-06', notes: 'Large contribution' },
+// Mock data for demonstration
+const contributions = [
+  { id: 1, name: 'James Lungu', amount: 100, contributionDate: '2023-11-05', paymentMethod: 'Bank Transfer', status: 'Pending', transactionId: 'TRX001' },
+  { id: 2, name:'Simon Mwando ', amount: 200, contributionDate: '2023-11-06', paymentMethod: 'Mobile Money', status: 'Receipted', transactionId: 'TRX002', approvalReason: 'Valid transaction' },
+  { id: 3, name:'Geofry Zimba', amount: 150, contributionDate: '2023-11-07', paymentMethod: 'Cash', status: 'Cancelled', transactionId: 'TRX003', rejectionReason: 'Insufficient funds' },
+  { id: 4, name: 'David Nsofwa', amount: 300, contributionDate: '2023-11-08', paymentMethod: 'Bank Transfer', status: 'Pending', transactionId: 'TRX004' },
+  { id: 5, name: 'Alphas Phiri', amount: 250, contributionDate: '2023-11-09', paymentMethod: 'Mobile Money', status: 'Receipted', transactionId: 'TRX005', approvalReason: 'Confirmed payment' },
+  // Add more mock data here to demonstrate pagination
+  ...Array.from({ length: 50 }, (_, i) => ({
+    id: i + 6,
+    name: name,
+    amount: Math.floor(Math.random() * 500) + 100,
+    contributionDate: new Date(2023, 10, Math.floor(Math.random() * 30) + 1).toISOString().split('T')[0],
+    paymentMethod: ['Bank Transfer', 'Mobile Money', 'Cash'][Math.floor(Math.random() * 3)],
+    status: ['Pending', 'Receipted', 'Cancelled'][Math.floor(Math.random() * 3)],
+    transactionId: `TRX00${i + 6}`,
+  })),
 ]
 
-// Mock user data
-const mockUsers = {
-  101: { name: "John Doe", email: "john@example.com" },
-  102: { name: "Jane Smith", email: "jane@example.com" },
-  103: { name: "Bob Johnson", email: "bob@example.com" },
-  104: { name: "Alice Brown", email: "alice@example.com" },
-  105: { name: "Charlie Davis", email: "charlie@example.com" },
-}
+const chartData = [
+  { name: 'Jan', total: 1500 },
+  { name: 'Feb', total: 2300 },
+  { name: 'Mar', total: 3200 },
+  { name: 'Apr', total: 2800 },
+  { name: 'May', total: 3600 },
+  { name: 'Jun', total: 4100 },
+]
 
-function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; setDate: (date: DateRange | undefined) => void }) {
+const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
+
+function DateRangePicker({ id, selected, onSelect }) {
   return (
-    <div className={cn("grid gap-2")}>
+    <div className="grid gap-2">
       <Popover>
         <PopoverTrigger asChild>
           <Button
-            id="date"
+            id={id}
             variant={"outline"}
-            className={cn(
-              "w-[300px] justify-start text-left font-normal",
-              !date && "text-muted-foreground"
-            )}
+            className={`w-[300px] justify-start text-left font-normal ${!selected.from && "text-muted-foreground"}`}
           >
-            <CalendarIcon className="mr-2 h-4 w-4" />
-            {date?.from ? (
-              date.to ? (
+            <Calendar className="mr-2 h-4 w-4" />
+            {selected.from ? (
+              selected.to ? (
                 <>
-                  {format(date.from, "LLL dd, y")} -{" "}
-                  {format(date.to, "LLL dd, y")}
+                  {format(selected.from, "LLL dd, y")} -{" "}
+                  {format(selected.to, "LLL dd, y")}
                 </>
               ) : (
-                format(date.from, "LLL dd, y")
+                format(selected.from, "LLL dd, y")
               )
             ) : (
               <span>Pick a date range</span>
@@ -70,12 +104,12 @@ function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; s
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
+          <CalendarComponent
             initialFocus
             mode="range"
-            defaultMonth={date?.from}
-            selected={date}
-            onSelect={setDate}
+            defaultMonth={selected.from}
+            selected={selected}
+            onSelect={onSelect}
             numberOfMonths={2}
           />
         </PopoverContent>
@@ -84,379 +118,440 @@ function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; s
   )
 }
 
-export default function Contributions() {
-  const [contributions, setContributions] = useState(mockContributions)
+export default function EnhancedContributionManagement() {
   const [selectedContribution, setSelectedContribution] = useState(null)
-  const [selectedContributions, setSelectedContributions] = useState([])
+  const [approvalNote, setApprovalNote] = useState('')
+  const [filterStatus, setFilterStatus] = useState('all')
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState('all')
-  const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: undefined, to: undefined })
-  const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage] = useState(5)
+  const [dateRange, setDateRange] = useState({ from: undefined, to: undefined })
+  const { toast } = useToast()
 
-  useEffect(() => {
-    // In a real application, you would fetch data from an API here
-    // For now, we'll just use the mock data
-  }, [])
+ 
 
-  const handleApprove = (id) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, status: 'Approved', approvedById: 201, approvedAt: new Date().toISOString()} : c
-    ))
-  }
-
-  const handleReject = (id) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, status: 'Rejected'} : c
-    ))
-  }
-
-  const handleAddNote = (id, note) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, notes: note} : c
-    ))
-  }
-
-  const handleBulkApprove = () => {
-    setContributions(contributions.map(c => 
-      selectedContributions.includes(c.id) ? {...c, status: 'Approved', approvedById: 201, approvedAt: new Date().toISOString()} : c
-    ))
-    setSelectedContributions([])
-  }
-
-  const handleBulkReject = () => {
-    setContributions(contributions.map(c => 
-      selectedContributions.includes(c.id) ? {...c, status: 'Rejected'} : c
-    ))
-    setSelectedContributions([])
-  }
-
-  const handleExport = () => {
-    // In a real application, you would generate a CSV or Excel file here
-    console.log('Exporting contributions:', contributions)
-  }
-
-  const handleBatchUpload = () => {
-    // In a real application, you would implement batch upload logic here
-    console.log('Batch upload initiated')
-  }
-
-  const filteredContributions = contributions.filter(c => 
-    (searchTerm === '' || c.userId.toString().includes(searchTerm) || c.amount.toString().includes(searchTerm)) &&
-    (statusFilter === 'all' || c.status === statusFilter) &&
-    (paymentMethodFilter === 'all' || c.paymentMethod === paymentMethodFilter) &&
-    (!dateRange?.from || new Date(c.contributionDate) >= dateRange.from) &&
-    (!dateRange?.to || new Date(c.contributionDate) <= dateRange.to)
+  const filteredContributions = contributions.filter(contribution =>
+    (contribution.name.toString().includes(searchTerm) ||
+     contribution.transactionId.toLowerCase().includes(searchTerm.toLowerCase())) &&
+    (!dateRange.from || new Date(contribution.contributionDate) >= dateRange.from) &&
+    (!dateRange.to || new Date(contribution.contributionDate) <= dateRange.to)
   )
 
-  const indexOfLastItem = currentPage * itemsPerPage
-  const indexOfFirstItem = indexOfLastItem - itemsPerPage
-  const currentItems = filteredContributions.slice(indexOfFirstItem, indexOfLastItem)
+  const pendingContributions = filteredContributions.filter(c => c.status.toLowerCase() === 'pending')
+  const receiptedContributions = filteredContributions.filter(c => c.status.toLowerCase() === 'receipted')
+  const cancelledContributions = filteredContributions.filter(c => c.status.toLowerCase() === 'cancelled')
 
-  const totalPages = Math.ceil(filteredContributions.length / itemsPerPage)
-
-  const statistics = {
-    totalContributions: contributions.length,
-    totalAmount: contributions.reduce((sum, c) => sum + c.amount, 0),
-    pendingContributions: contributions.filter(c => c.status === 'Pending').length,
-    approvedContributions: contributions.filter(c => c.status === 'Approved').length,
+  const getStatusColor = (status) => {
+    switch (status.toLowerCase()) {
+      case 'receipted':
+        return 'bg-green-100 text-green-800'
+      case 'cancelled':
+        return 'bg-red-100 text-red-800'
+      default:
+        return 'bg-yellow-100 text-yellow-800'
+    }
   }
 
-  const chartData = contributions.reduce((acc, contribution) => {
-    const date = new Date(contribution.contributionDate).toLocaleDateString()
-    if (!acc[date]) {
-      acc[date] = { date, totalAmount: 0, count: 0 }
-    }
-    acc[date].totalAmount += contribution.amount
-    acc[date].count += 1
-    return acc
-  }, {})
-
-  const sortedChartData = Object.values(chartData).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime())
+  const statusData = [
+    { name: 'Pending', value: pendingContributions.length },
+    { name: 'Receipted', value: receiptedContributions.length },
+    { name: 'Cancelled', value: cancelledContributions.length },
+  ]
 
   return (
-  <>
     <TabsContent value="contributions" className="space-y-6">
-    <div className="container mx-auto p-4 space-y-8">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Admin Contribution Management</h1>
-        <div className="flex space-x-2">
-          <Button onClick={handleExport}><Download className="mr-2 h-4 w-4" />Export</Button>
-          <Button onClick={handleBatchUpload}><Upload className="mr-2 h-4 w-4" />Batch Upload</Button>
-        </div>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+
+    <div className="p-8">
+      <h1 className="text-3xl font-bold mb-8">Contribution Management Dashboard</h1>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4 mb-8">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Contributions</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{statistics.totalContributions}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Amount</CardTitle>
+            <CardTitle className="text-sm font-medium">
+              Total Contributions
+            </CardTitle>
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${statistics.totalAmount}</div>
+            <div className="text-2xl font-bold">ZMK 1,000</div>
+            <p className="text-xs text-muted-foreground">
+              +20.1% from last month
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Contributions</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">
+              Total Contributors
+            </CardTitle>
+            <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{statistics.pendingContributions}</div>
+            <div className="text-2xl font-bold">+2350</div>
+            <p className="text-xs text-muted-foreground">
+              +180.1% from last month
+            </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Approved Contributions</CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">Pending Approvals</CardTitle>
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{statistics.approvedContributions}</div>
+            <div className="text-2xl font-bold">+12,234</div>
+            <p className="text-xs text-muted-foreground">
+              +19% from last month
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">
+              Approval Rate
+            </CardTitle>
+            <ArrowUpRight className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">+573</div>
+            <p className="text-xs text-muted-foreground">
+              +201 since last hour
+            </p>
           </CardContent>
         </Card>
       </div>
-
-      <Tabs defaultValue="list" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="list">Contribution List</TabsTrigger>
-          <TabsTrigger value="chart">Contribution Chart</TabsTrigger>
-        </TabsList>
-        <TabsContent value="list" className="space-y-4">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex-1 w-full md:w-auto">
-              <Input 
-                type="text" 
-                placeholder="Search contributions..." 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+      <div className="grid gap-4 md:grid-cols-2 mb-8">
+        <Card>
+          <CardHeader>
+            <CardTitle>Contribution Overview</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={chartData}>
+                <XAxis
+                  dataKey="name"
+                  stroke="#888888"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="#888888"
+                  fontSize={12}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(value) => `$${value}`}
+                />
+                <Bar dataKey="total" fill="#adfa1d" radius={[4, 4, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Contribution Status Distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <PieChart>
+                <Pie
+                  data={statusData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  outerRadius={80}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {statusData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl font-bold">Contribution Management</CardTitle>
+          <CardDescription>Review and manage member contributions</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="all" className="w-full" onValueChange={setFilterStatus}>
+            <div className="flex justify-between items-center mb-4">
+              <TabsList>
+                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="pending">Pending</TabsTrigger>
+                <TabsTrigger value="receipted">Receipted</TabsTrigger>
+                <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
+              </TabsList>
+              <div className="flex items-center space-x-2">
+                <Search className="h-4 w-4 text-gray-400" />
+                <Input
+                  placeholder="Search by User ID or Transaction ID"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="w-64"
+                />
+              </div>
+            </div>
+            <div className="mb-4">
+              <Label htmlFor="date-range" className="mb-2 block">Date Range</Label>
+              <DateRangePicker
+                id="date-range"
+                selected={{ from: dateRange.from, to: dateRange.to }}
+                onSelect={setDateRange}
               />
             </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="Pending">Pending</SelectItem>
-                  <SelectItem value="Approved">Approved</SelectItem>
-                  <SelectItem value="Rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={paymentMethodFilter} onValueChange={setPaymentMethodFilter}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Filter by payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Methods</SelectItem>
-                  <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
-                  <SelectItem value="Mobile Money">Mobile Money</SelectItem>
-                </SelectContent>
-              </Select>
-              <DatePickerWithRange date={dateRange} setDate={setDateRange} />
-            </div>
-          </div>
-
-          <div className="flex justify-between items-center">
-            <div className="space-x-2">
-              <Button onClick={handleBulkApprove} disabled={selectedContributions.length === 0}>
-                Approve Selected
-              </Button>
-              <Button onClick={handleBulkReject} variant="destructive" disabled={selectedContributions.length === 0}>
-                Reject Selected
-              </Button>
-            </div>
-            <div>
-              Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredContributions.length)} of {filteredContributions.length} entries
-            </div>
-          </div>
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px]">
-                    <Checkbox
-                      checked={selectedContributions.length === currentItems.length}
-                      onCheckedChange={(checked) => {
-                        setSelectedContributions(checked ? currentItems.map(c => c.id) : [])
-                      }}
-                    />
-                  </TableHead>
-                  <TableHead>ID</TableHead>
-                  <TableHead>User ID</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Payment Method</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {currentItems.map((contribution) => (
-                  <TableRow key={contribution.id}>
-                    <TableCell>
-                      <Checkbox
-                        checked={selectedContributions.includes(contribution.id)}
-                        onCheckedChange={(checked) => {
-                          setSelectedContributions(
-                            checked
-                              ? [...selectedContributions, contribution.id]
-                              : selectedContributions.filter((id) => id !== contribution.id)
-                          )
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell>{contribution.id}</TableCell>
-                    <TableCell>
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <span className="cursor-help underline dotted">{contribution.userId}</span>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>Name: {mockUsers[contribution.userId].name}</p>
-                            <p>Email: {mockUsers[contribution.userId].email}</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </TableCell>
-                    <TableCell>${contribution.amount}</TableCell>
-                    <TableCell>{new Date(contribution.contributionDate).toLocaleDateString()}</TableCell>
-                    <TableCell>{contribution.paymentMethod}</TableCell>
-                    <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                        contribution.status === 'Approved' ? 'bg-green-100 text-green-800' :
-                        contribution.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' :
-                        'bg-red-100 text-red-800'
-                      }`}>
-                        {contribution.status}
-                      </span>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex space-x-2">
-                        <Button size="sm" onClick={() => handleApprove(contribution.id)} disabled={contribution.status === 'Approved'}>Approve</Button>
-                        <Button size="sm" variant="destructive" onClick={() => handleReject(contribution.id)} disabled={contribution.status === 'Rejected'}>Reject</Button>
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button size="sm" variant="outline" onClick={() => setSelectedContribution(contribution)}>Details</Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Contribution Details</DialogTitle>
-                            </DialogHeader>
-                            {selectedContribution && (
-                              <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">ID</p>
-                                    <p>{selectedContribution.id}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">User ID</p>
-                                    <p>{selectedContribution.userId}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Amount</p>
-                                    <p>${selectedContribution.amount}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Date</p>
-                                    <p>{new Date(selectedContribution.contributionDate).toLocaleDateString()}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Payment Method</p>
-                                    <p>{selectedContribution.paymentMethod}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Status</p>
-                                    <p>{selectedContribution.status}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Approved By</p>
-                                    <p>{selectedContribution.approvedById || 'N/A'}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Approved At</p>
-                                    <p>{selectedContribution.approvedAt ? new Date(selectedContribution.approvedAt).toLocaleString() : 'N/A'}</p>
-                                  </div>
-                                </div>
-                                <div>
-                                  <label htmlFor="notes" className="block text-sm font-medium text-gray-700">Notes</label>
-                                  <textarea
-                                    id="notes"
-                                    rows={3}
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-                                    value={selectedContribution.notes}
-                                    onChange={(e) => handleAddNote(selectedContribution.id, e.target.value)}
-                                  ></textarea>
-                                </div>
-                              </div>
-                            )}
-                          </DialogContent>
-                        </Dialog>
-                        <TooltipProvider>
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              <Button size="sm" variant="outline">
-                                <History className="h-4 w-4" />
-                              </Button>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              <p>View User Contribution History</p>
-                            </TooltipContent>
-                          </Tooltip>
-                        </TooltipProvider>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="flex justify-end space-x-2">
-            <Button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1}>
-              Previous
-            </Button>
-            <Button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages}>
-              Next
-            </Button>
-          </div>
-        </TabsContent>
-        <TabsContent value="chart">
-          <Card>
-            <CardHeader>
-              <CardTitle>Contribution Trends</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ResponsiveContainer width="100%" height={400}>
-                <BarChart data={sortedChartData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" />
-                  <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
-                  <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
-                  <RechartsTooltip />
-                  <Bar yAxisId="left" dataKey="totalAmount" fill="#8884d8" name="Total Amount" />
-                  <Bar yAxisId="right" dataKey="count" fill="#82ca9d" name="Number of Contributions" />
-                </BarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+            <TabsContent value="all">
+              <ContributionDataTable
+                data={filteredContributions}
+                setSelectedContribution={setSelectedContribution}
+                getStatusColor={getStatusColor}
+              />
+            </TabsContent>
+            <TabsContent value="pending">
+              <ContributionDataTable
+                data={pendingContributions}
+                setSelectedContribution={setSelectedContribution}
+                getStatusColor={getStatusColor}
+              />
+            </TabsContent>
+            <TabsContent value="receipted">
+              <ContributionDataTable
+                data={receiptedContributions}
+                setSelectedContribution={setSelectedContribution}
+                getStatusColor={getStatusColor}
+              />
+            </TabsContent>
+            <TabsContent value="cancelled">
+              <ContributionDataTable
+                data={cancelledContributions}
+                setSelectedContribution={setSelectedContribution}
+                getStatusColor={getStatusColor}
+              />
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+     
     </div>
     </TabsContent>
-  </>
   )
 }
+
+const ContributionDataTable = ({ data, setSelectedContribution, getStatusColor }) => {
+  const [sorting, setSorting] = React.useState<SortingState>([])
+  const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>([])
+  const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>({})
+  const [rowSelection, setRowSelection] = React.useState({})
+
+  const columns: ColumnDef<typeof data[0]>[] = [
+    {
+      id: "select",
+      header: ({ table }) => (
+        <Checkbox
+          checked={table.getIsAllPageRowsSelected()}
+          onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+          aria-label="Select all"
+        />
+      ),
+      cell: ({ row }) => (
+        <Checkbox
+          checked={row.getIsSelected()}
+          onCheckedChange={(value) => row.toggleSelected(!!value)}
+          aria-label="Select row"
+        />
+      ),
+      enableSorting: false,
+      enableHiding: false,
+    },
+    {
+      accessorKey: "id",
+      header: "ID",
+      cell: ({ row }) => <div className="w-[80px]">{row.getValue("id")}</div>,
+    },
+    {
+      accessorKey: "name",
+      header: ({ column }) => {
+        return (
+          <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+          >
+            Name
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        )
+      },
+      cell: ({ row }) => <div className="lowercase">{row.getValue("name")}</div>,
+    },
+    {
+      accessorKey: "amount",
+      header: () => <div className="text-right">Amount</div>,
+      cell: ({ row }) => {
+        const amount = parseFloat(row.getValue("amount"))
+        const formatted = new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "ZMK",
+        }).format(amount)
+        return <div className="text-right font-medium">{formatted}</div>
+      },
+    },
+    {
+      accessorKey: "contributionDate",
+      header: "Date",
+      cell: ({ row }) => <div>{new Date(row.getValue("contributionDate")).toLocaleDateString()}</div>,
+    },
+    {
+      accessorKey: "paymentMethod",
+      header: "Payment Method",
+    },
+    {
+      accessorKey: "status",
+      header: "Status",
+      cell: ({ row }) => {
+        const status = row.getValue("status") as string
+        return (
+          <Badge className={getStatusColor(status)}>
+            {status}
+          </Badge>
+        )
+      },
+    },
+    {
+      accessorKey: "transactionId",
+      header: "Transaction ID",
+    },
+   
+  ]
+
+  const table = useReactTable({
+    data,
+    columns,
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
+    state: {
+      sorting,
+      columnFilters,
+      columnVisibility,
+      rowSelection,
+    },
+  })
+
+  return (
+    <div className="w-full">
+      <div className="flex items-center py-4">
+        <Input
+          placeholder="Filter by transaction ID..."
+          value={(table.getColumn("transactionId")?.getFilterValue() as string) ?? ""}
+          onChange={(event) =>
+            table.getColumn("transactionId")?.setFilterValue(event.target.value)
+          }
+          className="max-w-sm"
+        />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="ml-auto">
+              Columns <ChevronDown className="ml-2 h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {table
+              .getAllColumns()
+              .filter((column) => column.getCanHide())
+              .map((column) => {
+                return (
+                  <DropdownMenuCheckboxItem
+                    key={column.id}
+                    className="capitalize"
+                    checked={column.getIsVisible()}
+                    onCheckedChange={(value) =>
+                      column.toggleVisibility(!!value)
+                    }
+                  >
+                    {column.id}
+                  </DropdownMenuCheckboxItem>
+                )
+              })}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  return (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(
+                            header.column.columnDef.header,
+                            header.getContext()
+                          )}
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows?.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() && "selected"}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-24 text-center">
+                  No results.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="flex items-center justify-end space-x-2 py-4">
+        <div className="flex-1 text-sm text-muted-foreground">
+          {table.getFilteredSelectedRowModel().rows.length} of{" "}
+          {table.getFilteredRowModel().rows.length} row(s) selected.
+        </div>
+        <div className="space-x-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+          >
+            Previous
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+          >
+            Next
+          </Button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
