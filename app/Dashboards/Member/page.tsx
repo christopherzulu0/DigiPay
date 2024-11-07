@@ -22,6 +22,7 @@ import Profile from './components/Profile'
 import Dependants from './components/Dependants'
 import Accounts from './components/Accounts'
 import CreditScore from './components/CreditScore'
+import Contributions from './components/Contributions'
 
 
 // Mock data (same as before)
@@ -334,6 +335,7 @@ export default function ImprovedLoanDashboard() {
               <TabsTrigger value="dependents">Dependents</TabsTrigger>
               <TabsTrigger value="accounts">Accounts</TabsTrigger>
               <TabsTrigger value="credit">Credit</TabsTrigger>
+              <TabsTrigger value="contributions">Contributions</TabsTrigger>
             </TabsList>
 {/**Overview Tab */}
 <Overview/>
@@ -349,6 +351,7 @@ export default function ImprovedLoanDashboard() {
             <Dependants/>
            <Accounts/>
             <CreditScore/>
+            <Contributions/>
           </Tabs>
         </div>
       </main>

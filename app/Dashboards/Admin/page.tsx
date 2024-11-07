@@ -86,6 +86,7 @@ import Settings from './Components/Settings'
 import Reports from './Components/Reports'
 import Kyc from './Components/Kyc'
 import Dependents from './Components/Dependants'
+import Contributions from './Components/Contribution'
 
 // Mock data for loan applications
 const loanApplications = [
@@ -528,6 +529,7 @@ export default function Component() {
                 <TabsTrigger value="disbursement">Disbursement</TabsTrigger>
                 <TabsTrigger value="kyc" className="rounded-md transition-all">KYC</TabsTrigger>
                 <TabsTrigger value="dependants">Dependants</TabsTrigger>
+                <TabsTrigger value="contributions">Dependants</TabsTrigger>
               </TabsList>
              <Overview/>
               <Loans/>
@@ -538,6 +540,7 @@ export default function Component() {
             <Kyc/>
              <LoanDisbursement/>
              <Dependents/>
+             <Contributions/>
             </Tabs>
           </main>
         </div>
