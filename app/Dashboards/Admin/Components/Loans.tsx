@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { TabsContent, Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -51,6 +51,9 @@ function KpiItem({ label, value }: { label: string; value: string }) {
 
 
 export default function Loans() {
+  const [loanApplications, setLoanApplications] = useState([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterStatus, setFilterStatus] = useState('all')
   const [filterType, setFilterType] = useState('all')
@@ -113,18 +116,69 @@ export default function Loans() {
     setCurrentPage(page)
   }
 
+
+  useEffect(() => {
+    fetchLoanApplications()
+  }, [])
+
+  const fetchLoanApplications = async () => {
+    setIsLoading(true)
+    try {
+      const response = await fetch('/api/loan-applications')
+      if (!response.ok) {
+        throw new Error('Failed to fetch loan applications')
+      }
+      const data = await response.json()
+      setLoanApplications(data)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleCreateLoanApplication = async (newLoanData) => {
+    try {
+      const response = await fetch('/api/loans', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(newLoanData),
+      })
+      if (!response.ok) {
+        throw new Error('Failed to create loan application')
+      }
+      const createdLoan = await response.json()
+      setLoanApplications([...loanApplications, createdLoan])
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  // ... (rest of the component remains largely the same, but use the fetched loanApplications instead of the mock data)
+
+  if (isLoading) {
+    return <div>Loading...</div>
+  }
+
+  if (error) {
+    return <div>Error: {error}</div>
+  }
+
+
   return (
     <TabsContent value="loans" className="space-y-6">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <h2 className="text-3xl font-bold">Loan Management</h2>
         <div className="flex flex-wrap gap-2">
           <Dialog>
-            <DialogTrigger asChild>
+            {/* <DialogTrigger asChild>
               <Button>
                 <Plus className="mr-2 h-4 w-4" />
                 New Loan Application
               </Button>
-            </DialogTrigger>
+            </DialogTrigger> */}
             <DialogContent className="sm:max-w-[425px]">
               <DialogHeader>
                 <DialogTitle>New Loan Application</DialogTitle>
@@ -178,40 +232,7 @@ export default function Loans() {
       </div>
 
 
-      <Card className="w-full">
-      <CardHeader>
-        <CardTitle>Loan Performance</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-          <div className="md:col-span-2 lg:col-span-2">
-            <h3 className="text-lg font-semibold mb-2">Monthly Payment Status</h3>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={loanPerformanceData} layout="vertical" margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
-                <XAxis type="number" hide />
-                <YAxis dataKey="month" type="category" axisLine={false} tickLine={false} />
-                <RechartsTooltip 
-                  formatter={(value, name) => [`${value}%`, name]}
-                  labelFormatter={(label) => `Month: ${label}`}
-                />
-                <Legend verticalAlign="top" height={36} />
-                <Bar dataKey="onTime" name="On-Time Payments" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
-                <Bar dataKey="late" name="Late Payments" fill="hsl(var(--destructive))" radius={[0, 4, 4, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-          <div>
-            <h3 className="text-lg font-semibold mb-4">Key Performance Indicators</h3>
-            <div className="space-y-6">
-              <KpiItem label="Total Loans" value="1,234" />
-              <KpiItem label="Average Loan Amount" value="ZMK 15,678" />
-              <KpiItem label="On-Time Payment Rate" value="95.8%" />
-            </div>
-          </div>
-        </div>
-      </CardContent>
-    </Card>
-  
+      
 
       <Card>
         <CardHeader>

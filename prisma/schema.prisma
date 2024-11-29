@@ -7,6 +7,14 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  MEMBER
+  ADMIN
+  KYC_APPROVER
+  LOAN_APPROVER
+  CONTRIBUTION_APPROVER
+}
+
 model User {
   id                    Int                   @id @default(autoincrement())
   memberId              String                @unique // System Generated Member ID
@@ -21,7 +29,7 @@ model User {
   email                 String                @unique
   joinedDate            DateTime              @default(now())
   status                String
-  role                  String?
+  role                  UserRole              @default(MEMBER)
   kyc                   KYC[]
   dependents            Dependent[]
   mobileMoneyAccounts   MobileMoneyAccount[]
@@ -35,6 +43,7 @@ model User {
   contributions         Contribution[]
   approvedContributions Contribution[]        @relation("ContributionApprovedBy")
   approvedLoans         LoanManagement[]      @relation("LoanApprovedBy")
+  password              String                // Add this field
 }
 
 model KYC {

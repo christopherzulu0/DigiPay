@@ -1,0 +1,99 @@
+
+  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <h2 className="text-3xl font-bold">Loan Management</h2>
+        <div className="flex flex-wrap gap-2">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                New Loan Application
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-[425px]">
+              <DialogHeader>
+                <DialogTitle>New Loan Application</DialogTitle>
+              </DialogHeader>
+              <form className="space-y-4">
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="name" className="text-right">
+                    Name
+                  </Label>
+                  <Input id="name" className="col-span-3" />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="amount" className="text-right">
+                    Amount
+                  </Label>
+                  <Input id="amount" type="number" className="col-span-3" />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="type" className="text-right">
+                    Type
+                  </Label>
+                  <Select>
+                    <SelectTrigger className="col-span-3">
+                      <SelectValue placeholder="Select loan type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="personal">Personal</SelectItem>
+                      <SelectItem value="business">Business</SelectItem>
+                      <SelectItem value="education">Education</SelectItem>
+                      <SelectItem value="home">Home</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                  <Label htmlFor="term" className="text-right">
+                    Term (months)
+                  </Label>
+                  <Input id="term" type="number" className="col-span-3" />
+                </div>
+              </form>
+              <DialogFooter>
+                <Button type="submit">Submit Application</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          <Button variant="outline" onClick={exportLoansData}>
+            <Download className="mr-2 h-4 w-4" />
+            Export Data
+          </Button>
+        </div>
+      </div>
+
+
+
+<Card className="w-full">
+      <CardHeader>
+        <CardTitle>Loan Performance</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="md:col-span-2 lg:col-span-2">
+            <h3 className="text-lg font-semibold mb-2">Monthly Payment Status</h3>
+            <ResponsiveContainer width="100%" height={300}>
+              <BarChart data={loanPerformanceData} layout="vertical" margin={{ top: 0, right: 0, left: -20, bottom: 0 }}>
+                <XAxis type="number" hide />
+                <YAxis dataKey="month" type="category" axisLine={false} tickLine={false} />
+                <RechartsTooltip 
+                  formatter={(value, name) => [`${value}%`, name]}
+                  labelFormatter={(label) => `Month: ${label}`}
+                />
+                <Legend verticalAlign="top" height={36} />
+                <Bar dataKey="onTime" name="On-Time Payments" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="late" name="Late Payments" fill="hsl(var(--destructive))" radius={[0, 4, 4, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold mb-4">Key Performance Indicators</h3>
+            <div className="space-y-6">
+              <KpiItem label="Total Loans" value="1,234" />
+              <KpiItem label="Average Loan Amount" value="ZMK 15,678" />
+              <KpiItem label="On-Time Payment Rate" value="95.8%" />
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  

@@ -62,6 +62,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
     { name: "My Loans", icon: CreditCard, tab: "loans" },
     { name: "Payments", icon: DollarSign, tab: "payments" },
     { name: "Apply for Loan", icon: Plus, tab: "apply" },
+    { name: "Profile", icon: Plus, tab: "profile" },
     { name: "Dependents", icon: Users, tab: "dependents" },
     { name: "Linked Accounts", icon: Briefcase, tab: "accounts" },
     { name: "Credit Rating", icon: User, tab: "credit" },

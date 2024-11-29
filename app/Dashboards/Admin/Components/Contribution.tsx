@@ -199,6 +199,7 @@ export default function EnhancedAdminContributionSection() {
   const sortedChartData = Object.values(chartData).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
   return (
+    <TabsContent value="contributions" className="space-y-4">
     <div className="container mx-auto p-4 space-y-8">
       <div className="flex justify-between items-center">
         <h1 className="text-3xl font-bold">Enhanced Admin Contribution Management</h1>
@@ -637,5 +638,6 @@ export default function EnhancedAdminContributionSection() {
         </DialogContent>
       </Dialog>
     </div>
+    </TabsContent>
   )
 }

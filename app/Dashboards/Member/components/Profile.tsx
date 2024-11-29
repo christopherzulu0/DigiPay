@@ -12,7 +12,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { CreditCard, Users, FileText, TrendingUp, PlusCircle, AlertCircle, Bell, Settings, LogOut, ChevronDown } from 'lucide-react'
+import { CreditCard, Users, FileText, TrendingUp, PlusCircle, AlertCircle, Bell, Settings, LogOut, ChevronDown, CalendarIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Progress } from '@/components/ui/progress'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts'
@@ -21,6 +21,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar'
 import { format } from 'date-fns'
 import { cn } from '@/lib/utils'
+import { useQuery, useMutation, useQueryClient } from 'react-query'
+import axios from 'axios'
+
 
 const mockUserData = {
   id: 1,
@@ -35,7 +38,7 @@ const mockUserData = {
   joinedDate: "2023-01-01",
   status: "Active",
   role: "Member",
-  avatar: "/placeholder.svg?height=128&width=128",
+  avatar: "https://png.pngtree.com/png-vector/20240529/ourmid/pngtree-web-programmer-avatar-png-image_12529205.png",
   kyc: { status: "Verified", verifiedDate: "2023-02-15" },
   dependents: [
     { firstName: "Jane", lastName: "Doe", relationship: "Spouse" },
@@ -62,28 +65,36 @@ const mockUserData = {
   ]
 }
 
-const creditScoreData = [
-  { month: 'Jan', score: 680 },
-  { month: 'Feb', score: 690 },
-  { month: 'Mar', score: 700 },
-  { month: 'Apr', score: 710 },
-  { month: 'May', score: 720 },
-]
-
-const balanceHistoryData = [
-  { date: '2023-01-01', balance: 1000 },
-  { date: '2023-02-01', balance: 1500 },
-  { date: '2023-03-01', balance: 1300 },
-  { date: '2023-04-01', balance: 2000 },
-  { date: '2023-05-01', balance: 2500 },
-  { date: '2023-06-01', balance: 3000 },
-]
 
 export default function ProfileDashboard() {
   const [isEditing, setIsEditing] = useState(false)
   const [isAddingDependent, setIsAddingDependent] = useState(false)
   const [newDependent, setNewDependent] = useState({ firstName: '', lastName: '', relationship: '' })
   const [date, setDate] = useState<Date>()
+  const [avatar, setAvatar] = useState(mockUserData.avatar)
+  const [nrcPassportImage, setNrcPassportImage] = useState(mockUserData.nrcPassportImage)
+
+  const handleAvatarChange = (event) => {
+    const file = event.target.files[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setAvatar(reader.result)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const handleNrcPassportImageChange = (event) => {
+    const file = event.target.files[0]
+    if (file) {
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setNrcPassportImage(reader.result)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
 
   const totalBalance = mockUserData.accounts.mobileMoney.reduce((sum, account) => sum + account.balance, 0) +
     mockUserData.accounts.bank.reduce((sum, account) => sum + account.balance, 0)
@@ -102,141 +113,9 @@ export default function ProfileDashboard() {
 
   return (
     <TabsContent value="profile" className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-3xl font-bold tracking-tight">Your Profile</h2>
-        <div className="flex items-center space-x-4">
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button variant="outline" className="relative">
-                <Bell className="h-4 w-4" />
-                {unreadNotifications > 0 && (
-                  <span className="absolute top-0 right-0 h-2 w-2 rounded-full bg-red-600" />
-                )}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80">
-              <div className="grid gap-4">
-                <h4 className="font-medium leading-none">Notifications</h4>
-                {mockUserData.notifications.map((notification) => (
-                  <div key={notification.id} className="flex items-start gap-4">
-                    <Bell className="mt-1 h-4 w-4" />
-                    <div className="space-y-1">
-                      <p className="text-sm font-medium leading-none">{notification.message}</p>
-                      {!notification.read && <Badge>New</Badge>}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" className="flex items-center space-x-2">
-                <Avatar className="h-8 w-8">
-                  <AvatarImage src={mockUserData.avatar} alt={`${mockUserData.firstName} ${mockUserData.lastName}`} />
-                  <AvatarFallback>{mockUserData.firstName[0]}{mockUserData.lastName[0]}</AvatarFallback>
-                </Avatar>
-                <span>{mockUserData.firstName} {mockUserData.lastName}</span>
-                <ChevronDown className="h-4 w-4 opacity-50" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel>My Account</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem>
-                <Settings className="mr-2 h-4 w-4" />
-                <span>Settings</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem>
-                <LogOut className="mr-2 h-4 w-4" />
-                <span>Log out</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Balance</CardTitle>
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">${totalBalance.toFixed(2)}</div>
-            <p className="text-xs text-muted-foreground">Across all accounts</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Loan Repayment</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">${totalRepaidAmount.toFixed(2)} / ${totalLoanAmount.toFixed(2)}</div>
-            <Progress value={repaymentProgress} className="mt-2" />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Credit Score</CardTitle>
-            <AlertCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{mockUserData.creditRating.score}</div>
-            <p className="text-xs text-muted-foreground">{mockUserData.creditRating.ratingLevel}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Next Payment Due</CardTitle>
-            <FileText className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {mockUserData.loanApplications.find(loan => loan.status === "Approved")?.dueDate || "N/A"}
-            </div>
-            <p className="text-xs text-muted-foreground">For active loans</p>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Credit Score History</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={creditScoreData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="month" />
-                <YAxis domain={[600, 850]} />
-                <Tooltip />
-                <Bar dataKey="score" fill="#8884d8" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Balance History</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={balanceHistoryData}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="date" />
-                <YAxis />
-                <Tooltip />
-                <Line type="monotone" dataKey="balance" stroke="#8884d8" />
-              </LineChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
+     
+      <h1 className='text-dark font-bold mt-10'>User Profile</h1>
+      
       <Card>
         <CardHeader>
           <CardTitle>Recent Transactions</CardTitle>
@@ -264,68 +143,131 @@ export default function ProfileDashboard() {
           </Table>
         </CardContent>
       </Card>
-
       <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl">Profile Information</CardTitle>
-            <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
-              {isEditing ? 'Cancel' : 'Edit Profile'}
-            </Button>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-2xl">Profile Information</CardTitle>
+          <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+            {isEditing ? 'Cancel' : 'Edit Profile'}
+          </Button>
+        </div>
+      </CardHeader>
+      <CardContent>
+        <div className="grid gap-6 sm:grid-cols-2">
+          <div className="flex flex-col items-center space-y-2 sm:col-span-2">
+            <Avatar className="h-24 w-24">
+              <AvatarImage src={avatar} alt="Profile picture" />
+              <AvatarFallback>{mockUserData.firstName[0] + mockUserData.lastName[0]}</AvatarFallback>
+            </Avatar>
+            {isEditing && (
+              <div>
+                <Label htmlFor="avatar" className="cursor-pointer text-sm text-blue-600 hover:underline">
+                  Change Profile Picture
+                </Label>
+                <Input
+                  id="avatar"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleAvatarChange}
+                />
+              </div>
+            )}
           </div>
-        </CardHeader>
-        <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <Label htmlFor="firstName">First Name</Label>
-              <Input id="firstName" defaultValue={mockUserData.firstName} readOnly={!isEditing} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="lastName">Last Name</Label>
-              <Input id="lastName" defaultValue={mockUserData.lastName} readOnly={!isEditing} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" defaultValue={mockUserData.email} readOnly={!isEditing} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="primaryContact">Phone</Label>
-              <Input id="primaryContact" defaultValue={mockUserData.primaryContact} readOnly={!isEditing} />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="address">Address</Label>
-              <Textarea id="address" defaultValue={mockUserData.residentialAddress} readOnly={!isEditing} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="dob">Date of Birth</Label>
-              <Popover>
-                <PopoverTrigger asChild>
+          <div className="space-y-2">
+            <Label htmlFor="firstName">First Name</Label>
+            <Input id="firstName" defaultValue={mockUserData.firstName} readOnly={!isEditing} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="lastName">Last Name</Label>
+            <Input id="lastName" defaultValue={mockUserData.lastName} readOnly={!isEditing} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="email">Email</Label>
+            <Input id="email" type="email" defaultValue={mockUserData.email} readOnly={!isEditing} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="primaryContact">Phone</Label>
+            <Input id="primaryContact" defaultValue={mockUserData.primaryContact} readOnly={!isEditing} />
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="address">Address</Label>
+            <Textarea id="address" defaultValue={mockUserData.residentialAddress} readOnly={!isEditing} />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="dob">Date of Birth</Label>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant={"outline"}
+                  className={cn(
+                    "w-full justify-start text-left font-normal",
+                    !date && "text-muted-foreground"
+                  )}
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {date ? format(date, "PPP") : <span>Pick a date</span>}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0">
+                <Calendar
+                  mode="single"
+                  selected={date}
+                  onSelect={setDate}
+                  initialFocus
+                  disabled={!isEditing}
+                />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="nrcPassport">NRC/Passport Image</Label>
+            {nrcPassportImage ? (
+              <div className="relative h-48 w-full">
+                <img
+                  src={nrcPassportImage}
+                  alt="NRC/Passport"
+                  className="h-full w-full object-cover rounded-md"
+                />
+                {isEditing && (
                   <Button
-                    variant={"outline"}
-                    className={cn(
-                      "w-full justify-start text-left font-normal",
-                      !date && "text-muted-foreground"
-                    )}
+                    variant="secondary"
+                    size="sm"
+                    className="absolute bottom-2 right-2"
+                    onClick={() => document.getElementById('nrcPassport').click()}
                   >
-                    {date ? format(date, "PPP") : <span>Pick a date</span>}
+                    Change Image
                   </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0">
-                  <Calendar
-                    mode="single"
-                    selected={date}
-                    onSelect={setDate}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
-            </div>
+                )}
+              </div>
+            ) : (
+              isEditing && (
+                <div className="flex items-center justify-center h-48 w-full border-2 border-dashed rounded-md">
+                  <Button
+                    variant="secondary"
+                    onClick={() => document.getElementById('nrcPassport').click()}
+                  >
+                    Upload NRC/Passport Image
+                  </Button>
+                </div>
+              )
+            )}
+            {isEditing && (
+              <Input
+                id="nrcPassport"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleNrcPassportImageChange}
+              />
+            )}
           </div>
-        </CardContent>
-        <CardFooter className="flex justify-end">
-          {isEditing && <Button>Save Changes</Button>}
-        </CardFooter>
-      </Card>
+        </div>
+      </CardContent>
+      <CardFooter className="flex justify-end">
+        {isEditing && <Button>Save Changes</Button>}
+      </CardFooter>
+    </Card>
 
       <Card>
         <CardHeader>
