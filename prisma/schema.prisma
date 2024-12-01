@@ -1,12 +1,10 @@
 generator client {
   provider = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
 }
 
 datasource db {
   provider = "postgresql"
-  url = env("DATABASE_URL")
-  directUrl = env("DIRECT_URL")
+  url      = env("DATABASE_URL")
 }
 
 enum UserRole {
@@ -65,7 +63,7 @@ model Dependent {
   firstName                     String
   lastName                      String
   nrcPassportBirthRecordNumber  String    @unique
-  nrcPassportBirthRecordImage   Bytes
+  nrcPassportBirthRecordImage   String
   relationship                  String
   residentialAddress            String
   gender                        String
