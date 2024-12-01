@@ -1,4 +1,5 @@
-import { getSession } from "@/lib/auth/session"
+
+import { getSession } from "@/app/lib/auth/session"
 import { NextResponse } from "next/server"
 
 export async function GET() {
