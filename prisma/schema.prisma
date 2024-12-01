@@ -21,7 +21,7 @@ model User {
   firstName             String
   lastName              String
   nrcPassportNumber     String                @unique
-  nrcPassportImage      Bytes
+  nrcPassportImage      String
   residentialAddress    String
   gender                String
   dob                   DateTime
@@ -56,20 +56,20 @@ model KYC {
 }
 
 model Dependent {
-  id                            Int       @id @default(autoincrement())
-  user                          User      @relation(fields: [userId], references: [id])
-  userId                        Int
-  dependentMemberId             String    @unique // System Generated Dependent Member ID
-  firstName                     String
-  lastName                      String
-  nrcPassportBirthRecordNumber  String    @unique
-  nrcPassportBirthRecordImage   Bytes
-  relationship                  String
-  residentialAddress            String
-  gender                        String
-  dob                           DateTime
-  primaryContact                String?
-  email                         String?   @unique
+  id                          Int      @id @default(autoincrement())
+  userId                      Int
+  dependentMemberId          String   @unique
+  firstName                   String
+  lastName                    String
+  relationship               String
+  nrcPassportBirthRecordNumber String
+  nrcPassportBirthRecordImage String?
+  residentialAddress         String
+  gender                     String
+  dob                        DateTime
+  primaryContact             String?
+  email                      String?
+  user                       User     @relation(fields: [userId], references: [id])
 }
 
 model MobileMoneyAccount {

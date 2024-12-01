@@ -30,6 +30,11 @@ const roleDashboards = {
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname
 
+  // Skip middleware for uploadthing routes
+  if (path.startsWith('/api/uploadthing')) {
+    return NextResponse.next();
+  }
+
   // Skip middleware for explicitly public routes
   if (publicRoutes.some(route => path.startsWith(route))) {
     return NextResponse.next()
@@ -69,11 +74,34 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  // Handle OPTIONS requests for uploadthing
+  if (request.nextUrl.pathname.startsWith('/api/uploadthing')) {
+    if (request.method === 'OPTIONS') {
+      return new NextResponse(null, {
+        status: 200,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-CSRF-Token',
+          'Access-Control-Max-Age': '86400',
+        },
+      });
+    }
+    return NextResponse.next({
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      },
+    });
+  }
+
   return NextResponse.next()
 }
 
 export const config = {
   matcher: [
+    '/api/uploadthing/:path*',
     '/((?!api/auth|_next/static|_next/image|favicon.ico).*)',
   ]
 }

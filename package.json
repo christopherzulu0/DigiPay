@@ -35,6 +35,7 @@
     "@tanstack/react-table": "^8.20.5",
     "@tremor/react": "^3.18.3",
     "@types/bcryptjs": "^2.4.6",
+    "@uploadthing/react": "^7.1.1",
     "axios": "^1.7.8",
     "bcryptjs": "^2.4.3",
     "class-variance-authority": "^0.7.0",
@@ -49,11 +50,14 @@
     "react-beautiful-dnd": "^13.1.1",
     "react-day-picker": "8.10.1",
     "react-dom": "^18",
+    "react-hook-form": "^7.53.2",
     "react-query": "^3.39.3",
     "recharts": "^2.13.0",
     "tailwind-merge": "^2.5.4",
     "tailwindcss-animate": "^1.0.7",
-    "yup": "^1.4.0"
+    "uploadthing": "^7.3.0",
+    "yup": "^1.4.0",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@prisma/client": "^5.21.1",
