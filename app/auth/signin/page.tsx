@@ -47,9 +47,12 @@ function SignInContent() {
   const [lastLogin, setLastLogin] = useState<string | null>(null)
   const [email, setEmail] = useState(searchParams?.get('email') || '')
   const [password, setPassword] = useState('')
-
-  // Password strength indicator
   const [passwordStrength, setPasswordStrength] = useState(0)
+  const [recentLogins, setRecentLogins] = useState<Array<{
+    location: string
+    time: string
+    device: string
+  }>>([])
 
   useEffect(() => {
     const lastLoginTime = localStorage.getItem('lastLoginTime')
@@ -69,12 +72,6 @@ function SignInContent() {
     }
   }, [])
 
-  const [recentLogins, setRecentLogins] = useState<Array<{
-    location: string
-    time: string
-    device: string
-  }>>([])
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
@@ -85,7 +82,6 @@ function SignInContent() {
         email: email,
         password: password,
         redirect: false,
-        callbackUrl: '/Dashboards'
       })
 
       if (!result?.ok) {
@@ -97,7 +93,28 @@ function SignInContent() {
         localStorage.setItem('lastLoginTime', new Date().toISOString())
       }
 
-      router.push('/Dashboards')
+      // Fetch the user's role
+      const res = await fetch('/api/users')
+      const userData = await res.json()
+
+      // Redirect based on user role
+      switch (userData.role) {
+        case 'ADMIN':
+          router.push('/Dashboards/Admin')
+          break
+        case 'KYC_APPROVER':
+          router.push('/Dashboards/KycApprover')
+          break
+        case 'LOAN_APPROVER':
+          router.push('/Dashboards/LoanApprover')
+          break
+        case 'MEMBER':
+          router.push('/Dashboards/Member')
+          break
+        default:
+          router.push('/')
+      }
+
       router.refresh()
     } catch (error) {
       setError('An error occurred during sign in')
@@ -127,14 +144,12 @@ function SignInContent() {
 
   return (
     <div className="relative flex min-h-screen overflow-hidden">
-      {/* Previous background elements remain the same */}
       <div className="fixed inset-0 -z-10">
         <div className="absolute inset-0 bg-gradient-to-br from-background via-muted/50 to-background animate-gradient" />
         <div className="absolute inset-0 bg-noise opacity-[0.03]" />
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/10 rounded-full blur-3xl animate-float" />
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary/10 rounded-full blur-3xl animate-float-delayed" />
         
-        {/* Enhanced geometric pattern */}
         <div className="absolute inset-0">
           <svg className="absolute w-full h-full opacity-[0.02]" xmlns="http://www.w3.org/2000/svg">
             <defs>
@@ -150,7 +165,6 @@ function SignInContent() {
           </svg>
         </div>
 
-        {/* Interactive particles */}
         <div className="absolute inset-0 overflow-hidden pointer-events-none">
           {Array.from({ length: 50 }).map((_, i) => (
             <motion.div
