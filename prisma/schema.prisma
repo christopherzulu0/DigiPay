@@ -63,7 +63,7 @@ model Dependent {
   firstName                     String
   lastName                      String
   nrcPassportBirthRecordNumber  String    @unique
-  nrcPassportBirthRecordImage   String
+  nrcPassportBirthRecordImage  String?    @unique
   relationship                  String
   residentialAddress            String
   gender                        String

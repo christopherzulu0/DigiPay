@@ -35,7 +35,7 @@ export async function POST(request: Request) {
         firstName: body.firstName,
         lastName: body.lastName,
         nrcPassportNumber: body.nrcPassportNumber,
-        nrcPassportImage: Buffer.from(''),
+        nrcPassportImage: "",
         residentialAddress: body.residentialAddress,
         gender: body.gender,
         dob: new Date(body.dob),

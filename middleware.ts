@@ -3,6 +3,9 @@ import type { NextRequest } from 'next/server'
 import { getToken } from 'next-auth/jwt'
 import { UserRole } from '@prisma/client'
 
+// Fallback for UserRole if undefined
+const safeUserRole = UserRole || { ADMIN: 'ADMIN', KYC_APPROVER: 'KYC_APPROVER', LOAN_APPROVER: 'LOAN_APPROVER', MEMBER: 'MEMBER' };
+
 // List of public routes that should not require authentication
 const publicRoutes = [
   '/api/auth',
@@ -13,18 +16,18 @@ const publicRoutes = [
 ]
 
 const protectedRoutes = {
-  '/Dashboards/Admin': [UserRole.ADMIN],
-  '/Dashboards/kycApprover': [UserRole.KYC_APPROVER, UserRole.ADMIN],
-  '/Dashboards/LoanApprover': [UserRole.LOAN_APPROVER, UserRole.ADMIN],
-  '/Dashboards/Member': [UserRole.MEMBER, UserRole.ADMIN],
+  '/Dashboards/Admin': [safeUserRole.ADMIN],
+  '/Dashboards/kycApprover': [safeUserRole.KYC_APPROVER, safeUserRole.ADMIN],
+  '/Dashboards/LoanApprover': [safeUserRole.LOAN_APPROVER, safeUserRole.ADMIN],
+  '/Dashboards/Member': [safeUserRole.MEMBER, safeUserRole.ADMIN],
 }
 
 const roleDashboards = {
-  [UserRole.ADMIN]: '/Dashboards/Admin',
-  [UserRole.KYC_APPROVER]: '/Dashboards/KycApprover',
-  [UserRole.LOAN_APPROVER]: '/Dashboards/LoanApprover',
-  [UserRole.MEMBER]: '/Dashboards/Member',
-  [UserRole.CONTRIBUTION_APPROVER]: '/Dashboards/Admin',
+  [safeUserRole.ADMIN]: '/Dashboards/Admin',
+  [safeUserRole.KYC_APPROVER]: '/Dashboards/KycApprover',
+  [safeUserRole.LOAN_APPROVER]: '/Dashboards/LoanApprover',
+  [safeUserRole.MEMBER]: '/Dashboards/Member',
+  [safeUserRole.CONTRIBUTION_APPROVER]: '/Dashboards/Admin',
 }
 
 export async function middleware(request: NextRequest) {

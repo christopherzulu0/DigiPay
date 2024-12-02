@@ -57,6 +57,7 @@ export interface RegistrationData {
   lastName: string
   nrcPassportNumber: string
   residentialAddress: string
+  nrcPassportImage: string
   gender: string
   dob: Date
   primaryContact: string
