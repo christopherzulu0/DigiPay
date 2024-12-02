@@ -5,10 +5,17 @@ import { UserRole } from '@prisma/client'
 
 const protectedRoutes = {
   '/Dashboards': [UserRole.MEMBER, UserRole.ADMIN, UserRole.KYC_APPROVER, UserRole.LOAN_APPROVER],
-  '/Dashboards/admin': [UserRole.ADMIN],
-  '/Dashboards/kycapprover': [UserRole.KYC_APPROVER, UserRole.ADMIN],
-  '/Dashboards/loanapprover': [UserRole.LOAN_APPROVER, UserRole.ADMIN],
-  '/Dashboards/member': [UserRole.MEMBER, UserRole.ADMIN],
+  '/Dashboards/Admin': [UserRole.ADMIN],
+  '/Dashboards/KycApprover': [UserRole.KYC_APPROVER, UserRole.ADMIN],
+  '/Dashboards/LoanApprover': [UserRole.LOAN_APPROVER, UserRole.ADMIN],
+  '/Dashboards/Member': [UserRole.MEMBER, UserRole.ADMIN],
+}
+
+const roleDashboards = {
+  [UserRole.ADMIN]: '/Dashboards/Admin',
+  [UserRole.KYC_APPROVER]:  '/Dashboards/KycApprover',
+  [UserRole.LOAN_APPROVER]: '/Dashboards/LoanApprover',
+  [UserRole.MEMBER]:  '/Dashboards/Member',
 }
 
 export async function middleware(request: NextRequest) {
@@ -33,6 +40,13 @@ export async function middleware(request: NextRequest) {
 
     const userRole = token.role as UserRole
     console.log('User role:', userRole)
+
+    // If accessing /dashboards directly, redirect to role-specific dashboard
+    if (path === '/Dashboards') {
+      const dashboardPath = roleDashboards[userRole]
+      console.log('Redirecting to role-specific dashboard:', dashboardPath)
+      return NextResponse.redirect(new URL(dashboardPath, request.url))
+    }
 
     // Check if the user has access to the specific dashboard
     const routeRoles = Object.entries(protectedRoutes).find(([route]) => path.startsWith(route.toLowerCase()))?.[1]
