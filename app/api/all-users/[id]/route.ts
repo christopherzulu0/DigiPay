@@ -4,7 +4,8 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 // READ: Get a single user by ID
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const user = await prisma.user.findUnique({
       where: { id: parseInt(params.id) },
@@ -31,7 +32,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // UPDATE: Update a user by ID
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json();
     
@@ -74,7 +76,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE: Delete a user by ID
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await prisma.user.delete({
       where: { id: parseInt(params.id) },

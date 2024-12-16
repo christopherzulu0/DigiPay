@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
-import { prisma } from "@/lib/prisma";
+
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../auth/[...nextauth]/route";
+import prisma from '@/lib/prisma';
+
 
 // GET: Fetch user's contribution goals
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -56,7 +57,7 @@ export async function GET() {
 // POST: Create a new contribution goal
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -118,7 +119,7 @@ export async function POST(request: Request) {
 // PUT: Update a contribution goal
 export async function PUT(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -159,7 +160,7 @@ export async function PUT(request: Request) {
 // DELETE: Delete a contribution goal
 export async function DELETE(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }

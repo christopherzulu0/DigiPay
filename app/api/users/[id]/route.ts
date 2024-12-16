@@ -1,15 +1,13 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import { authOptions } from "../../auth/[...nextauth]/route";
 
-export async function GET(
-  request: Request,
-  { params }: { params: { id: string } }
-) {
+
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     // Verify authentication
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession();
     if (!session) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -46,7 +44,8 @@ export async function GET(
 }
 
 // UPDATE: Update a user by ID
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const updatedUser = await prisma.user.update({
@@ -78,7 +77,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE: Delete a user by ID
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await prisma.user.delete({
       where: { id: parseInt(params.id) },

@@ -5,7 +5,8 @@ const prisma = new PrismaClient();
 
 // READ: Get a single account transaction by ID
 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const accountTransaction = await prisma.accountTransaction.findUnique({
       where: { id: parseInt(params.id) },
@@ -22,7 +23,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // UPDATE: Update an account transaction by ID
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const updatedAccountTransaction = await prisma.accountTransaction.update({
@@ -39,7 +41,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE: Delete an account transaction by ID
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await prisma.accountTransaction.delete({
       where: { id: parseInt(params.id) },

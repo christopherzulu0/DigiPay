@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev --turbopack",
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "next lint",
@@ -44,12 +44,12 @@
     "date-fns": "^4.1.0",
     "framer-motion": "^11.11.17",
     "lucide-react": "^0.453.0",
-    "next": "14.2.15",
+    "next": "15.1.0",
     "next-auth": "^4.24.10",
-    "react": "^18",
+    "react": "19.0.0",
     "react-beautiful-dnd": "^13.1.1",
     "react-day-picker": "8.10.1",
-    "react-dom": "^18",
+    "react-dom": "19.0.0",
     "react-hook-form": "^7.54.1",
     "react-query": "^3.39.3",
     "recharts": "^2.13.0",
@@ -63,10 +63,10 @@
   "devDependencies": {
     "@prisma/client": "^5.21.1",
     "@types/node": "^20",
-    "@types/react": "^18",
-    "@types/react-dom": "^18",
+    "@types/react": "19.0.1",
+    "@types/react-dom": "19.0.2",
     "eslint": "^8",
-    "eslint-config-next": "14.2.15",
+    "eslint-config-next": "15.1.0",
     "postcss": "^8",
     "prisma": "^5.21.1",
     "tailwindcss": "^3.4.1",
@@ -74,5 +74,11 @@
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
+  },
+  "pnpm": {
+    "overrides": {
+      "@types/react": "19.0.1",
+      "@types/react-dom": "19.0.2"
+    }
   }
 }

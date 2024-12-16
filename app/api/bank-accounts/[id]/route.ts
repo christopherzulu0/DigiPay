@@ -4,7 +4,8 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 // READ: Get a single bank account by ID
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const bankAccount = await prisma.bankAccount.findUnique({
       where: { id: parseInt(params.id) },
@@ -20,7 +21,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // UPDATE: Update a bank account by ID
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const updatedBankAccount = await prisma.bankAccount.update({
@@ -39,7 +41,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE: Delete a bank account by ID
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await prisma.bankAccount.delete({
       where: { id: parseInt(params.id) },

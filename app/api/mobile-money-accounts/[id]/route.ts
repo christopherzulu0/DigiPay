@@ -1,10 +1,10 @@
+import prisma from '@/lib/prisma';
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
 
 // READ: Get a single mobile money account by ID
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const mobileMoneyAccount = await prisma.mobileMoneyAccount.findUnique({
       where: { id: parseInt(params.id) },
@@ -20,7 +20,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // UPDATE: Update a mobile money account by ID
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const updatedMobileMoneyAccount = await prisma.mobileMoneyAccount.update({
@@ -37,7 +38,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE: Delete a mobile money account by ID
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await prisma.mobileMoneyAccount.delete({
       where: { id: parseInt(params.id) },

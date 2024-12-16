@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
 import { getServerSession } from 'next-auth/next';
-import { authOptions } from '../auth/[...nextauth]/route';
+import prisma from '@/lib/prisma';
 
-const prisma = new PrismaClient();
+
+
 
 // CREATE: Create a new user
 export async function POST(request: Request) {
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
 // UPDATE: Update user details
 export async function PUT(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession();
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -65,7 +65,7 @@ export async function PUT(request: Request) {
 export async function GET(request: Request) {
   try {
     // Get the session
-    const session = await getServerSession(authOptions);
+    const session = await getServerSession();
     console.log('API: Session data:', session);
 
     if (!session?.user?.email) {

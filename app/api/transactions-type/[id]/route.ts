@@ -1,10 +1,10 @@
+import prisma from '@/lib/prisma';
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
 
 // READ: Get a single transaction type by ID
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const transactionType = await prisma.transactionType.findUnique({
       where: { id: parseInt(params.id) },
@@ -19,7 +19,8 @@ export async function GET(request: Request, { params }: { params: { id: string }
 }
 
 // UPDATE: Update a transaction type by ID
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
+export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const body = await request.json();
     const updatedTransactionType = await prisma.transactionType.update({
@@ -35,7 +36,8 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 }
 
 // DELETE: Delete a transaction type by ID
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     await prisma.transactionType.delete({
       where: { id: parseInt(params.id) },

@@ -6,7 +6,7 @@ import { compare } from "bcryptjs"
 import type { NextAuthOptions } from "next-auth"
 import { UserRole } from "@prisma/client"
 
-export const authOptions: NextAuthOptions = {
+const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   session: {
     strategy: "jwt",
@@ -126,5 +126,6 @@ export const authOptions: NextAuthOptions = {
   debug: process.env.NODE_ENV === 'development',
 }
 
-const handler = NextAuth(authOptions)
-export { handler as GET, handler as POST }
+const { GET, POST } = NextAuth(authOptions)
+
+export { GET, POST }
