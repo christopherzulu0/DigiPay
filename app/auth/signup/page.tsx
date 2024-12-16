@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import Link from 'next/link'
 import { ChevronRight, Mail, Lock, User, Phone, MapPin, Calendar, CheckCircle2, AlertCircle } from 'lucide-react'
+import { signIn } from 'next-auth/react'
 
 interface RegistrationData {
   email: string
@@ -118,7 +119,24 @@ export default function SignUp() {
       }
 
       console.log('Registration successful:', data)
-      router.push('/auth/signin?email=' + encodeURIComponent(formData.email))
+      
+      // Automatically sign in after successful registration
+      const signInResult = await signIn('credentials', {
+        email: formData.email,
+        password: formData.password,
+        redirect: false,
+      })
+
+      if (signInResult?.error) {
+        throw new Error('Failed to sign in after registration')
+      }
+
+      // Redirect to member dashboard or pending approval page based on user status
+      if (data.user.status === 'PENDING') {
+        router.push('/pending-approval')
+      } else {
+        router.push('/Dashboards/Member')
+      }
       
     } catch (error) {
       console.error('Registration error:', error)

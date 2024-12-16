@@ -21,6 +21,31 @@ export const ourFileRouter = {
       
       return { url: file.url };
     }),
+
+  kycIdImage: f({
+    image: { maxFileSize: "4MB", maxFileCount: 1 }
+  })
+    .middleware(async ({ req }) => {
+      const session = await getServerSession(authOptions);
+      if (!session) throw new Error("Unauthorized");
+      return { userId: session.user.id };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      return { url: file.url };
+    }),
+
+  kycDocuments: f({
+    image: { maxFileSize: "4MB" },
+    pdf: { maxFileSize: "8MB" }
+  })
+    .middleware(async ({ req }) => {
+      const session = await getServerSession(authOptions);
+      if (!session) throw new Error("Unauthorized");
+      return { userId: session.user.id };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      return { url: file.url };
+    }),
 } satisfies FileRouter;
 
 export type OurFileRouter = typeof ourFileRouter;

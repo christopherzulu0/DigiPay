@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useSession } from 'next-auth/react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -11,25 +12,110 @@ import { TabsContent } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { Switch } from '@/components/ui/switch'
-import { AlertCircle, HelpCircle, Upload } from 'lucide-react'
+import { AlertCircle, HelpCircle, Upload, CheckCircle2, Loader2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 
+interface LoanApplicationData {
+  userId: string
+  loanType: string
+  amount: number
+  duration: number
+  purpose: string
+  status?: string
+}
+
+interface LoanType {
+  id: number
+  name: string
+  amount: number
+  duration: number
+  percentage: number
+}
+
 export default function LoanApply() {
+  const { data: session } = useSession()
+  const [availableLoans, setAvailableLoans] = useState<LoanType[]>([])
+  const [selectedLoan, setSelectedLoan] = useState<number | null>(null)
   const [loanType, setLoanType] = useState('')
   const [loanAmount, setLoanAmount] = useState(10000)
   const [loanTerm, setLoanTerm] = useState(12)
+  const [purpose, setPurpose] = useState('')
   const [agreeTerms, setAgreeTerms] = useState(false)
-  const [files, setFiles] = useState([])
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
 
-  const handleFileChange = (e) => {
-    setFiles(Array.from(e.target.files))
+  // Fetch available loans
+  useEffect(() => {
+    const fetchLoans = async () => {
+      try {
+        const response = await fetch('/api/loans/types')
+        const data = await response.json()
+        if (response.ok) {
+          setAvailableLoans(data)
+        }
+      } catch (error) {
+        console.error('Error fetching loans:', error)
+      }
+    }
+
+    fetchLoans()
+  }, [])
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      setFiles(Array.from(e.target.files))
+    }
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    // Here you would typically send the form data to your backend
-    console.log('Form submitted', { loanType, loanAmount, loanTerm, files })
-    // Reset form or show success message
+    setError(null)
+    setSuccess(false)
+    setIsSubmitting(true)
+
+    try {
+      if (!session?.user?.id) {
+        throw new Error('You must be logged in to apply for a loan')
+      }
+
+      if (!selectedLoan) {
+        throw new Error('Please select a loan type')
+      }
+
+      const loanData = {
+        loanId: selectedLoan,
+        loanType,
+        amount: loanAmount,
+        duration: loanTerm,
+        purpose,
+      }
+
+      const response = await fetch('/api/loans', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(loanData),
+      })
+
+      if (!response.ok) {
+        const data = await response.json()
+        throw new Error(data.error || 'Failed to submit loan application')
+      }
+
+      setSuccess(true)
+      // Reset form
+      setLoanType('')
+      setLoanAmount(10000)
+      setLoanTerm(12)
+      setPurpose('')
+      setAgreeTerms(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An error occurred')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -52,22 +138,28 @@ export default function LoanApply() {
       <Card>
         <CardHeader>
           <CardTitle>Loan Application</CardTitle>
-          <CardDescription>Fill out the form below to apply for a new loan. We&apos;ll review your application and get back to you within 2 business days.</CardDescription>
+          <CardDescription>
+            Fill out the form below to apply for a new loan. We'll review your application and get back to you within 2 business days.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid gap-6 md:grid-cols-2">
               <div className="space-y-2">
                 <Label htmlFor="loan-type">Loan Type</Label>
-                <Select value={loanType} onValueChange={setLoanType}>
+                <Select 
+                  value={selectedLoan?.toString() || ''} 
+                  onValueChange={(value) => setSelectedLoan(parseInt(value))}
+                >
                   <SelectTrigger id="loan-type">
                     <SelectValue placeholder="Select loan type" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="personal">Personal Loan</SelectItem>
-                    <SelectItem value="business">Business Loan</SelectItem>
-                    <SelectItem value="home">Home Improvement Loan</SelectItem>
-                    <SelectItem value="education">Education Loan</SelectItem>
+                    {availableLoans.map((loan) => (
+                      <SelectItem key={loan.id} value={loan.id.toString()}>
+                        {loan.name} - Up to K{loan.amount} ({loan.percentage}% APR)
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -81,7 +173,7 @@ export default function LoanApply() {
                     onChange={(e) => setLoanAmount(Number(e.target.value))}
                     className="w-full"
                   />
-                  <span className="text-sm text-muted-foreground">USD</span>
+                  <span className="text-sm text-muted-foreground">ZMK</span>
                 </div>
                 <Slider
                   value={[loanAmount]}
@@ -94,7 +186,13 @@ export default function LoanApply() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="loan-purpose">Loan Purpose</Label>
-              <Textarea id="loan-purpose" placeholder="Briefly describe the purpose of your loan" />
+              <Textarea 
+                id="loan-purpose" 
+                placeholder="Briefly describe the purpose of your loan"
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value)}
+                required
+              />
             </div>
             <div className="space-y-2">
               <Label htmlFor="loan-term">Loan Term (months)</Label>
@@ -111,16 +209,52 @@ export default function LoanApply() {
                 </SelectContent>
               </Select>
             </div>
-           
+
+            {error && (
+              <Alert variant="destructive">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            {success && (
+              <Alert>
+                <CheckCircle2 className="h-4 w-4" />
+                <AlertTitle>Success</AlertTitle>
+                <AlertDescription>
+                  Your loan application has been submitted successfully.
+                </AlertDescription>
+              </Alert>
+            )}
+
             <div className="flex items-center space-x-2">
-              <Switch id="agree-terms" checked={agreeTerms} onCheckedChange={setAgreeTerms} />
-              <Label htmlFor="agree-terms">I agree to the terms and conditions</Label>
+              <Switch 
+                id="agree-terms" 
+                checked={agreeTerms} 
+                onCheckedChange={setAgreeTerms}
+              />
+              <Label htmlFor="agree-terms">
+                I agree to the terms and conditions
+              </Label>
             </div>
           </form>
         </CardContent>
         <CardFooter>
-          <Button className="w-full" type="submit" disabled={!agreeTerms}>
-            Submit Application
+          <Button 
+            className="w-full" 
+            type="submit" 
+            disabled={!agreeTerms || isSubmitting}
+            onClick={handleSubmit}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Submitting Application...
+              </>
+            ) : (
+              'Submit Application'
+            )}
           </Button>
         </CardFooter>
       </Card>

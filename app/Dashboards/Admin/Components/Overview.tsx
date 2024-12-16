@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -8,7 +9,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { TabsContent } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
-import { ArrowRightIcon, CreditCardIcon, DollarSignIcon, TrendingUpIcon, UsersIcon, AlertTriangleIcon, CheckCircleIcon, XCircleIcon, ChevronDownIcon, FilterIcon, BellIcon, SunIcon, MoonIcon } from 'lucide-react'
+import { ArrowRightIcon, CreditCardIcon, DollarSignIcon, TrendingUpIcon, UsersIcon, AlertTriangleIcon, CheckCircleIcon, XCircleIcon, ChevronDownIcon, FilterIcon, BellIcon, SunIcon, MoonIcon, Loader2 } from 'lucide-react'
 import { Bar, BarChart, Line, LineChart, Pie, PieChart, ResponsiveContainer, XAxis, YAxis, Tooltip as RechartsTooltip, Legend, Cell, ComposedChart, Area } from 'recharts'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Progress } from '@/components/ui/progress'
@@ -104,6 +105,17 @@ export default function Overview() {
   const [isDarkMode, setIsDarkMode] = useState(false)
   const [riskThreshold, setRiskThreshold] = useState([50])
 
+  const { data: overviewData, isLoading, error } = useQuery({
+    queryKey: ['overview', timeRange],
+    queryFn: async () => {
+      const response = await fetch(`/api/overview?timeRange=${timeRange}`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch overview data');
+      }
+      return response.json();
+    }
+  });
+
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark')
@@ -160,38 +172,52 @@ export default function Overview() {
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          title="Total Users"
-          value={users.length}
-          icon={UsersIcon}
-          trend="+2 from last month"
-          description="Total number of registered users"
-          color="text-blue-500"
-        />
-        <StatCard
-          title="Active Loans"
-          value={loanApplications.filter(loan => loan.status === 'Approved').length}
-          icon={CreditCardIcon}
-          trend="+19% from last month"
-          description="Number of currently active loans"
-          color="text-green-500"
-        />
-        <StatCard
-          title="Total Revenue"
-          value={`$${loanApplications.filter(loan => loan.status === 'Approved').reduce((sum, loan) => sum + loan.amount, 0).toLocaleString()}`}
-          icon={DollarSignIcon}
-          trend="+20.1% from last month"
-          description="Total revenue from approved loans"
-          color="text-yellow-500"
-        />
-        <StatCard
-          title="Pending Applications"
-          value={loanApplications.filter(loan => loan.status === 'Pending').length}
-          icon={ArrowRightIcon}
-          trend="+2 since last hour"
-          description="Number of loan applications awaiting approval"
-          color="text-purple-500"
-        />
+        {isLoading ? (
+          Array(4).fill(0).map((_, index) => (
+            <Card key={index}>
+              <CardContent className="p-6">
+                <div className="flex items-center justify-center">
+                  <Loader2 className="h-8 w-8 animate-spin" />
+                </div>
+              </CardContent>
+            </Card>
+          ))
+        ) : (
+          <>
+            <StatCard
+              title="Total Users"
+              value={users.length}
+              icon={UsersIcon}
+              trend="+2 from last month"
+              description="Total number of registered users"
+              color="text-blue-500"
+            />
+            <StatCard
+              title="Active Loans"
+              value={loanApplications.filter(loan => loan.status === 'Approved').length}
+              icon={CreditCardIcon}
+              trend="+19% from last month"
+              description="Number of currently active loans"
+              color="text-green-500"
+            />
+            <StatCard
+              title="Total Revenue"
+              value={`$${loanApplications.filter(loan => loan.status === 'Approved').reduce((sum, loan) => sum + loan.amount, 0).toLocaleString()}`}
+              icon={DollarSignIcon}
+              trend="+20.1% from last month"
+              description="Total revenue from approved loans"
+              color="text-yellow-500"
+            />
+            <StatCard
+              title="Pending Applications"
+              value={loanApplications.filter(loan => loan.status === 'Pending').length}
+              icon={ArrowRightIcon}
+              trend="+2 since last hour"
+              description="Number of loan applications awaiting approval"
+              color="text-purple-500"
+            />
+          </>
+        )}
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <Card className="col-span-full lg:col-span-4">
@@ -200,19 +226,25 @@ export default function Overview() {
             <CardDescription>Monthly breakdown of on-time vs. late payments and total amount</CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <ComposedChart data={loanPerformanceData}>
-                <XAxis dataKey="month" />
-                <YAxis yAxisId="left" />
-                <YAxis yAxisId="right" orientation="right" />
-                <RechartsTooltip />
-                <Legend />
-                <Bar yAxisId="left" dataKey="onTime" name="On-Time Payments" fill="hsl(var(--primary))" />
-                <Bar yAxisId="left" dataKey="late" name="Late Payments" fill="hsl(var(--destructive))" />
-                <Line yAxisId="right" type="monotone" dataKey="totalAmount" name="Total Amount" stroke="hsl(var(--secondary))" />
-                <Area yAxisId="right" type="monotone" dataKey="totalAmount" name="Total Amount" fill="hsl(var(--secondary))" fillOpacity={0.2} />
-              </ComposedChart>
-            </ResponsiveContainer>
+            {isLoading ? (
+              <div className="flex items-center justify-center h-[300px]">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <ComposedChart data={loanPerformanceData}>
+                  <XAxis dataKey="month" />
+                  <YAxis yAxisId="left" />
+                  <YAxis yAxisId="right" orientation="right" />
+                  <RechartsTooltip />
+                  <Legend />
+                  <Bar yAxisId="left" dataKey="onTime" name="On-Time Payments" fill="hsl(var(--primary))" />
+                  <Bar yAxisId="left" dataKey="late" name="Late Payments" fill="hsl(var(--destructive))" />
+                  <Line yAxisId="right" type="monotone" dataKey="totalAmount" name="Total Amount" stroke="hsl(var(--secondary))" />
+                  <Area yAxisId="right" type="monotone" dataKey="totalAmount" name="Total Amount" fill="hsl(var(--secondary))" fillOpacity={0.2} />
+                </ComposedChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
         <Card className="col-span-full lg:col-span-3">
@@ -237,26 +269,31 @@ export default function Overview() {
             </DropdownMenu>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  
-                  data={filteredLoanTypeData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                  label={CustomPieChartLabel}
-                >
-                  {filteredLoanTypeData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip />
-              </PieChart>
-            </ResponsiveContainer>
+            {isLoading ? (
+              <div className="flex items-center justify-center h-[300px]">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <PieChart>
+                  <Pie
+                    data={filteredLoanTypeData}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="value"
+                    label={CustomPieChartLabel}
+                  >
+                    {filteredLoanTypeData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -339,24 +376,30 @@ export default function Overview() {
         </Card>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <Card>
+        <Card className="col-span-full lg:col-span-4">
           <CardHeader>
             <CardTitle>Geographical Distribution</CardTitle>
-            <CardDescription>Loan distribution across states</CardDescription>
+            <CardDescription>Loan distribution by state</CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={geographicalData}>
-                <XAxis dataKey="state" />
-                <YAxis />
-                <RechartsTooltip />
-                <Bar dataKey="value" fill="hsl(var(--primary))">
-                  {geographicalData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            {isLoading ? (
+              <div className="flex items-center justify-center h-[300px]">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={geographicalData}>
+                  <XAxis dataKey="state" />
+                  <YAxis />
+                  <RechartsTooltip />
+                  <Bar dataKey="value" fill="hsl(var(--primary))">
+                    {geographicalData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
         <Card>
@@ -388,6 +431,47 @@ export default function Overview() {
                   ))}
               </div>
             </div>
+          </CardContent>
+        </Card>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <Card className="col-span-full lg:col-span-3">
+          <CardHeader>
+            <CardTitle>Recent Activity</CardTitle>
+            <CardDescription>Latest loan applications and updates</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {isLoading ? (
+              <div className="flex items-center justify-center h-[300px]">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : (
+              <ScrollArea className="h-[300px]">
+                <div className="space-y-4">
+                  {loanApplications.map(loan => (
+                    <div key={loan.id} className="flex items-center">
+                      <Avatar className="h-9 w-9">
+                        <AvatarFallback>{loan.name.charAt(0)}</AvatarFallback>
+                      </Avatar>
+                      <div className="ml-4 space-y-1">
+                        <p className="text-sm font-medium leading-none">{loan.name}</p>
+                        <p className="text-sm text-muted-foreground">
+                          ${loan.amount.toLocaleString()} - {loan.type}
+                        </p>
+                      </div>
+                      <div className="ml-auto">
+                        <Badge variant={
+                          loan.status === 'Approved' ? 'success' :
+                          loan.status === 'Pending' ? 'warning' : 'destructive'
+                        }>
+                          {loan.status}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            )}
           </CardContent>
         </Card>
       </div>

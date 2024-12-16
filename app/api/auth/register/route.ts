@@ -48,7 +48,7 @@ export async function POST(request: Request) {
         gender: body.gender,
         dob: new Date(body.dob),
         primaryContact: body.primaryContact,
-        status: 'Active',
+        status: 'PENDING',
         role: 'MEMBER',
       },
     })

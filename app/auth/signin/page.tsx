@@ -28,8 +28,22 @@ import {
 } from "@/components/ui/tooltip"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { useSession } from 'next-auth/react'
 
 export default function SignIn() {
+  const { data: session, status } = useSession()
+  const router = useRouter()
+
+  useEffect(() => {
+    if (status === 'authenticated') {
+      if (session.user.status === 'PENDING') {
+        router.replace('/pending-approval')
+      } else {
+        router.replace('/Dashboards/Member')
+      }
+    }
+  }, [session, status, router])
+
   return (
     <Suspense fallback={<div>Loading...</div>}>
       <SignInContent />

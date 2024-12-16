@@ -1,32 +1,47 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "../../auth/[...nextauth]/route";
 
-const prisma = new PrismaClient();
-
-// READ: Get a single user by ID
-export async function GET(request: Request, { params }: { params: { id: string } }) {
+export async function GET(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
   try {
+    // Verify authentication
+    const session = await getServerSession(authOptions);
+    if (!session) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    // Check if user is trying to access their own data
+    if (session.user.id !== params.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: parseInt(params.id) },
       select: {
         id: true,
-        memberId: true,
+        status: true,
+        email: true,
         firstName: true,
         lastName: true,
-        email: true,
         role: true,
-        status: true,
-        joinedDate: true,
-        // Add other fields as needed, but be cautious with sensitive information
       },
     });
+
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
+
     return NextResponse.json(user);
   } catch (error) {
-    console.error(error);
-    return NextResponse.json({ error: 'Error fetching user' }, { status: 500 });
+    console.error('Error fetching user:', error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
   }
 }
 

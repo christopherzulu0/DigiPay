@@ -1,36 +1,136 @@
 import { NextResponse } from 'next/server';
-import { PrismaClient } from '@prisma/client';
+import { prisma } from "@/lib/prisma";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "../auth/[...nextauth]/route";
 
-const prisma = new PrismaClient();
-
-// CREATE: Create a new loan
-export async function POST(request: Request) {
+// READ: Get all loans or user-specific loans
+export async function GET() {
   try {
-    const body = await request.json();
-    const loan = await prisma.loan.create({
-      data: {
-        categoryId: body.categoryId,
-        name: body.name,
-        amount: body.amount,
-        duration: body.duration,
-        percentage: body.percentage,
-        description: body.description,
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    const loanApplications = await prisma.loanApplication.findMany({
+      include: {
+        user: {
+          select: {
+            id: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+            kyc: {
+              select: {
+                id: true,
+                idImage: true,
+                idNumber: true,
+                payslips: true,
+                bankStatements: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true
+              }
+            }
+          }
+        },
+        loan: {
+          select: {
+            name: true,
+            amount: true,
+            duration: true,
+            percentage: true
+          }
+        },
+        creditRating: {
+          select: {
+            ratingLevel: true
+          }
+        },
+        approvedBy: {
+          select: {
+            firstName: true,
+            lastName: true
+          }
+        }
       },
+      orderBy: {
+        applicationDate: 'desc'
+      }
     });
-    return NextResponse.json(loan);
+
+    return NextResponse.json(loanApplications);
   } catch (error) {
-    return NextResponse.json({ error: 'Error creating loan' }, { status: 500 });
+    console.error('Error fetching loan applications:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch loan applications' },
+      { status: 500 }
+    );
   }
 }
 
-// READ: Get all loans
-export async function GET() {
+// CREATE: Create a new loan application
+export async function POST(request: Request) {
   try {
-    const loans = await prisma.loan.findMany({
-      include: { category: true },
+    const session = await getServerSession(authOptions);
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const loanApplication = await prisma.loanApplication.create({
+      data: {
+        userId: parseInt(session.user.id),
+        loanId: body.loanId,
+        loanType: body.loanType,
+        amount: body.amount,
+        duration: body.duration,
+        purpose: body.purpose,
+        status: 'PENDING',
+      },
+      include: {
+        loan: true,
+        user: {
+          select: {
+            id: true,
+            email: true,
+            firstName: true,
+            lastName: true,
+            kyc: {
+              select: {
+                id: true,
+                idImage: true,
+                idNumber: true,
+                payslips: true,
+                bankStatements: true,
+                status: true,
+                createdAt: true,
+                updatedAt: true
+              }
+            }
+          }
+        }
+      }
     });
-    return NextResponse.json(loans);
+
+    // Create notification for loan approvers
+    await prisma.notification.create({
+      data: {
+        userId: parseInt(session.user.id),
+        type: 'LOAN_APPLICATION',
+        message: `New loan application received from ${session.user.name}`,
+        status: 'UNREAD'
+      }
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: loanApplication
+    });
   } catch (error) {
-    return NextResponse.json({ error: 'Error fetching loans' }, { status: 500 });
+    console.error('Error creating loan application:', error);
+    return NextResponse.json(
+      { error: 'Failed to create loan application' },
+      { status: 500 }
+    );
   }
 }

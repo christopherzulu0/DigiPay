@@ -17,25 +17,47 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useToast } from "@/hooks/use-toast"
+import { format } from 'date-fns'
+import Image from 'next/image'
 
-// Mock data for loan performance
-const loanPerformanceData = [
-  { month: 'Jan', onTime: 95, late: 5 },
-  { month: 'Feb', onTime: 93, late: 7 },
-  { month: 'Mar', onTime: 97, late: 3 },
-  { month: 'Apr', onTime: 94, late: 6 },
-  { month: 'May', onTime: 96, late: 4 },
-  { month: 'Jun', onTime: 98, late: 2 },
-]
-
-// Mock data for loan applications
-const loanApplications = [
-  { id: 1, name: 'Alice Johnson', amount: 8000, status: 'Pending', date: '2023-05-15', creditRating: 'Good', location: 'New York', type: 'Personal', risk: 'Medium' },
-  { id: 2, name: 'Bob Williams', amount: 15000, status: 'Approved', date: '2023-05-14', creditRating: 'Excellent', location: 'Los Angeles', type: 'Business', risk: 'Low' },
-  { id: 3, name: 'Carol Davis', amount: 5500, status: 'Rejected', date: '2023-05-13', creditRating: 'Poor', location: 'Chicago', type: 'Education', risk: 'High' },
-  { id: 4, name: 'David Miller', amount: 12000, status: 'Pending', date: '2023-05-12', creditRating: 'Fair', location: 'Houston', type: 'Home', risk: 'Medium' },
-  { id: 5, name: 'Eva Martinez', amount: 20000, status: 'Approved', date: '2023-05-11', creditRating: 'Good', location: 'Miami', type: 'Business', risk: 'Low' },
-]
+interface LoanApplication {
+  id: number
+  user: {
+    id: number
+    firstName: string
+    lastName: string
+    email: string
+    kyc?: {
+      id: number
+      idImage: string | null
+      idNumber: string
+      payslips: string[]
+      bankStatements: string[]
+      status: string
+      createdAt: string
+      updatedAt: string
+    }
+  }
+  loan: {
+    name: string
+    amount: number
+    duration: number
+    percentage: number
+  }
+  amount: number
+  status: string
+  applicationDate: string
+  purpose: string
+  loanType: string
+  creditRating?: {
+    ratingLevel: string
+  }
+  approvedBy?: {
+    firstName: string
+    lastName: string
+  }
+}
 
 const itemsPerPage = 5
 
@@ -51,9 +73,9 @@ function KpiItem({ label, value }: { label: string; value: string }) {
 
 
 export default function Loans() {
-  const [loanApplications, setLoanApplications] = useState([])
+  const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
   const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState(null)
+  const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [filterStatus, setFilterStatus] = useState('all')
   const [filterType, setFilterType] = useState('all')
@@ -65,15 +87,21 @@ export default function Loans() {
   const [sortDirection, setSortDirection] = useState('desc')
   const [isLoanDetailsOpen, setIsLoanDetailsOpen] = useState(false)
   const [selectedLoan, setSelectedLoan] = useState<any>(null)
+  const { toast } = useToast()
 
-  const filteredApplications = loanApplications.filter(app => 
-    app.name.toLowerCase().includes(searchTerm.toLowerCase()) &&
-    (filterStatus === 'all' || app.status.toLowerCase() === filterStatus.toLowerCase()) &&
-    (filterType === 'all' || app.type.toLowerCase() === filterType.toLowerCase()) &&
-    app.amount >= amountRange[0] && app.amount <= amountRange[1] &&
-    (!dateRange?.from || new Date(app.date) >= dateRange.from) &&
-    (!dateRange?.to || new Date(app.date) <= dateRange.to)
-  )
+  const filteredApplications = loanApplications.filter(app => {
+    const fullName = `${app.user.firstName} ${app.user.lastName}`.toLowerCase()
+    const searchMatch = fullName.includes(searchTerm.toLowerCase()) ||
+      app.loan.name.toLowerCase().includes(searchTerm.toLowerCase())
+    
+    const statusMatch = filterStatus === 'all' || app.status.toLowerCase() === filterStatus.toLowerCase()
+    const typeMatch = filterType === 'all' || app.loanType.toLowerCase() === filterType.toLowerCase()
+    const amountMatch = app.amount >= amountRange[0] && app.amount <= amountRange[1]
+    const dateMatch = (!dateRange?.from || new Date(app.applicationDate) >= dateRange.from) &&
+      (!dateRange?.to || new Date(app.applicationDate) <= dateRange.to)
+
+    return searchMatch && statusMatch && typeMatch && amountMatch && dateMatch
+  })
 
   const sortedApplications = [...filteredApplications].sort((a, b) => {
     if (a[sortColumn] < b[sortColumn]) return sortDirection === 'asc' ? -1 : 1
@@ -124,35 +152,71 @@ export default function Loans() {
   const fetchLoanApplications = async () => {
     setIsLoading(true)
     try {
-      const response = await fetch('/api/loan-applications')
+      const response = await fetch('/api/loans')
       if (!response.ok) {
         throw new Error('Failed to fetch loan applications')
       }
       const data = await response.json()
       setLoanApplications(data)
+      setError(null)
     } catch (err) {
-      setError(err.message)
+      setError('Failed to fetch loan applications')
+      toast({
+        title: "Error",
+        description: "Failed to fetch loan applications. Please try again.",
+        variant: "destructive",
+        duration: 5000,
+      })
     } finally {
       setIsLoading(false)
     }
   }
 
-  const handleCreateLoanApplication = async (newLoanData) => {
+  const handleApproveLoan = async (loan: LoanApplication) => {
     try {
-      const response = await fetch('/api/loans', {
+      const response = await fetch(`/api/loans/${loan.id}/approve`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(newLoanData),
       })
       if (!response.ok) {
-        throw new Error('Failed to create loan application')
+        throw new Error('Failed to approve loan')
       }
-      const createdLoan = await response.json()
-      setLoanApplications([...loanApplications, createdLoan])
-    } catch (err) {
-      setError(err.message)
+      toast({
+        title: "Success",
+        description: "Loan application approved successfully",
+        duration: 3000,
+      })
+      fetchLoanApplications() // Refresh the list
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to approve loan application",
+        variant: "destructive",
+        duration: 5000,
+      })
+    }
+  }
+
+  const handleRejectLoan = async (loan: LoanApplication) => {
+    try {
+      const response = await fetch(`/api/loans/${loan.id}/reject`, {
+        method: 'POST',
+      })
+      if (!response.ok) {
+        throw new Error('Failed to reject loan')
+      }
+      toast({
+        title: "Success",
+        description: "Loan application rejected successfully",
+        duration: 3000,
+      })
+      fetchLoanApplications() // Refresh the list
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to reject loan application",
+        variant: "destructive",
+        duration: 5000,
+      })
     }
   }
 
@@ -391,18 +455,18 @@ export default function Loans() {
                         onCheckedChange={() => handleLoanSelection(app.id)}
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{app.name}</TableCell>
+                    <TableCell className="font-medium">{`${app.user.firstName} ${app.user.lastName}`}</TableCell>
                     <TableCell>ZMK{app.amount.toLocaleString()}</TableCell>
                     <TableCell>
-                      <Badge variant={app.status === 'Approved' ? 'success' : app.status === 'Rejected' ? 'destructive' : 'default'}>
+                      <Badge variant={app.status === 'APPROVED' ? 'success' : app.status === 'REJECTED' ? 'destructive' : 'default'}>
                         {app.status}
                       </Badge>
                     </TableCell>
-                    <TableCell>{app.type}</TableCell>
-                    <TableCell>{app.date}</TableCell>
+                    <TableCell>{app.loanType}</TableCell>
+                    <TableCell>{format(new Date(app.applicationDate), 'MMM dd, yyyy')}</TableCell>
                     <TableCell>
-                      <Badge variant={app.risk === 'Low' ? 'success' : app.risk === 'High' ? 'destructive' : 'default'}>
-                        {app.risk}
+                      <Badge variant={app.creditRating?.ratingLevel === 'EXCELLENT' ? 'success' : app.creditRating?.ratingLevel === 'POOR' ? 'destructive' : 'default'}>
+                        {app.creditRating?.ratingLevel || 'N/A'}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -421,13 +485,13 @@ export default function Loans() {
                             <Eye className="mr-2 h-4 w-4" />
                             View Details
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Edit className="mr-2 h-4 w-4" />
-                            Edit
+                          <DropdownMenuItem onClick={() => handleApproveLoan(app)} disabled={app.status === 'APPROVED'}>
+                            <Check className="mr-2 h-4 w-4" />
+                            Approve
                           </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Trash className="mr-2 h-4 w-4" />
-                            Delete
+                          <DropdownMenuItem onClick={() => handleRejectLoan(app)} disabled={app.status === 'REJECTED'}>
+                            <X className="mr-2 h-4 w-4" />
+                            Reject
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -489,7 +553,7 @@ export default function Loans() {
       </Card>
 
       <Dialog open={isLoanDetailsOpen} onOpenChange={setIsLoanDetailsOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+        <DialogContent className="sm:max-w-[800px]">
           <DialogHeader>
             <DialogTitle>Loan Details</DialogTitle>
           </DialogHeader>
@@ -573,18 +637,124 @@ export default function Loans() {
                 </div>
               </TabsContent>
               <TabsContent value="documents" className="space-y-4">
-                <div>
-                  <Label className="font-medium">Uploaded Documents</Label>
-                  <ul className="list-disc pl-5 mt-2">
-                    <li>Loan Agreement</li>
-                    <li>Proof of Income</li>
-                    <li>Bank Statements</li>
-                  </ul>
-                </div>
-                <Button>
-                  <Plus className="mr-2 h-4 w-4" />
-                  Upload New Document
-                </Button>
+                {selectedLoan.user.kyc ? (
+                  <div className="space-y-6">
+                    <div>
+                      <Label className="text-base font-semibold">ID Document</Label>
+                      {selectedLoan.user.kyc.idImage ? (
+                        <div className="mt-2 relative aspect-[16/9] w-full">
+                          <Image
+                            src={selectedLoan.user.kyc.idImage}
+                            alt="ID Document"
+                            fill
+                            className="object-contain rounded-md border"
+                            unoptimized
+                          />
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="absolute bottom-2 right-2"
+                            onClick={() => window.open(selectedLoan.user.kyc.idImage, '_blank')}
+                          >
+                            <Download className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground mt-2">No ID document uploaded</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <Label className="text-base font-semibold">Payslips</Label>
+                      {selectedLoan.user.kyc.payslips && selectedLoan.user.kyc.payslips.length > 0 ? (
+                        <div className="mt-2 grid grid-cols-2 gap-4">
+                          {selectedLoan.user.kyc.payslips.map((payslip, index) => (
+                            <div key={index} className="relative aspect-[16/9]">
+                              <Image
+                                src={payslip}
+                                alt={`Payslip ${index + 1}`}
+                                fill
+                                className="object-contain rounded-md border"
+                                unoptimized
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="absolute bottom-2 right-2"
+                                onClick={() => window.open(payslip, '_blank')}
+                              >
+                                <Download className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground mt-2">No payslips uploaded</p>
+                      )}
+                    </div>
+
+                    <div>
+                      <Label className="text-base font-semibold">Bank Statements</Label>
+                      {selectedLoan.user.kyc.bankStatements && selectedLoan.user.kyc.bankStatements.length > 0 ? (
+                        <div className="mt-2 grid grid-cols-2 gap-4">
+                          {selectedLoan.user.kyc.bankStatements.map((statement, index) => (
+                            <div key={index} className="relative aspect-[16/9]">
+                              <Image
+                                src={statement}
+                                alt={`Bank Statement ${index + 1}`}
+                                fill
+                                className="object-contain rounded-md border"
+                                unoptimized
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="absolute bottom-2 right-2"
+                                onClick={() => window.open(statement, '_blank')}
+                              >
+                                <Download className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground mt-2">No bank statements uploaded</p>
+                      )}
+                    </div>
+
+                    <div className="mt-4 p-4 bg-muted rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium">KYC Status: <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            selectedLoan.user.kyc.status === 'APPROVED' 
+                              ? 'bg-green-100 text-green-800'
+                              : selectedLoan.user.kyc.status === 'PENDING'
+                              ? 'bg-yellow-100 text-yellow-800'
+                              : 'bg-red-100 text-red-800'
+                          }`}>{selectedLoan.user.kyc.status}</span></p>
+                          <p className="text-xs text-muted-foreground mt-1">
+                            Last updated: {selectedLoan.user.kyc.updatedAt ? format(new Date(selectedLoan.user.kyc.updatedAt), 'MMM dd, yyyy HH:mm') : 'N/A'}
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => window.open(`/admin/kyc/${selectedLoan.user.id}`, '_blank')}
+                        >
+                          View Full KYC
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-8">
+                    <AlertTriangle className="h-8 w-8 text-yellow-500 mb-4" />
+                    <p className="text-lg font-semibold mb-2">No KYC Information</p>
+                    <p className="text-sm text-muted-foreground text-center">
+                      This user has not submitted their KYC information yet.
+                    </p>
+                  </div>
+                )}
               </TabsContent>
             </Tabs>
           )}

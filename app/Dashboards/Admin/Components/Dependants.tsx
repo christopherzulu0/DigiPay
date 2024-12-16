@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Plus, Edit, Trash2, Search, ChevronDown, ChevronUp, Loader2, Download, Upload, Users, UserPlus, UserMinus, BarChart2, Filter, Settings, Clock, Eye } from 'lucide-react'
+import { Plus, Edit, Trash2, Search, ChevronDown, ChevronUp, Loader2, Download, Upload, Users, UserPlus, UserMinus, BarChart2, Filter, Settings, Clock, Eye, User, Calendar, FileText, MapPin, Phone, Mail, Heart } from 'lucide-react'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select"
@@ -20,10 +20,14 @@ import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart"
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis } from "recharts"
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 
 type User = {
   id: number
-  name: string
+  firstName: string
+  lastName: string
+  email: string
 }
 
 type Dependent = {
@@ -53,21 +57,51 @@ type ColumnVisibility = {
   [key: string]: boolean
 }
 
-export default function Dependents() {
-  const getAge = (dob: string): number => {
-    const today = new Date()
-    const birthDate = new Date(dob)
-    let age = today.getFullYear() - birthDate.getFullYear()
-    const m = today.getMonth() - birthDate.getMonth()
-    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
-      age--
-    }
-    return age
-  }
+// API functions
+const fetchUsers = async (): Promise<User[]> => {
+  const response = await fetch('/api/all-users')
+  if (!response.ok) throw new Error('Failed to fetch users')
+  return response.json()
+}
 
-  const [users, setUsers] = useState<User[]>([])
+const fetchDependents = async (userId: number | null): Promise<Dependent[]> => {
+  const url = userId ? `/api/dependants?userId=${userId}` : '/api/dependants'
+  const response = await fetch(url)
+  if (!response.ok) throw new Error('Failed to fetch dependents')
+  return response.json()
+}
+
+const createDependent = async (data: Omit<Dependent, 'id' | 'userId' | 'profileCompleteness'>): Promise<Dependent> => {
+  const response = await fetch('/api/dependants', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  if (!response.ok) throw new Error('Failed to create dependent')
+  return response.json()
+}
+
+const updateDependent = async (dependent: Dependent): Promise<Dependent> => {
+  const response = await fetch('/api/dependants', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dependent),
+  })
+  if (!response.ok) throw new Error('Failed to update dependent')
+  return response.json()
+}
+
+const deleteDependent = async (id: number): Promise<void> => {
+  const response = await fetch(`/api/dependants/${id}`, {
+    method: 'DELETE',
+  })
+  if (!response.ok) throw new Error('Failed to delete dependent')
+}
+
+export default function Dependents() {
+  const queryClient = useQueryClient()
+  const { toast } = useToast()
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null)
-  const [dependents, setDependents] = useState<Dependent[]>([])
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false)
   const [editingDependent, setEditingDependent] = useState<Dependent | null>(null)
   const [selectedDependents, setSelectedDependents] = useState<number[]>([])
@@ -84,7 +118,6 @@ export default function Dependents() {
   const [sortColumn, setSortColumn] = useState<keyof Dependent>('lastName')
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
   const [currentPage, setCurrentPage] = useState(1)
-  const [isLoading, setIsLoading] = useState(true)
   const [selectedDependent, setSelectedDependent] = useState<Dependent | null>(null)
   const [auditLog, setAuditLog] = useState<AuditLogEntry[]>([])
   const [columnVisibility, setColumnVisibility] = useState<ColumnVisibility>({
@@ -95,112 +128,91 @@ export default function Dependents() {
     dob: true,
     profileCompleteness: true,
   })
-  const { toast } = useToast()
 
   const itemsPerPage = 10
 
-  useEffect(() => {
-    // Simulating API call to fetch users and dependents
-    setTimeout(() => {
-      const mockUsers: User[] = [
-        { id: 1, name: 'John Doe' },
-        { id: 2, name: 'Jane Smith' },
-      ]
-      setUsers(mockUsers)
-      setSelectedUserId(mockUsers[0].id)
+  // Queries
+  const { data: users = [], isLoading: isLoadingUsers } = useQuery({
+    queryKey: ['users'],
+    queryFn: fetchUsers,
+  })
 
-      const mockDependents: Dependent[] = [
-        { id: 1, userId: 1, firstName: 'Alice', lastName: 'Doe', relationship: 'Daughter', nrcPassportBirthRecordNumber: '123456', residentialAddress: '123 Main St', gender: 'Female', dob: '2010-05-15', primaryContact: '555-1234', email: 'alice@example.com', profileCompleteness: 90 },
-        { id: 2, userId: 1, firstName: 'Bob', lastName: 'Doe', relationship: 'Son', nrcPassportBirthRecordNumber: '789012', residentialAddress: '123 Main St', gender: 'Male', dob: '2012-08-22', primaryContact: '555-5678', email: 'bob@example.com', profileCompleteness: 75 },
-        { id: 3, userId: 2, firstName: 'Charlie', lastName: 'Smith', relationship: 'Son', nrcPassportBirthRecordNumber: '345678', residentialAddress: '456 Elm St', gender: 'Male', dob: '2011-03-10', primaryContact: '555-9012', email: 'charlie@example.com', profileCompleteness: 85 },
-      ]
-      setDependents(mockDependents)
-      setIsLoading(false)
-    }, 1000)
-  }, [])
+  const { data: dependents = [], isLoading: isLoadingDependents } = useQuery({
+    queryKey: ['dependents', selectedUserId],
+    queryFn: () => fetchDependents(selectedUserId),
+    enabled: !!selectedUserId,
+  })
+
+  // Mutations
+  const createDependentMutation = useMutation({
+    mutationFn: createDependent,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dependents'] })
+      setIsAddDialogOpen(false)
+      toast({ title: "Success", description: "Dependent added successfully" })
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" })
+    },
+  })
+
+  const updateDependentMutation = useMutation({
+    mutationFn: updateDependent,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dependents', selectedUserId] })
+      setEditingDependent(null)
+      toast({ title: "Success", description: "Dependent updated successfully" })
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" })
+    },
+  })
+
+  const deleteDependentMutation = useMutation({
+    mutationFn: (ids: number[]) => Promise.all(ids.map(deleteDependent)),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['dependents'] })
+      setSelectedDependents([])
+      toast({ title: "Success", description: `${selectedDependents.length} dependent(s) deleted successfully` })
+    },
+    onError: (error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" })
+    },
+  })
+
+  // Set initial selected user
+  useEffect(() => {
+    if (users.length > 0 && !selectedUserId) {
+      setSelectedUserId(users[0].id)
+    }
+  }, [users])
+
+  const getAge = (dob: string): number => {
+    const today = new Date()
+    const birthDate = new Date(dob)
+    let age = today.getFullYear() - birthDate.getFullYear()
+    const m = today.getMonth() - birthDate.getMonth()
+    if (m < 0 || (m === 0 && today.getDate() < birthDate.getDate())) {
+      age--
+    }
+    return age
+  }
 
   const handleAddDependent = (newDependent: Omit<Dependent, 'id' | 'userId' | 'profileCompleteness'>) => {
-    setIsLoading(true)
-    // Simulating API call to add dependent
-    setTimeout(() => {
-      const newId = Math.max(...dependents.map(d => d.id)) + 1
-      const addedDependent = { ...newDependent, id: newId, userId: selectedUserId!, profileCompleteness: calculateProfileCompleteness(newDependent) }
-      setDependents([...dependents, addedDependent])
-      setIsAddDialogOpen(false)
-      setIsLoading(false)
-      toast({ title: "Success", description: "Dependent added successfully" })
-      addAuditLogEntry(newId, 'create', 'Dependent created')
-    }, 1000)
+    createDependentMutation.mutate(newDependent)
   }
 
   const handleEditDependent = (updatedDependent: Dependent) => {
-    setIsLoading(true)
-    // Simulating API call to update dependent
-    setTimeout(() => {
-      const updatedDependents = dependents.map(d => 
-        d.id === updatedDependent.id 
-          ? { ...updatedDependent, profileCompleteness: calculateProfileCompleteness(updatedDependent) }
-          : d
-      )
-      setDependents(updatedDependents)
-      setEditingDependent(null)
-      setIsLoading(false)
-      toast({ title: "Success", description: "Dependent updated successfully" })
-      addAuditLogEntry(updatedDependent.id, 'update', 'Dependent information updated')
-    }, 1000)
+    updateDependentMutation.mutate({
+      ...updatedDependent,
+      id: editingDependent!.id,
+      userId: editingDependent!.userId,
+      profileCompleteness: calculateProfileCompleteness(updatedDependent)
+    })
   }
 
   const handleDeleteDependents = () => {
-    setIsLoading(true)
-    // Simulating API call to delete dependents
-    setTimeout(() => {
-      setDependents(dependents.filter(d => !selectedDependents.includes(d.id)))
-      setSelectedDependents([])
-      setIsLoading(false)
-      toast({ title: "Success", description: `${selectedDependents.length} dependent(s) deleted successfully` })
-      selectedDependents.forEach(id => addAuditLogEntry(id, 'delete', 'Dependent deleted'))
-    }, 1000)
-  }
-
-  const handleBatchEdit = (updates: Partial<Dependent>) => {
-    setIsLoading(true)
-    // Simulating API call to batch edit dependents
-    setTimeout(() => {
-      const updatedDependents = dependents.map(d => 
-        selectedDependents.includes(d.id) 
-          ? { ...d, ...updates, profileCompleteness: calculateProfileCompleteness({ ...d, ...updates }) }
-          : d
-      )
-      setDependents(updatedDependents)
-      setSelectedDependents([])
-      setIsLoading(false)
-      toast({ title: "Success", description: `${selectedDependents.length} dependent(s) updated successfully` })
-      selectedDependents.forEach(id => addAuditLogEntry(id, 'update', 'Batch edit applied'))
-    }, 1000)
-  }
-
-  const handleImportCSV = (file: File) => {
-    setIsLoading(true)
-    // Simulating CSV import and processing
-    setTimeout(() => {
-      // In a real application, you would parse the CSV file here
-      const mockImportedDependents: Omit<Dependent, 'id' | 'userId' | 'profileCompleteness'>[] = [
-        { firstName: 'Eva', lastName: 'Johnson', relationship: 'Niece', nrcPassportBirthRecordNumber: '567890', residentialAddress: '789 Oak St', gender: 'Female', dob: '2015-11-30', primaryContact: '555-3456', email: 'eva@example.com' },
-        { firstName: 'Frank', lastName: 'Williams', relationship: 'Nephew', nrcPassportBirthRecordNumber: '678901', residentialAddress: '012 Pine St', gender: 'Male', dob: '2014-07-18', primaryContact: '555-7890', email: 'frank@example.com' },
-      ]
-
-      const newDependents = mockImportedDependents.map((d, index) => ({
-        ...d,
-        id: Math.max(...dependents.map(d => d.id)) + index + 1,
-        userId: selectedUserId!,
-        profileCompleteness: calculateProfileCompleteness(d),
-      }))
-
-      setDependents([...dependents, ...newDependents])
-      setIsLoading(false)
-      toast({ title: "Success", description: `${newDependents.length} dependent(s) imported successfully` })
-      newDependents.forEach(d => addAuditLogEntry(d.id, 'create', 'Dependent imported from CSV'))
-    }, 1500)
+    deleteDependentMutation.mutate(selectedDependents)
   }
 
   const addAuditLogEntry = (dependentId: number, action: 'create' | 'update' | 'delete', details: string) => {
@@ -222,14 +234,13 @@ export default function Dependents() {
 
   const filteredDependents = useMemo(() => {
     return dependents.filter(d => 
-      d.userId === selectedUserId &&
       (`${d.firstName} ${d.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()) ||
       d.nrcPassportBirthRecordNumber.includes(searchTerm)) &&
       (advancedFilters.gender === '' || d.gender === advancedFilters.gender) &&
       (advancedFilters.relationship === '' || d.relationship === advancedFilters.relationship) &&
-      (getAge(d.dob) >= advancedFilters.ageRange[0] && getAge(d.dob) <= advancedFilters.ageRange[1])
+      true
     )
-  }, [dependents, selectedUserId, searchTerm, advancedFilters])
+  }, [dependents, searchTerm, advancedFilters])
 
   const sortedDependents = useMemo(() => {
     return [...filteredDependents].sort((a, b) => {
@@ -270,11 +281,16 @@ export default function Dependents() {
       const url = URL.createObjectURL(blob)
       link.setAttribute('href', url)
       link.setAttribute('download', 'dependents.csv')
-      link.style.visibility =   'hidden'
+      link.style.visibility = 'hidden'
       document.body.appendChild(link)
       link.click()
       document.body.removeChild(link)
     }
+  }
+
+  const handleImportCSV = (file: File) => {
+    // TODO: Implement CSV import functionality
+    toast({ title: "Info", description: "CSV import functionality will be implemented soon" })
   }
 
   const dependentStats = useMemo(() => {
@@ -299,6 +315,8 @@ export default function Dependents() {
 
     return Object.entries(relationshipCounts).map(([name, value]) => ({ name, value }))
   }, [filteredDependents])
+
+  const isLoading = isLoadingUsers || isLoadingDependents
 
   useEffect(() => {
     const handleKeyPress = (e: KeyboardEvent) => {
@@ -326,6 +344,27 @@ export default function Dependents() {
     return () => window.removeEventListener('keydown', handleKeyPress)
   }, [selectedDependents])
 
+  const handleBatchEdit = async (updates: Partial<Dependent>) => {
+    try {
+      const updatePromises = selectedDependents.map(id => {
+        const dependent = dependents.find(d => d.id === id)
+        if (!dependent) return Promise.resolve()
+        return updateDependent({ ...dependent, ...updates })
+      })
+
+      await Promise.all(updatePromises)
+      queryClient.invalidateQueries({ queryKey: ['dependents'] })
+      setSelectedDependents([])
+      toast({ title: "Success", description: `${selectedDependents.length} dependent(s) updated successfully` })
+    } catch (error) {
+      toast({ 
+        title: "Error", 
+        description: error instanceof Error ? error.message : "Failed to update dependents", 
+        variant: "destructive" 
+      })
+    }
+  }
+
   return (
 
     <>
@@ -333,13 +372,18 @@ export default function Dependents() {
     <div className="p-4 space-y-4">
       <div className="flex justify-between items-center">
         <h2 className="text-2xl font-bold">Advanced Dependents Management</h2>
-        <Select value={selectedUserId?.toString()} onValueChange={(value) => setSelectedUserId(Number(value))}>
+        <Select 
+          value={selectedUserId?.toString() || ''} 
+          onValueChange={(value) => setSelectedUserId(Number(value))}
+        >
           <SelectTrigger className="w-[200px]">
             <SelectValue placeholder="Select a user" />
           </SelectTrigger>
           <SelectContent>
             {users.map(user => (
-              <SelectItem key={user.id} value={user.id.toString()}>{user.name}</SelectItem>
+              <SelectItem key={user.id} value={user.id.toString()}>
+                {user.firstName} {user.lastName}
+              </SelectItem>
             ))}
           </SelectContent>
         </Select>
@@ -384,17 +428,7 @@ export default function Dependents() {
         <TabsContent value="table" className="space-y-4">
           <div className="flex justify-between items-center">
             <div className="flex space-x-2">
-              <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-                <DialogTrigger asChild>
-                  <Button><Plus className="mr-2 h-4 w-4" /> Add Dependent</Button>
-                </DialogTrigger>
-                <DialogContent>
-                  <DialogHeader>
-                    <DialogTitle>Add New Dependent</DialogTitle>
-                  </DialogHeader>
-                  <DependentForm onSubmit={handleAddDependent} />
-                </DialogContent>
-              </Dialog>
+             
               <Button variant="outline" onClick={handleExportCSV}>
                 <Download className="mr-2 h-4 w-4" /> Export CSV
               </Button>
@@ -726,23 +760,77 @@ export default function Dependents() {
         </Dialog>
       )}
 
-      {selectedDependent && (
+{selectedDependent && (
         <Dialog open={!!selectedDependent} onOpenChange={() => setSelectedDependent(null)}>
-          <DialogContent className="max-w-3xl">
+          <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
-              <DialogTitle>Dependent Details</DialogTitle>
+              <DialogTitle className="text-2xl font-bold">Dependent Details</DialogTitle>
             </DialogHeader>
-            <div className="grid grid-cols-2 gap-4">
-              <DetailItem label="First Name" value={selectedDependent.firstName} />
-              <DetailItem label="Last Name" value={selectedDependent.lastName} />
-              <DetailItem label="Relationship" value={selectedDependent.relationship} />
-              <DetailItem label="NRC/Passport/Birth Record" value={selectedDependent.nrcPassportBirthRecordNumber} />
-              <DetailItem label="Residential Address" value={selectedDependent.residentialAddress} />
-              <DetailItem label="Gender" value={selectedDependent.gender} />
-              <DetailItem label="Date of Birth" value={new Date(selectedDependent.dob).toLocaleDateString()} />
-              <DetailItem label="Primary Contact" value={selectedDependent.primaryContact} />
-              <DetailItem label="Email" value={selectedDependent.email} />
-              <DetailItem label="Profile Completeness" value={`${selectedDependent.profileCompleteness}%`} />
+            <div className="grid grid-cols-3 gap-6">
+              <Card className="col-span-1">
+                <CardContent className="pt-6">
+                  <div className="flex flex-col items-center space-y-4">
+                    <Avatar className="h-32 w-32">
+                      <AvatarImage src={selectedDependent.nrcPassportBirthRecordImage || `/placeholder.svg?height=128&width=128`} alt={`${selectedDependent.firstName} ${selectedDependent.lastName}`} />
+                      <AvatarFallback>{selectedDependent.firstName[0]}{selectedDependent.lastName[0]}</AvatarFallback>
+                    </Avatar>
+                    <h2 className="text-xl font-bold text-center">{selectedDependent.firstName} {selectedDependent.lastName}</h2>
+                    <Badge variant="secondary">{selectedDependent.relationship}</Badge>
+                    <Progress value={selectedDependent.profileCompleteness} className="w-full" />
+                    <p className="text-sm text-muted-foreground">{selectedDependent.profileCompleteness}% Complete</p>
+                  </div>
+                </CardContent>
+              </Card>
+              <div className="col-span-2">
+                <Tabs defaultValue="personal" className="w-full">
+                  <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="personal">Personal</TabsTrigger>
+                    <TabsTrigger value="contact">Contact</TabsTrigger>
+                    <TabsTrigger value="documents">Documents</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="personal">
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="grid grid-cols-2 gap-4">
+                          <DetailItem icon={User} label="Gender" value={selectedDependent.gender} />
+                          <DetailItem icon={Calendar} label="Date of Birth" value={new Date(selectedDependent.dob).toLocaleDateString()} />
+                          <DetailItem icon={Heart} label="Relationship" value={selectedDependent.relationship} />
+                          <DetailItem icon={MapPin} label="Residential Address" value={selectedDependent.residentialAddress || 'N/A'} />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                  <TabsContent value="contact">
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="grid grid-cols-2 gap-4">
+                          <DetailItem icon={Phone} label="Primary Contact" value={selectedDependent.primaryContact} />
+                          <DetailItem icon={Mail} label="Email" value={selectedDependent.email || 'N/A'} />
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                  <TabsContent value="documents">
+                    <Card>
+                      <CardContent className="pt-6">
+                        <div className="space-y-4">
+                          <DetailItem icon={FileText} label="NRC/Passport/Birth Record" value={selectedDependent.nrcPassportBirthRecordNumber} />
+                          {selectedDependent.nrcPassportBirthRecordImage && (
+                            <div>
+                              <h3 className="text-sm font-medium mb-2">NRC/Passport/Birth Record Image</h3>
+                              <img 
+                                src={selectedDependent.nrcPassportBirthRecordImage} 
+                                alt="NRC/Passport/Birth Record" 
+                                className="max-w-full h-auto rounded-md"
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </TabsContent>
+                </Tabs>
+              </div>
             </div>
           </DialogContent>
         </Dialog>
@@ -760,6 +848,12 @@ type DependentFormProps = {
 }
 
 function DependentForm({ dependent, onSubmit }: DependentFormProps) {
+  // Format the date to YYYY-MM-DD for the input field
+  const formatDateForInput = (dateString: string) => {
+    const date = new Date(dateString)
+    return date.toISOString().split('T')[0]
+  }
+
   const [formData, setFormData] = useState<Omit<Dependent, 'id' | 'userId' | 'profileCompleteness'>>({
     firstName: dependent?.firstName ?? '',
     lastName: dependent?.lastName ?? '',
@@ -767,7 +861,7 @@ function DependentForm({ dependent, onSubmit }: DependentFormProps) {
     nrcPassportBirthRecordNumber: dependent?.nrcPassportBirthRecordNumber ?? '',
     residentialAddress: dependent?.residentialAddress ?? '',
     gender: dependent?.gender ?? '',
-    dob: dependent?.dob ?? '',
+    dob: dependent?.dob ? formatDateForInput(dependent.dob) : '',
     primaryContact: dependent?.primaryContact ?? '',
     email: dependent?.email ?? '',
   })
@@ -823,7 +917,18 @@ function DependentForm({ dependent, onSubmit }: DependentFormProps) {
       return
     }
 
-    onSubmit(dependent ? { ...formData, id: dependent.id, userId: dependent.userId, profileCompleteness: dependent.profileCompleteness } : formData)
+    if (dependent) {
+      // For update
+      onSubmit({
+        ...formData,
+        id: dependent.id,
+        userId: dependent.userId,
+        profileCompleteness: dependent.profileCompleteness
+      })
+    } else {
+      // For create
+      onSubmit(formData)
+    }
   }
 
   return (
@@ -869,7 +974,14 @@ function DependentForm({ dependent, onSubmit }: DependentFormProps) {
         </div>
         <div>
           <Label htmlFor="dob">Date of Birth</Label>
-          <Input id="dob" name="dob" type="date" value={formData.dob} onChange={handleChange} required />
+          <Input 
+            id="dob" 
+            name="dob" 
+            type="date" 
+            value={formData.dob} 
+            onChange={handleChange} 
+            required 
+          />
           {errors.dob && <p className="text-red-500 text-sm">{errors.dob}</p>}
         </div>
         <div>
@@ -888,11 +1000,26 @@ function DependentForm({ dependent, onSubmit }: DependentFormProps) {
   )
 }
 
-function DetailItem({ label, value }: { label: string; value: string }) {
+function DetailItem({ icon: Icon, label, value }: { icon: React.ElementType; label: string; value: string | number | undefined }) {
   return (
-    <div>
-      <Label className="font-medium">{label}</Label>
-      <p className="text-gray-600">{value}</p>
+    <div className="flex items-center space-x-2">
+      <Icon className="h-4 w-4 text-muted-foreground" />
+      <div>
+        <p className="text-sm font-medium leading-none">{label}</p>
+        <p className="text-sm text-muted-foreground">{formatValue(label, value)}</p>
+      </div>
     </div>
   )
+}
+
+const formatValue = (label: string, value: string | number | undefined) => {
+  if (value === undefined) return '-'
+
+  if (label === "Date of Birth") {
+    return new Date(value.toString()).toLocaleDateString()
+  }
+  if (label === "Profile Completeness") {
+    return `${value}%`
+  }
+  return value.toString()
 }

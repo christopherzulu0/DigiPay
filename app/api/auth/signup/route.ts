@@ -23,7 +23,7 @@ export async function POST(request: Request) {
         primaryContact: body.primaryContact,
         email: body.email,
         joinedDate: new Date(),
-        status: 'Active',
+        status: 'PENDING',
         role: 'MEMBER',
         password: hashedPassword,
       },

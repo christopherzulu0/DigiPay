@@ -1,0 +1,788 @@
+"use client"
+
+import React,{ useState, useEffect } from "react"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { useForm } from "react-hook-form"
+import * as z from "zod"
+import { CalendarIcon, CameraIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircle2 ,FileText} from 'lucide-react'
+import { Mail, Hash, Phone, MapPin, CreditCard, User, Briefcase, DollarSign } from 'lucide-react'
+
+import { Button } from "@/components/ui/button"
+import { Calendar } from "@/components/ui/calendar"
+import {
+  Form,
+  FormControl,
+  FormDescription,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover"
+
+import { cn } from "@/lib/utils"
+import { toast } from "@/hooks/use-toast"
+import { useSession } from "next-auth/react"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AlertCircle, Loader2 } from 'lucide-react'
+import { useUploadThing } from "@/lib/uploadthing"
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+
+
+const formSchema = z.object({
+  idType: z.enum(["passport", "driverLicense", "nationalId"], {
+    required_error: "Please select an ID type.",
+  }),
+  idNumber: z.string().min(5, {
+    message: "ID number must be at least 5 characters.",
+  }),
+  idImage: z.string().optional(),
+  employmentStatus: z.enum(["employed", "selfEmployed", "unemployed", "student"], {
+    required_error: "Please select an employment status.",
+  }),
+  employerName: z.string().min(2, {
+    message: "Employer name must be at least 2 characters.",
+  }),
+  employmentDuration: z.string().min(1, {
+    message: "Please enter your employment duration.",
+  }),
+  annualIncome: z.string().refine((val) => !isNaN(Number(val)), {
+    message: "Annual income must be a valid number.",
+  }),
+  payslips: z.array(z.string()).min(1, {
+    message: "Please upload at least one payslip.",
+  }),
+  bankStatements: z.array(z.string()).min(1, {
+    message: "Please upload at least one bank statement.",
+  }),
+})
+
+const steps = [
+  { title: "Personal Information", fields: ["idType", "idNumber", "idImage"] },
+  { title: "Employment Details", fields: ["employmentStatus", "employerName", "employmentDuration", "annualIncome"] },
+  { title: "Financial Documents", fields: ["payslips", "bankStatements"] },
+]
+
+interface KycData {
+  id: number
+  status: string
+  idType: string
+  idNumber: string
+  idImage: string
+  employmentStatus: string
+  employerName: string | null
+  employmentDuration: string | null
+  annualIncome: number
+  payslips: string[]
+  bankStatements: string[]
+  additionalIncomeSources: any | null
+  verifiedDate: string | null
+  rejectedDate: string | null
+  user: {
+    firstName: string
+    lastName: string
+    email: string
+    memberId: string
+    nrcPassportNumber: string
+    residentialAddress: string
+    primaryContact: string
+  }
+}
+
+function renderInfoItem(icon: React.ReactNode, label: string, value: string | null | undefined) {
+  return (
+    <div className="flex items-center space-x-3">
+      {icon}
+      <div className="flex flex-col space-y-1">
+        <Label className="text-sm text-muted-foreground">{label}</Label>
+        <div className="text-sm font-medium">{value || 'Not provided'}</div>
+      </div>
+    </div>
+  )
+}
+
+function renderDocumentLink(url: string, label: string) {
+  return (
+    <a 
+      key={url}
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="flex items-center space-x-2 p-2 bg-gray-50 hover:bg-gray-100 rounded-md transition-colors"
+    >
+      <FileText className="h-4 w-4 text-blue-500" />
+      <span className="text-sm text-blue-600 hover:underline">{label}</span>
+    </a>
+  )
+}
+
+export default function Kyc() {
+  const { data: session } = useSession()
+  const [currentStep, setCurrentStep] = useState(0)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [success, setSuccess] = useState(false)
+  const [uploadingId, setUploadingId] = useState(false);
+  const [uploadingDocs, setUploadingDocs] = useState(false);
+  const [existingKyc, setExistingKyc] = useState<KycData | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  const form = useForm<z.infer<typeof formSchema>>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      idNumber: "",
+      employerName: "",
+      employmentDuration: "",
+      annualIncome: "",
+      payslips: [],
+      bankStatements: [],
+    },
+  })
+
+  const { startUpload: uploadId } = useUploadThing("kycIdImage");
+  const { startUpload: uploadDocs } = useUploadThing("kycDocuments");
+
+  useEffect(() => {
+    let mounted = true;
+
+    const fetchUserKyc = async () => {
+      try {
+        const response = await fetch('/api/kyc/user');
+        const data = await response.json();
+        
+        if (mounted) {
+          if (response.ok) {
+            console.log('Found KYC:', data);
+            if (data) {
+              setExistingKyc(data);
+            }
+          } else {
+            console.error('Error:', data.error);
+            toast({
+              title: "Error",
+              description: data.error || "Failed to fetch KYC information",
+              variant: "destructive",
+            });
+          }
+        }
+      } catch (error) {
+        if (mounted) {
+          console.error('Error fetching KYC:', error);
+          toast({
+            title: "Error",
+            description: "Failed to fetch KYC information",
+            variant: "destructive",
+          });
+        }
+      } finally {
+        if (mounted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    fetchUserKyc();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  console.log('Current existingKyc:', existingKyc);
+
+  async function onSubmit(values: z.infer<typeof formSchema>) {
+    if (!session?.user?.id) {
+      toast({
+        title: "Error",
+        description: "You must be logged in to submit KYC",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsSubmitting(true)
+    setError(null)
+    setSuccess(false)
+
+    try {
+      const response = await fetch('/api/kyc', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          ...values,
+          annualIncome: parseFloat(values.annualIncome),
+        }),
+      })
+
+      if (!response.ok) {
+        const data = await response.json()
+        throw new Error(data.error || 'Failed to submit KYC')
+      }
+
+      setSuccess(true)
+      toast({
+        title: "Success",
+        description: "Your KYC information has been submitted successfully.",
+      })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to submit KYC')
+      toast({
+        title: "Error",
+        description: err instanceof Error ? err.message : 'Failed to submit KYC',
+        variant: "destructive",
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  const handleIdImageUpload = async (file: File) => {
+    setUploadingId(true);
+    try {
+      const [res] = await uploadId([file]);
+      if (res) {
+        form.setValue('idImage', res.url);
+      }
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: "Failed to upload ID image",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingId(false);
+    }
+  };
+
+  const handleDocumentUpload = async (files: File[], fieldName: "payslips" | "bankStatements") => {
+    setUploadingDocs(true);
+    try {
+      const res = await uploadDocs(files);
+      if (res) {
+        const urls = res.map(r => r.url);
+        form.setValue(fieldName, [...form.getValues(fieldName), ...urls]);
+      }
+    } catch (err) {
+      toast({
+        title: "Error",
+        description: `Failed to upload ${fieldName}`,
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingDocs(false);
+    }
+  };
+
+  const currentFields = steps[currentStep].fields
+
+  const nextStep = () => {
+    const fieldsToValidate = steps[currentStep].fields as Array<keyof z.infer<typeof formSchema>>
+    form.trigger(fieldsToValidate).then((isValid) => {
+      if (isValid) {
+        setCurrentStep((prev) => Math.min(prev + 1, steps.length - 1))
+      }
+    })
+  }
+
+  const prevStep = () => {
+    setCurrentStep((prev) => Math.max(prev - 1, 0))
+  }
+
+  return (
+    <TabsContent value="kyc">
+      <div className="max-w-4xl mx-auto p-6">
+        <Tabs defaultValue="existing" className="w-full">
+          <TabsList className="grid w-full grid-cols-2 mb-6">
+            <TabsTrigger value="existing">Existing KYC</TabsTrigger>
+            <TabsTrigger value="new">New Application</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="existing" className="space-y-4">
+            {isLoading ? (
+              <div className="flex items-center justify-center min-h-[400px]">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : existingKyc && existingKyc.status !== 'REJECTED' ? (
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center justify-between">
+                    <CardTitle>Your KYC Information</CardTitle>
+                    <Badge variant={
+                      existingKyc.status === 'APPROVED' ? 'success' :
+                      existingKyc.status === 'REJECTED' ? 'destructive' :
+                      'default'
+                    }>
+                      {existingKyc.status}
+                    </Badge>
+                  </div>
+                  {existingKyc.status === 'REJECTED' && (
+                    <Alert variant="destructive" className="mt-4">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertTitle>KYC Rejected</AlertTitle>
+                      <AlertDescription>
+                        Your KYC was rejected. Please submit a new application with correct information.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                  {existingKyc.status === 'PENDING' && (
+                    <Alert className="mt-4">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertTitle>Under Review</AlertTitle>
+                      <AlertDescription>
+                        Your KYC is currently under review. We'll notify you once it's processed.
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </CardHeader>
+                <CardContent className="p-6 space-y-8">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <Avatar className="w-16 h-16">
+              <AvatarImage src={`https://api.dicebear.com/6.x/initials/svg?seed=${existingKyc.user.firstName} ${existingKyc.user.lastName}`} />
+              <AvatarFallback>{existingKyc.user.firstName[0]}{existingKyc.user.lastName[0]}</AvatarFallback>
+            </Avatar>
+            <div>
+              <h2 className="text-2xl font-bold">{existingKyc.user.firstName} {existingKyc.user.lastName}</h2>
+              <p className="text-sm text-gray-500">Member ID: {existingKyc.user.memberId}</p>
+            </div>
+          </div>
+          <Badge 
+            variant={existingKyc.status === 'APPROVED' ? "success" : existingKyc.status === 'REJECTED' ? "destructive" : "default"}
+            className="text-sm px-3 py-1"
+          >
+            {existingKyc.status}
+          </Badge>
+        </div>
+
+        <div>
+          <h3 className="text-lg font-semibold mb-4">Personal Information</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {renderInfoItem(<Mail className="w-5 h-5 text-blue-500" />, "Email", existingKyc.user.email)}
+            {renderInfoItem(<Hash className="w-5 h-5 text-green-500" />, "NRC/Passport", existingKyc.user.nrcPassportNumber)}
+            {renderInfoItem(<Phone className="w-5 h-5 text-indigo-500" />, "Contact", existingKyc.user.primaryContact)}
+            {renderInfoItem(<MapPin className="w-5 h-5 text-red-500" />, "Address", existingKyc.user.residentialAddress)}
+            {renderInfoItem(<CreditCard className="w-5 h-5 text-purple-500" />, "ID Type", existingKyc.idType)}
+            {renderInfoItem(<Hash className="w-5 h-5 text-orange-500" />, "ID Number", existingKyc.idNumber)}
+          </div>
+        </div>
+
+        <Separator />
+
+        <div>
+          <h3 className="text-lg font-semibold mb-4">Employment Details</h3>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {renderInfoItem(<Briefcase className="w-5 h-5 text-gray-500" />, "Employment Status", existingKyc.employmentStatus)}
+            {renderInfoItem(<DollarSign className="w-5 h-5 text-emerald-500" />, "Annual Income", `ZMK ${existingKyc.annualIncome.toLocaleString()}`)}
+            {existingKyc.employerName && renderInfoItem(<User className="w-5 h-5 text-cyan-500" />, "Employer Name", existingKyc.employerName)}
+            {existingKyc.employmentDuration && renderInfoItem(<Calendar className="w-5 h-5 text-pink-500" />, "Employment Duration", existingKyc.employmentDuration)}
+          </div>
+        </div>
+
+        <Separator />
+
+        <div>
+          <h3 className="text-lg font-semibold mb-4">Documents</h3>
+          <div className="space-y-4">
+            <div>
+              <p className="text-sm font-medium text-gray-500 mb-2">ID Document</p>
+              <div className="relative aspect-video rounded-lg overflow-hidden">
+                <img 
+                  src={existingKyc.idImage} 
+                  alt="ID Document" 
+                  className="absolute inset-0 w-full h-full object-cover" 
+                />
+              </div>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-gray-500 mb-2">Payslips</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {existingKyc.payslips.map((url, index) => (
+                  renderDocumentLink(url, `Payslip ${index + 1}`)
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-sm font-medium text-gray-500 mb-2">Bank Statements</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {existingKyc.bankStatements.map((url, index) => (
+                  renderDocumentLink(url, `Bank Statement ${index + 1}`)
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {existingKyc.status === 'REJECTED' && (
+          <div className="mt-6">
+            <Button 
+              onClick={() => setExistingKyc(null)}
+              className="w-full"
+            >
+              Submit New KYC Application
+            </Button>
+          </div>
+        )}
+      </CardContent>
+              </Card>
+            ) : (
+              <Card>
+                <CardContent className="p-6">
+                  <div className="text-center">
+                    <h3 className="text-lg font-semibold mb-2">No KYC Application Found</h3>
+                    <p className="text-gray-500 mb-4">Please submit a new KYC application to proceed.</p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="new">
+            <Card>
+              <CardContent className="p-6">
+                {existingKyc && existingKyc.status !== 'REJECTED' ? (
+                  <div className="text-center p-6">
+                    <h3 className="text-lg font-semibold mb-2">KYC Already Submitted</h3>
+                    <p className="text-gray-500">You already have an active KYC application.</p>
+                  </div>
+                ) : (
+                  <>
+                    <h2 className="text-2xl font-bold mb-6">New KYC Application</h2>
+                    <div className="mb-8">
+                      <div className="flex justify-between">
+                        {steps.map((step, index) => (
+                          <div key={step.title} className="flex flex-col items-center">
+                            <div className={cn(
+                              "w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold",
+                              index <= currentStep ? "bg-primary text-primary-foreground" : "bg-gray-200 text-gray-400"
+                            )}>
+                              {index + 1}
+                            </div>
+                            <span className="text-xs mt-1">{step.title}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-2 h-2 bg-gray-200 rounded-full">
+                        <div
+                          className="h-full bg-primary rounded-full transition-all duration-300 ease-in-out"
+                          style={{ width: `${((currentStep + 1) / steps.length) * 100}%` }}
+                        ></div>
+                      </div>
+                    </div>
+                    <Form {...form}>
+                      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                        {currentFields.includes("idType") && (
+                          <FormField
+                            control={form.control}
+                            name="idType"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>ID Type</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select ID type" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="passport">Passport</SelectItem>
+                                    <SelectItem value="driverLicense">Driver's License</SelectItem>
+                                    <SelectItem value="nationalId">National ID</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("idNumber") && (
+                          <FormField
+                            control={form.control}
+                            name="idNumber"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>ID Number</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="ID Number" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("idImage") && (
+                          <FormField
+                            control={form.control}
+                            name="idImage"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>ID Image Upload</FormLabel>
+                                <FormControl>
+                                  <div className="flex items-center space-x-4">
+                                    <Input
+                                      type="file"
+                                      accept="image/*"
+                                      onChange={(e) => {
+                                        const file = e.target.files?.[0];
+                                        if (file) handleIdImageUpload(file);
+                                      }}
+                                      disabled={uploadingId}
+                                    />
+                                    {uploadingId && <Loader2 className="h-4 w-4 animate-spin" />}
+                                  </div>
+                                </FormControl>
+                                {field.value && (
+                                  <div className="mt-2">
+                                    <img 
+                                      src={field.value} 
+                                      alt="ID" 
+                                      className="w-32 h-32 object-cover rounded-lg" 
+                                    />
+                                  </div>
+                                )}
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("employmentStatus") && (
+                          <FormField
+                            control={form.control}
+                            name="employmentStatus"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Employment Status</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                  <FormControl>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Select employment status" />
+                                    </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                    <SelectItem value="employed">Employed</SelectItem>
+                                    <SelectItem value="selfEmployed">Self-Employed</SelectItem>
+                                    <SelectItem value="unemployed">Unemployed</SelectItem>
+                                    <SelectItem value="student">Student</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("employerName") && (
+                          <FormField
+                            control={form.control}
+                            name="employerName"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Employer Name</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="Company Name" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("employmentDuration") && (
+                          <FormField
+                            control={form.control}
+                            name="employmentDuration"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Employment Duration</FormLabel>
+                                <FormControl>
+                                  <Input placeholder="e.g., 2 years" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("annualIncome") && (
+                          <FormField
+                            control={form.control}
+                            name="annualIncome"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Annual Income</FormLabel>
+                                <FormControl>
+                                  <Input type="number" placeholder="50000" {...field} />
+                                </FormControl>
+                                <FormDescription>Please enter your annual income in USD.</FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("payslips") && (
+                          <FormField
+                            control={form.control}
+                            name="payslips"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Payslips</FormLabel>
+                                <FormControl>
+                                  <div className="space-y-2">
+                                    <div className="flex items-center space-x-4">
+                                      <Input
+                                        type="file"
+                                        accept=".pdf,.jpg,.png"
+                                        onChange={(e) => {
+                                          const files = Array.from(e.target.files || []);
+                                          handleDocumentUpload(files, "payslips");
+                                        }}
+                                        multiple
+                                        disabled={uploadingDocs}
+                                      />
+                                      {uploadingDocs && <Loader2 className="h-4 w-4 animate-spin" />}
+                                    </div>
+                                    {field.value.length > 0 && (
+                                      <div className="space-y-2">
+                                        {field.value.map((url, index) => (
+                                          <div key={index} className="flex items-center justify-between">
+                                            <a 
+                                              href={url} 
+                                              target="_blank" 
+                                              rel="noopener noreferrer"
+                                              className="text-sm text-blue-600 hover:underline"
+                                            >
+                                              Payslip {index + 1}
+                                            </a>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </FormControl>
+                                <FormDescription>Please upload your last 3 months of payslips.</FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        {currentFields.includes("bankStatements") && (
+                          <FormField
+                            control={form.control}
+                            name="bankStatements"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>Bank Statements</FormLabel>
+                                <FormControl>
+                                  <div className="space-y-2">
+                                    <div className="flex items-center space-x-4">
+                                      <Input
+                                        type="file"
+                                        accept=".pdf,.jpg,.png"
+                                        onChange={(e) => {
+                                          const files = Array.from(e.target.files || []);
+                                          handleDocumentUpload(files, "bankStatements");
+                                        }}
+                                        multiple
+                                        disabled={uploadingDocs}
+                                      />
+                                      {uploadingDocs && <Loader2 className="h-4 w-4 animate-spin" />}
+                                    </div>
+                                    {field.value.length > 0 && (
+                                      <div className="space-y-2">
+                                        {field.value.map((url, index) => (
+                                          <div key={index} className="flex items-center justify-between">
+                                            <a 
+                                              href={url} 
+                                              target="_blank" 
+                                              rel="noopener noreferrer"
+                                              className="text-sm text-blue-600 hover:underline"
+                                            >
+                                              Bank Statement {index + 1}
+                                            </a>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </FormControl>
+                                <FormDescription>Please upload your last 3 months of bank statements.</FormDescription>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        )}
+                        <div className="flex justify-between mt-8">
+                          <Button
+                            type="button"
+                            onClick={prevStep}
+                            disabled={currentStep === 0}
+                            variant="outline"
+                          >
+                            <ArrowLeftIcon className="mr-2 h-4 w-4" /> Previous
+                          </Button>
+                          {currentStep === steps.length - 1 ? (
+                            <Button 
+                              type="submit" 
+                              className="w-full"
+                              disabled={isSubmitting}
+                            >
+                              {isSubmitting ? (
+                                <>
+                                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                  Submitting...
+                                </>
+                              ) : (
+                                'Submit KYC Information'
+                              )}
+                            </Button>
+                          ) : (
+                            <Button type="button" onClick={nextStep}>
+                              Next <ArrowRightIcon className="ml-2 h-4 w-4" />
+                            </Button>
+                          )}
+                        </div>
+                        {error && (
+                          <Alert variant="destructive" className="mt-4">
+                            <AlertCircle className="h-4 w-4" />
+                            <AlertTitle>Error</AlertTitle>
+                            <AlertDescription>{error}</AlertDescription>
+                          </Alert>
+                        )}
+
+                        {success && (
+                          <Alert className="mt-4">
+                            <CheckCircle2 className="h-4 w-4" />
+                            <AlertTitle>Success</AlertTitle>
+                            <AlertDescription>
+                              Your KYC information has been submitted successfully.
+                            </AlertDescription>
+                          </Alert>
+                        )}
+                      </form>
+                    </Form>
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </div>
+    </TabsContent>
+  )
+}
+

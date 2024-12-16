@@ -324,7 +324,6 @@ function ProfileDashboardContent() {
   return (
     <TabsContent value="profile" className="space-y-6">
       <h1 className='text-dark font-bold mt-10'>User Profile</h1>
-      
       <Card>
         <CardHeader>
           <CardTitle>Recent Transactions</CardTitle>

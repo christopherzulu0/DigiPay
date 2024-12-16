@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Briefcase, CreditCard, DollarSign, HelpCircle, Home, Moon, Plus, Settings, Sun, User, Users, Bell, LogOut, ChevronRight, ChevronLeft, Search, Calendar, MessageCircle, Star, Globe } from 'lucide-react'
+import { Briefcase, CreditCard, DollarSign, HelpCircle, Home, Moon, Plus, Settings, Sun, User, Users, Bell, LogOut, ChevronRight, ChevronLeft, Search, Calendar, MessageCircle, Star, Globe, Loader2 } from 'lucide-react'
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
@@ -16,24 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarComponent } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-
-const mockUserData = {
-  id: 1,
-  firstName: "John",
-  lastName: "Doe",
-  nrcPassportNumber: "123456789",
-  residentialAddress: "123 Main St, Anytown, USA",
-  gender: "Male",
-  dob: "1990-01-01",
-  primaryContact: "+1 (555) 123-4567",
-  email: "john.doe@example.com",
-  joinedDate: "2023-01-01",
-  status: "Active",
-  role: "Member",
-  avatar: "/placeholder.svg?height=40&width=40",
-  accountBalance: 5000,
-  membershipTier: "Gold",
-}
+import { useSession, signOut } from "next-auth/react"
 
 interface SidebarProps {
   activeTab: string;
@@ -41,6 +24,8 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
+  const { data: session } = useSession()
+  const [userDetails, setUserDetails] = useState<any>(null)
   const [darkMode, setDarkMode] = useState(false)
   const [isCollapsed, setIsCollapsed] = useState(false)
   const [notifications, setNotifications] = useState(3)
@@ -48,6 +33,23 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date())
   const [language, setLanguage] = useState("en")
+  const [isLoading, setIsLoading] = useState(false)
+
+  useEffect(() => {
+    const fetchUserDetails = async () => {
+      if (session?.user?.id) {
+        try {
+          const response = await fetch(`/api/users/${session.user.id}`)
+          const data = await response.json()
+          setUserDetails(data)
+        } catch (error) {
+          console.error('Error fetching user details:', error)
+        }
+      }
+    }
+
+    fetchUserDetails()
+  }, [session])
 
   useEffect(() => {
     if (darkMode) {
@@ -63,6 +65,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
     { name: "Payments", icon: DollarSign, tab: "payments" },
     { name: "Apply for Loan", icon: Plus, tab: "apply" },
     { name: "Profile", icon: Plus, tab: "profile" },
+    { name: "Kyc", icon: Plus, tab: "kyc" },
     { name: "Dependents", icon: Users, tab: "dependents" },
     { name: "Linked Accounts", icon: Briefcase, tab: "accounts" },
     { name: "Credit Rating", icon: User, tab: "credit" },
@@ -73,43 +76,116 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
     { name: "Check Loan Status", icon: CreditCard, action: () => console.log("Check Loan Status") },
   ]
 
+  const handleSignOut = async () => {
+    try {
+      setIsLoading(true);
+      await signOut({ 
+        redirect: true,
+        callbackUrl: '/auth/signin'
+      });
+    } catch (error) {
+      console.error('Error signing out:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
     <aside className={`bg-white dark:bg-gray-800 p-4 shadow-md flex flex-col transition-all duration-300 ease-in-out ${isCollapsed ? 'w-20' : 'w-64'}`}>
       <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'space-x-4'} mb-6`}>
         <Popover>
           <PopoverTrigger asChild>
             <Avatar className="cursor-pointer">
-              <AvatarImage src={mockUserData.avatar} alt={`${mockUserData.firstName} ${mockUserData.lastName}`} />
-              <AvatarFallback>{mockUserData.firstName[0]}{mockUserData.lastName[0]}</AvatarFallback>
+              {session?.user ? (
+                <>
+                  <AvatarImage 
+                    src={userDetails?.nrcPassportImage || `https://ui-avatars.com/api/?name=${session.user.name}`} 
+                    alt={session.user.name || 'User'} 
+                  />
+                  <AvatarFallback>
+                    {session.user.name?.split(' ').map(n => n[0]).join('') || '??'}
+                  </AvatarFallback>
+                </>
+              ) : (
+                <AvatarFallback>
+                  <User className="h-4 w-4" />
+                </AvatarFallback>
+              )}
             </Avatar>
           </PopoverTrigger>
           <PopoverContent className="w-80">
             <div className="grid gap-4">
               <div className="space-y-2">
-                <h4 className="font-medium leading-none">{mockUserData.firstName} {mockUserData.lastName}</h4>
-                <p className="text-sm text-muted-foreground">{mockUserData.email}</p>
+                <h4 className="font-medium leading-none">
+                  {session?.user?.name || 'Loading...'}
+                </h4>
+                <p className="text-sm text-muted-foreground">
+                  {session?.user?.email || 'Loading...'}
+                </p>
               </div>
-              <div className="grid gap-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Account Balance:</span>
-                  <span className="text-sm">${mockUserData.accountBalance}</span>
+              {userDetails && (
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Member ID:</span>
+                    <span className="text-sm">{userDetails.memberId}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Status:</span>
+                    <Badge 
+                      variant={
+                        userDetails.status === 'APPROVED' ? 'success' : 
+                        userDetails.status === 'PENDING' ? 'warning' : 'destructive'
+                      }
+                    >
+                      {userDetails.status}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Role:</span>
+                    <span className="text-sm">{userDetails.role}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">Joined:</span>
+                    <span className="text-sm">
+                      {new Date(userDetails.joinedDate).toLocaleDateString()}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Membership Tier:</span>
-                  <span className="text-sm">{mockUserData.membershipTier}</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-medium">Status:</span>
-                  <span className="text-sm">{mockUserData.status}</span>
-                </div>
+              )}
+              <Separator />
+              <div className="flex justify-between">
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={() => setActiveTab("profile")}
+                >
+                  View Profile
+                </Button>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={handleSignOut}
+                  disabled={isLoading}
+                >
+                  {isLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <LogOut className="h-4 w-4" />
+                  )}
+                  {!isCollapsed && (
+                    <span className="ml-2">
+                      {isLoading ? 'Signing out...' : 'Logout'}
+                    </span>
+                  )}
+                </Button>
               </div>
             </div>
           </PopoverContent>
         </Popover>
-        {!isCollapsed && (
+        {!isCollapsed && session?.user && (
           <div>
-            <h2 className="font-semibold dark:text-white">{mockUserData.firstName} {mockUserData.lastName}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{mockUserData.email}</p>
+            <h2 className="font-semibold dark:text-white">{session.user.name}</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{session.user.email}</p>
           </div>
         )}
       </div>
@@ -215,19 +291,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-          {/* <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="ghost" size="sm">
-                  <MessageCircle className="h-4 w-4" />
-                  {!isCollapsed && <span className="ml-2">Live Chat</span>}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                <p>Live Chat Support</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider> */}
+         
         </div>
         <div className={`mt-4 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
           {!isCollapsed && (
@@ -262,19 +326,6 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
             </Tooltip>
           </TooltipProvider>
         </div>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button variant="ghost" size="sm" className="w-full mt-4 text-red-500 hover:text-red-600 hover:bg-red-100 dark:hover:bg-red-900">
-                <LogOut className="h-4 w-4" />
-                {!isCollapsed && <span className="ml-2">Logout</span>}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              <p>Logout</p>
-            </TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
       </div>
     </aside>
   )

@@ -10,9 +10,11 @@ export const authOptions: NextAuthOptions = {
   adapter: PrismaAdapter(prisma),
   session: {
     strategy: "jwt",
+    maxAge: 30 * 24 * 60 * 60, // 30 days
   },
   pages: {
     signIn: '/auth/signin',
+    signOut: '/auth/signin',
     error: '/auth/error',
   },
   providers: [
@@ -22,7 +24,7 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" }
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         console.log('Authorization attempt:', credentials?.email)
 
         if (!credentials?.email || !credentials?.password) {
@@ -38,6 +40,7 @@ export const authOptions: NextAuthOptions = {
               email: true,
               password: true,
               role: true,
+              status: true,
               firstName: true,
               lastName: true,
             }
@@ -59,6 +62,7 @@ export const authOptions: NextAuthOptions = {
             id: user.id.toString(),
             email: user.email,
             role: user.role,
+            status: user.status,
             name: `${user.firstName} ${user.lastName}`,
           }
         } catch (error) {
@@ -70,26 +74,42 @@ export const authOptions: NextAuthOptions = {
   ],
   callbacks: {
     async jwt({ token, user, account }) {
-      console.log('JWT Callback - Input:', { token, user, account })
-
       if (user) {
         token.id = user.id
         token.role = user.role
         token.email = user.email
+        token.status = user.status
       }
-      console.log('JWT Callback - Output Token:', token)
       return token
     },
     async session({ session, token }) {
-      console.log('Session Callback - Input:', { session, token })
-
       if (session.user) {
         session.user.id = token.id
         session.user.role = token.role as UserRole
+        session.user.status = token.status
       }
-      console.log('Session Callback - Output Session:', session)
       return session
-    }
+    },
+    async redirect({ url, baseUrl }) {
+      // Handle callback URL from sign-in page
+      const callbackUrl = new URL(url).searchParams.get('callbackUrl')
+      if (callbackUrl) {
+        const validCallbackUrl = callbackUrl.startsWith(baseUrl) ? callbackUrl : baseUrl
+        return validCallbackUrl
+      }
+
+      // If the url is relative, prefix it with the base URL
+      if (url.startsWith("/")) {
+        url = `${baseUrl}${url}`
+      }
+      
+      // If it's an absolute URL but not from our site, use the base URL
+      if (!url.startsWith(baseUrl)) {
+        return baseUrl
+      }
+      
+      return url
+    },
   },
   events: {
     async signIn(message) {
@@ -103,6 +123,7 @@ export const authOptions: NextAuthOptions = {
     }
   },
   secret: process.env.NEXTAUTH_SECRET,
+  debug: process.env.NODE_ENV === 'development',
 }
 
 const handler = NextAuth(authOptions)

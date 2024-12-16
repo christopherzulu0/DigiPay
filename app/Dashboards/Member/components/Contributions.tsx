@@ -7,44 +7,316 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useToast } from "@/hooks/use-toast"
-import { CalendarIcon, PlusCircle, BarChart, Bell, FileText, Tag } from "lucide-react"
+import { CalendarIcon, PlusCircle, BarChart, Bell, FileText, Tag, Loader2 } from "lucide-react"
 import { Progress } from "@/components/ui/progress"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useSession } from "next-auth/react"
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import axios from 'axios'
+import { format, addMonths } from 'date-fns'
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
+import { useToast } from '@/hooks/use-toast'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
+import { Calendar } from "@/components/ui/calendar"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { cn } from "@/lib/utils"
 
-// Mock data for demonstration
-const contributionHistory = [
-  { id: 1, date: '2023-11-01', amount: 100, method: 'Bank Transfer', status: 'Approved', category: 'Monthly Dues' },
-  { id: 2, date: '2023-10-01', amount: 100, method: 'Mobile Money', status: 'Approved', category: 'Monthly Dues' },
-  { id: 3, date: '2023-09-01', amount: 100, method: 'Cash', status: 'Approved', category: 'Special Project' },
+interface Contribution {
+  id: number
+  amount: number
+  contributionDate: string
+  paymentMethod: string
+  status: string
+  notes?: string
+  approvedAt?: string
+  category?: string
+  accountTransaction: {
+    referenceNumber: string
+  }
+  approvedBy?: {
+    firstName: string
+    lastName: string
+  }
+  goalId?: number
+}
+
+interface ContributionFormData {
+  amount: string
+  paymentMethod: string
+  category: string
+  goalId?: number
+}
+
+interface ContributionGoal {
+  id: number
+  targetAmount: number
+  startDate: string
+  endDate: string
+  category: string
+  description?: string
+  progress: number
+  remainingAmount: number
+}
+
+const PAYMENT_METHODS = [
+  { value: 'bankTransfer', label: 'Bank Transfer' },
+  { value: 'mobileMoney', label: 'Mobile Money' },
+  { value: 'cash', label: 'Cash' },
 ]
 
-export default function ContributionsSectio() {
-  const [amount, setAmount] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('')
-  const [category, setCategory] = useState('')
+const CONTRIBUTION_CATEGORIES = [
+  { value: 'monthlyDues', label: 'Monthly Dues' },
+  { value: 'specialProject', label: 'Special Project' },
+  { value: 'emergencyFund', label: 'Emergency Fund' },
+]
+
+export default function ContributionsSection() {
+  const [formData, setFormData] = useState<ContributionFormData>({
+    amount: '',
+    paymentMethod: '',
+    category: '',
+    goalId: undefined
+  })
   const [reminderEnabled, setReminderEnabled] = useState(false)
   const { toast } = useToast()
+  const { data: session } = useSession()
+  const queryClient = useQueryClient()
+  const [isGoalDialogOpen, setIsGoalDialogOpen] = useState(false)
+  const [goalFormData, setGoalFormData] = useState({
+    targetAmount: '',
+    endDate: new Date(addMonths(new Date(), 12)),
+    category: '',
+    description: ''
+  })
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault()
-    console.log('Contribution submitted:', { amount, paymentMethod, category })
-    toast({
-      title: "Contribution Submitted",
-      description: `Your ${category} contribution of $${amount} via ${paymentMethod} has been submitted for approval.`,
-    })
-    setAmount('')
-    setPaymentMethod('')
-    setCategory('')
+  // Fetch contributions
+  const { data: contributions, isLoading: isLoadingContributions, error: contributionsError } = useQuery({
+    queryKey: ['contributions'],
+    queryFn: async () => {
+      const { data } = await axios.get('/api/contributions')
+      return data as Contribution[]
+    },
+    enabled: !!session?.user?.id,
+    retry: 1,
+    staleTime: 1000 * 60 * 5, // 5 minutes
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to fetch contributions. Please try again.",
+        variant: "destructive",
+        duration: 5000,
+      })
+    }
+  })
+
+  // Fetch contribution goals
+  const { data: goals, isLoading: isLoadingGoals } = useQuery({
+    queryKey: ['contributionGoals'],
+    queryFn: async () => {
+      const { data } = await axios.get('/api/contribution-goals')
+      return data as ContributionGoal[]
+    },
+    enabled: !!session?.user?.id
+  })
+
+  // Submit contribution mutation
+  const submitContribution = useMutation({
+    mutationFn: async (data: ContributionFormData) => {
+      const response = await axios.post('/api/contributions', {
+        amount: parseFloat(data.amount),
+        paymentMethod: data.paymentMethod,
+        category: data.category,
+        goalId: data.goalId ? parseInt(data.goalId.toString()) : undefined
+      })
+      return response.data
+    },
+    onMutate: () => {
+      toast({
+        title: "Processing",
+        description: "Submitting your contribution...",
+      })
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['contributions'] })
+      toast({
+        title: "Success!",
+        description: "Your contribution has been submitted successfully.",
+        variant: "default",
+        className: "bg-green-500 text-white",
+        duration: 5000,
+      })
+      setFormData({
+        amount: '',
+        paymentMethod: '',
+        category: '',
+        goalId: undefined
+      })
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.response?.data?.error || "Failed to submit contribution. Please try again.",
+        variant: "destructive",
+        duration: 5000,
+      })
+    }
+  })
+
+  // Create contribution goal mutation
+  const createGoal = useMutation({
+    mutationFn: async (data: typeof goalFormData) => {
+      const response = await axios.post('/api/contribution-goals', data)
+      return response.data
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['contributionGoals'] })
+      toast({
+        title: "Success!",
+        description: "Contribution goal has been created successfully.",
+        variant: "default",
+        className: "bg-green-500 text-white",
+        duration: 5000,
+      })
+      setIsGoalDialogOpen(false)
+      setGoalFormData({
+        targetAmount: '',
+        endDate: new Date(addMonths(new Date(), 12)),
+        category: '',
+        description: ''
+      })
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.response?.data?.error || "Failed to create goal. Please try again.",
+        variant: "destructive",
+        duration: 5000,
+      })
+    }
+  })
+
+  const handleInputChange = (field: keyof ContributionFormData, value: string) => {
+    setFormData(prev => ({ ...prev, [field]: value }))
   }
 
-  const totalContributions = contributionHistory.reduce((sum, contribution) => sum + contribution.amount, 0)
-  const goalAmount = 1000
-  const progressPercentage = (totalContributions / goalAmount) * 100
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    if (!formData.amount || !formData.paymentMethod || !formData.category) {
+      toast({
+        title: "Missing Information",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+        duration: 3000,
+      })
+      return
+    }
+
+    const amount = parseFloat(formData.amount)
+    if (isNaN(amount) || amount <= 0) {
+      toast({
+        title: "Invalid Amount",
+        description: "Please enter a valid amount greater than 0.",
+        variant: "destructive",
+        duration: 3000,
+      })
+      return
+    }
+
+    try {
+      await submitContribution.mutateAsync(formData)
+    } catch (error) {
+      // Error is handled by the mutation's onError callback
+    }
+  }
+
+  const handleGoalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    
+    if (!goalFormData.targetAmount || !goalFormData.category) {
+      toast({
+        title: "Missing Information",
+        description: "Please fill in all required fields.",
+        variant: "destructive",
+        duration: 3000,
+      })
+      return
+    }
+
+    const amount = parseFloat(goalFormData.targetAmount)
+    if (isNaN(amount) || amount <= 0) {
+      toast({
+        title: "Invalid Amount",
+        description: "Please enter a valid amount greater than 0.",
+        variant: "destructive",
+        duration: 3000,
+      })
+      return
+    }
+
+    try {
+      await createGoal.mutateAsync(goalFormData)
+    } catch (error) {
+      // Error is handled by the mutation's onError callback
+    }
+  }
+
+  // Calculate totals and progress
+  const totalContributions = contributions?.reduce((sum, contribution) => 
+    contribution.status === 'APPROVED' ? sum + contribution.amount : sum, 0) || 0
+  const goalAmount = 1000 // This could be fetched from an API
+  const progressPercentage = Math.min((totalContributions / goalAmount) * 100, 100)
+
+  // Group contributions by month for analytics
+  const monthlyContributions = contributions?.reduce((acc: { [key: string]: number }, contribution) => {
+    if (contribution.status === 'APPROVED') {
+      const month = format(new Date(contribution.contributionDate), 'MMM')
+      acc[month] = (acc[month] || 0) + contribution.amount
+    }
+    return acc
+  }, {}) || {}
+
+  // Group contributions by category for analytics
+  const categoryContributions = contributions?.reduce((acc: { [key: string]: number }, contribution) => {
+    if (contribution.status === 'APPROVED' && contribution.notes) {
+      const category = contribution.notes.split(' ')[0]
+      acc[category] = (acc[category] || 0) + contribution.amount
+    }
+    return acc
+  }, {}) || {}
+
+  if (isLoadingContributions) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <Loader2 className="h-12 w-12 animate-spin text-primary" />
+        <p className="text-muted-foreground">Loading your contributions...</p>
+      </div>
+    )
+  }
+
+  if (contributionsError) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription>
+            Failed to load contributions. Please try again later.
+          </AlertDescription>
+        </Alert>
+        <Button 
+          onClick={() => queryClient.invalidateQueries({ queryKey: ['contributions'] })}
+          variant="outline"
+        >
+          Retry
+        </Button>
+      </div>
+    )
+  }
 
   return (
-    <TabsContent value="contributions" className="space-y-4">
     <div className="space-y-8">
       <Card>
         <CardHeader>
@@ -60,45 +332,98 @@ export default function ContributionsSectio() {
                   id="amount"
                   placeholder="Enter amount"
                   type="number"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
+                  value={formData.amount}
+                  onChange={(e) => handleInputChange('amount', e.target.value)}
                   required
+                  min="0"
+                  step="0.01"
                 />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="paymentMethod">Payment Method</Label>
-                <Select value={paymentMethod} onValueChange={setPaymentMethod} required>
+                <Select 
+                  value={formData.paymentMethod} 
+                  onValueChange={(value) => handleInputChange('paymentMethod', value)}
+                >
                   <SelectTrigger id="paymentMethod">
                     <SelectValue placeholder="Select payment method" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="bankTransfer">Bank Transfer</SelectItem>
-                    <SelectItem value="mobileMoney">Mobile Money</SelectItem>
-                    <SelectItem value="cash">Cash</SelectItem>
+                    {PAYMENT_METHODS.map(method => (
+                      <SelectItem key={method.value} value={method.value}>
+                        {method.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="category">Contribution Category</Label>
-              <Select value={category} onValueChange={setCategory} required>
+              <Select 
+                value={formData.category} 
+                onValueChange={(value) => handleInputChange('category', value)}
+              >
                 <SelectTrigger id="category">
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="monthlyDues">Monthly Dues</SelectItem>
-                  <SelectItem value="specialProject">Special Project</SelectItem>
-                  <SelectItem value="emergencyFund">Emergency Fund</SelectItem>
+                  {CONTRIBUTION_CATEGORIES.map(category => (
+                    <SelectItem key={category.value} value={category.value}>
+                      {category.label}
+                    </SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
+            {goals && goals.length > 0 && (
+              <div className="space-y-2">
+                <Label htmlFor="goal">Apply to Goal (Optional)</Label>
+                <Select 
+                  value={formData.goalId?.toString() || 'none'} 
+                  onValueChange={(value) => handleInputChange('goalId', value === 'none' ? '' : value)}
+                >
+                  <SelectTrigger id="goal">
+                    <SelectValue placeholder="Select a goal to contribute towards" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">No specific goal</SelectItem>
+                    {goals.map(goal => {
+                      const progress = contributions?.reduce((sum, contribution) => 
+                        contribution.status === 'APPROVED' && contribution.goalId === goal.id
+                          ? sum + contribution.amount 
+                          : sum, 
+                        0
+                      ) || 0;
+                      const remaining = Math.max(0, goal.targetAmount - progress);
+                      return (
+                        <SelectItem key={goal.id} value={goal.id.toString()}>
+                          {goal.category} (ZMW {remaining.toFixed(2)} remaining)
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            <Button 
+              type="submit" 
+              disabled={submitContribution.isPending}
+              className="w-full"
+            >
+              {submitContribution.isPending ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Submitting...
+                </>
+              ) : (
+                'Submit Contribution'
+              )}
+            </Button>
           </form>
         </CardContent>
-        <CardFooter>
-          <Button type="submit" onClick={handleSubmit}>Submit Contribution</Button>
-        </CardFooter>
       </Card>
-
+{/* 
       <Card>
         <CardHeader>
           <CardTitle>Contribution Goal</CardTitle>
@@ -107,13 +432,13 @@ export default function ContributionsSectio() {
         <CardContent>
           <div className="space-y-2">
             <div className="flex justify-between text-sm">
-              <span>Progress: ${totalContributions} / ${goalAmount}</span>
+              <span>Progress: ZMW {totalContributions.toFixed(2)} / ZMW {goalAmount}</span>
               <span>{progressPercentage.toFixed(0)}%</span>
             </div>
             <Progress value={progressPercentage} className="w-full" />
           </div>
         </CardContent>
-      </Card>
+      </Card> */}
 
       <Card>
         <CardHeader>
@@ -127,37 +452,40 @@ export default function ContributionsSectio() {
               <TabsTrigger value="category">By Category</TabsTrigger>
             </TabsList>
             <TabsContent value="monthly">
-              <div className="h-[200px] flex items-end justify-between">
-                {[50, 80, 60, 100, 70, 90].map((height, index) => (
-                  <div key={index} className="bg-primary w-12" style={{ height: `${height}%` }}></div>
-                ))}
-              </div>
-              <div className="flex justify-between mt-2 text-sm text-muted-foreground">
-                <span>Jun</span>
-                <span>Jul</span>
-                <span>Aug</span>
-                <span>Sep</span>
-                <span>Oct</span>
-                <span>Nov</span>
+              <div className="h-[200px] flex items-end justify-between space-x-2">
+                {Object.entries(monthlyContributions).map(([month, amount]) => {
+                  const maxAmount = Math.max(...Object.values(monthlyContributions))
+                  const height = (amount / maxAmount) * 100
+                  return (
+                    <div key={month} className="flex flex-col items-center flex-1">
+                      <div 
+                        className="w-full bg-primary rounded-t"
+                        style={{ height: `${height}%` }}
+                      />
+                      <div className="mt-2 text-xs">{month}</div>
+                      <div className="text-xs font-medium">ZMW {amount.toFixed(0)}</div>
+                    </div>
+                  )
+                })}
               </div>
             </TabsContent>
             <TabsContent value="category">
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <span>Monthly Dues</span>
-                  <Progress value={70} className="w-1/2" />
-                  <span>70%</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Special Project</span>
-                  <Progress value={20} className="w-1/2" />
-                  <span>20%</span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span>Emergency Fund</span>
-                  <Progress value={10} className="w-1/2" />
-                  <span>10%</span>
-                </div>
+              <div className="space-y-4">
+                {Object.entries(categoryContributions).map(([category, amount]) => {
+                  const percentage = (amount / totalContributions) * 100
+                  return (
+                    <div key={category} className="space-y-1">
+                      <div className="flex justify-between text-sm">
+                        <span className="font-medium">{category}</span>
+                        <span>ZMW {amount.toFixed(2)}</span>
+                      </div>
+                      <Progress value={percentage} className="h-2" />
+                      <div className="text-xs text-muted-foreground text-right">
+                        {percentage.toFixed(1)}%
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             </TabsContent>
           </Tabs>
@@ -170,41 +498,51 @@ export default function ContributionsSectio() {
           <CardDescription>View your past contributions and their status</CardDescription>
         </CardHeader>
         <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Amount</TableHead>
-                <TableHead>Method</TableHead>
-                <TableHead>Category</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {contributionHistory.map((contribution) => (
-                <TableRow key={contribution.id}>
-                  <TableCell>{contribution.date}</TableCell>
-                  <TableCell>${contribution.amount.toFixed(2)}</TableCell>
-                  <TableCell>{contribution.method}</TableCell>
-                  <TableCell>{contribution.category}</TableCell>
-                  <TableCell>{contribution.status}</TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="sm" onClick={() => console.log(`Generate receipt for contribution ${contribution.id}`)}>
-                      <FileText className="h-4 w-4" />
-                    </Button>
-                  </TableCell>
+          <div className="relative overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Reference</TableHead>
+                  <TableHead>Amount</TableHead>
+                  <TableHead>Method</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead>Status</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+              </TableHeader>
+              <TableBody>
+                {contributions?.map((contribution) => (
+                  <TableRow key={contribution.id}>
+                    <TableCell>
+                      {format(new Date(contribution.contributionDate), 'MMM dd, yyyy')}
+                    </TableCell>
+                    <TableCell>{contribution.accountTransaction.referenceNumber}</TableCell>
+                    <TableCell>ZMW {contribution.amount.toFixed(2)}</TableCell>
+                    <TableCell>{contribution.paymentMethod}</TableCell>
+                    <TableCell>
+                      {contribution.notes?.split(' ')[0]}
+                    </TableCell>
+                    <TableCell>
+                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                        contribution.status === 'APPROVED' 
+                          ? 'bg-green-100 text-green-800'
+                          : contribution.status === 'PENDING'
+                          ? 'bg-yellow-100 text-yellow-800'
+                          : 'bg-red-100 text-red-800'
+                      }`}>
+                        {contribution.status}
+                      </span>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         </CardContent>
         <CardFooter className="justify-between">
-          <div>Total Contributions: <strong>${totalContributions.toFixed(2)}</strong></div>
-          <Button variant="outline">
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Load More
-          </Button>
+          <div className="text-sm text-muted-foreground">
+            Total Approved: <span className="font-medium">ZMW {totalContributions.toFixed(2)}</span>
+          </div>
         </CardFooter>
       </Card>
 
@@ -222,9 +560,167 @@ export default function ContributionsSectio() {
             />
             <Label htmlFor="reminder-mode">Enable monthly contribution reminders</Label>
           </div>
+          {reminderEnabled && (
+            <Alert className="mt-4">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Reminders Enabled</AlertTitle>
+              <AlertDescription>
+                You will receive monthly reminders to make your contributions.
+              </AlertDescription>
+            </Alert>
+          )}
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <div>
+            <CardTitle>Contribution Goals</CardTitle>
+            <CardDescription>Track your progress towards your contribution goals</CardDescription>
+          </div>
+          <Button onClick={() => setIsGoalDialogOpen(true)}>
+            <PlusCircle className="mr-2 h-4 w-4" />
+            Add Goal
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoadingGoals ? (
+            <div className="flex items-center justify-center py-4">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </div>
+          ) : goals && goals.length > 0 ? (
+            <div className="space-y-4">
+              {goals.map((goal) => {
+                return (
+                  <div key={goal.id} className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <h4 className="font-medium">{goal.category}</h4>
+                        <p className="text-sm text-muted-foreground">{goal.description}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-medium">
+                          ZMW {goal.progress.toFixed(2)} / ZMW {goal.targetAmount.toFixed(2)}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          Due by {format(new Date(goal.endDate), 'MMM dd, yyyy')}
+                        </p>
+                      </div>
+                    </div>
+                    <Progress value={(goal.progress / goal.targetAmount) * 100} className="h-2" />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>{((goal.progress / goal.targetAmount) * 100).toFixed(1)}% Complete</span>
+                      <span>{goal.remainingAmount.toFixed(2)} ZMW Remaining</span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="text-center py-4">
+              <p className="text-muted-foreground">No contribution goals set</p>
+              <Button 
+                variant="outline" 
+                size="sm" 
+                className="mt-2"
+                onClick={() => setIsGoalDialogOpen(true)}
+              >
+                Set your first goal
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={isGoalDialogOpen} onOpenChange={setIsGoalDialogOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Set Contribution Goal</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleGoalSubmit} className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="targetAmount">Target Amount</Label>
+              <Input
+                id="targetAmount"
+                placeholder="Enter target amount"
+                type="number"
+                value={goalFormData.targetAmount}
+                onChange={(e) => setGoalFormData(prev => ({ ...prev, targetAmount: e.target.value }))}
+                required
+                min="0"
+                step="0.01"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="category">Category</Label>
+              <Select 
+                value={goalFormData.category} 
+                onValueChange={(value) => setGoalFormData(prev => ({ ...prev, category: value }))}
+              >
+                <SelectTrigger id="category">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {CONTRIBUTION_CATEGORIES.map(category => (
+                    <SelectItem key={category.value} value={category.value}>
+                      {category.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>Target Date</Label>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="outline"
+                    className={cn(
+                      "w-full justify-start text-left font-normal",
+                      !goalFormData.endDate && "text-muted-foreground"
+                    )}
+                  >
+                    <CalendarIcon className="mr-2 h-4 w-4" />
+                    {goalFormData.endDate ? format(goalFormData.endDate, "PPP") : <span>Pick a date</span>}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0">
+                  <Calendar
+                    mode="single"
+                    selected={goalFormData.endDate}
+                    onSelect={(date) => setGoalFormData(prev => ({ ...prev, endDate: date || prev.endDate }))}
+                    disabled={(date) =>
+                      date < new Date() || date > addMonths(new Date(), 24)
+                    }
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="description">Description (Optional)</Label>
+              <Input
+                id="description"
+                placeholder="Enter goal description"
+                value={goalFormData.description}
+                onChange={(e) => setGoalFormData(prev => ({ ...prev, description: e.target.value }))}
+              />
+            </div>
+            <DialogFooter>
+              <Button type="submit" disabled={createGoal.isPending}>
+                {createGoal.isPending ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Setting Goal...
+                  </>
+                ) : (
+                  'Set Goal'
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
-    </TabsContent>
   )
 }
