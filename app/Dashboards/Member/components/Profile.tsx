@@ -55,9 +55,10 @@ interface TransactionType {
 
 interface Transaction {
   id: number;
-  date: string;
+  transactionDate: string;
   description: string;
   amount: number;
+  referenceNumber: string;
   transactionType: TransactionType;
   user: {
     email: string;
@@ -71,14 +72,21 @@ interface Loan {
 
 interface LoanApplication {
   id: number;
-  loanName: string;
-  amountRequested: number;
+  amount: number;
   status: string;
   amountApproved?: number;
   repaid?: number;
-  loan: Loan;
+  loan: {
+    id: number;
+    name: string;
+  };
   user: {
     email: string;
+    firstName: string;
+    lastName: string;
+  };
+  creditRating?: {
+    ratingLevel: string;
   };
 }
 
@@ -333,17 +341,21 @@ function ProfileDashboardContent() {
             <TableHeader>
               <TableRow>
                 <TableHead>Date</TableHead>
-                <TableHead>Description</TableHead>
+                <TableHead>Transaction Type</TableHead>
+                <TableHead>Reference Number</TableHead>
                 <TableHead>Amount</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {transactions?.map((transaction) => (
                 <TableRow key={transaction.id}>
-                  <TableCell>{transaction.date}</TableCell>
-                  <TableCell>{transaction.description}</TableCell>
+                  <TableCell>
+                    {transaction.transactionDate ? format(new Date(transaction.transactionDate), 'MMM dd, yyyy') : 'N/A'}
+                  </TableCell>
+                  <TableCell>{transaction.transactionType?.name || 'N/A'}</TableCell>
+                  <TableCell>{transaction.referenceNumber || 'N/A'}</TableCell>
                   <TableCell className={transaction.amount > 0 ? "text-green-600" : "text-red-600"}>
-                    ${Math.abs(transaction.amount).toFixed(2)}
+                    ZMW {transaction.amount ? Math.abs(transaction.amount).toFixed(2) : '0.00'}
                   </TableCell>
                 </TableRow>
               ))}
@@ -721,55 +733,6 @@ function ProfileDashboardContent() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center">
-            <FileText className="mr-2" />
-            Loan Applications
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Loan Type</TableHead>
-                <TableHead>Amount Requested</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Repayment Progress</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loanApplications?.map((loan) => (
-                <TableRow key={loan.id}>
-                  <TableCell>{loan.loan.name}</TableCell>
-                  <TableCell>${loan.amountRequested.toFixed(2)}</TableCell>
-                  <TableCell>
-                    <Badge variant={loan.status === "Approved" ? "default" : "secondary"}>
-                      {loan.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    {loan.status === "Approved" && loan.amountApproved && (
-                      <div className="flex items-center space-x-2">
-                        <Progress 
-                          value={(loan.repaid || 0) / loan.amountApproved * 100} 
-                          className="w-[60%]" 
-                        />
-                        <span className="text-sm text-muted-foreground">
-                          {((loan.repaid || 0) / loan.amountApproved * 100).toFixed(0)}%
-                        </span>
-                      </div>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-        <CardFooter>
-          <Button variant="outline">New Loan Application</Button>
-        </CardFooter>
-      </Card>
 
       <Card>
         <CardHeader>
@@ -810,7 +773,8 @@ const fetchUserData = async (email: string): Promise<User> => {
 const fetchAccountTransactions = async (email: string): Promise<Transaction[]> => {
   if (!email) throw new Error('Email is required');
   const { data } = await axios.get(`/api/account-transactions`);
-  return data.filter((transaction: Transaction) => transaction.user.email === email);
+  console.log('Account transactions response:', data); // Debug log
+  return data;
 }
 
 const fetchLoanApplications = async (email: string): Promise<LoanApplication[]> => {

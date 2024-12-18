@@ -5,7 +5,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
-import { Briefcase, CreditCard, DollarSign, HelpCircle, Home, Moon, Plus, Settings, Sun, User, Users, Bell, LogOut, ChevronRight, ChevronLeft, Search, Calendar, MessageCircle, Star, Globe, Loader2 } from 'lucide-react'
+import { Briefcase, CreditCard, DollarSign, HelpCircle, Home, Moon, Plus, Settings, Sun, User, Users, Bell, LogOut, ChevronRight, ChevronLeft, Search, Calendar, MessageCircle, Star, Globe, Loader2, HandCoins, UserPen, Link, NotebookTabs } from 'lucide-react'
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { Badge } from "@/components/ui/badge"
@@ -64,11 +64,12 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
     { name: "My Loans", icon: CreditCard, tab: "loans" },
     { name: "Payments", icon: DollarSign, tab: "payments" },
     { name: "Apply for Loan", icon: Plus, tab: "apply" },
-    { name: "Profile", icon: Plus, tab: "profile" },
-    { name: "Kyc", icon: Plus, tab: "kyc" },
+    { name: "Profile", icon: UserPen, tab: "profile" },
+    { name: "Contributions", icon: HandCoins, tab: "contributions" },
+    { name: "Kyc", icon: NotebookTabs, tab: "kyc" },
     { name: "Dependents", icon: Users, tab: "dependents" },
-    { name: "Linked Accounts", icon: Briefcase, tab: "accounts" },
-    { name: "Credit Rating", icon: User, tab: "credit" },
+    { name: "Linked Accounts", icon: Link, tab: "accounts" },
+    { name: "Credit Rating", icon: CreditCard, tab: "credit" },
   ]
 
   const quickActions = [

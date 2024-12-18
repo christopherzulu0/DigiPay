@@ -1,6 +1,8 @@
 'use client'
 
-import React,{ useState, useEffect } from 'react'
+import React, { useState, useEffect } from 'react'
+import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Label } from "@/components/ui/label"
@@ -24,8 +26,6 @@ import Accounts from './components/Accounts'
 import CreditScore from './components/CreditScore'
 import Contributions from './components/Contributions'
 import Sidebar from './components/Sidebar'
-import { useSession } from "next-auth/react"
-import { useRouter } from "next/navigation"
 import { Loader2 } from "lucide-react"
 import Kyc from './components/Kyc'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -175,136 +175,136 @@ function DataTable<TData, TValue>({
 
 
 export default function ImprovedLoanDashboard() {
+  // 1. Session and Router hooks
   const { data: session, status } = useSession()
   const router = useRouter()
+
+  // 2. State hooks
+  const [mounted, setMounted] = useState(false)
+  const [isLoading, setIsLoading] = useState(true)
   const [activeTab, setActiveTab] = useState("overview")
   const [darkMode, setDarkMode] = useState(false)
   const [userStatus, setUserStatus] = useState<string | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
+  const [totalLoanAmount] = useState(() => 
+    mockLoans.reduce((acc, loan) => acc + loan.amount, 0)
+  )
 
-  // Add dark mode effect back
+  // 3. Effects
   useEffect(() => {
-    if (darkMode) {
-      document.documentElement.classList.add('dark')
-    } else {
-      document.documentElement.classList.remove('dark')
-    }
-  }, [darkMode])
+    setMounted(true)
+  }, [])
 
-  // Calculate total loan amount from mock data
-  const totalLoanAmount = mockLoans.reduce((sum, loan) => sum + loan.amount, 0)
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.push('/auth/signin')
+    }
+  }, [status, router])
 
   useEffect(() => {
     const checkUserStatus = async () => {
       if (session?.user?.id) {
         try {
-          const response = await fetch(`/api/users/${session.user.id}`);
-          const data = await response.json();
-          
-          setUserStatus(data.status);
-          
-          if (data.status === 'PENDING') {
-            router.push('/pending-approval');
-          }
+          const response = await fetch(`/api/users/${session.user.id}`)
+          const data = await response.json()
+          setUserStatus(data.status)
         } catch (error) {
-          console.error('Error fetching user status:', error);
+          console.error('Error fetching user status:', error)
         } finally {
-          setIsLoading(false);
+          setIsLoading(false)
         }
+      } else {
+        setIsLoading(false)
       }
-    };
-
-    if (status === 'authenticated') {
-      checkUserStatus();
-    } else if (status === 'unauthenticated') {
-      router.push('/auth/signin');
     }
-  }, [session, status, router]);
 
-  // Show loading state while checking status
-  if (isLoading || status === 'loading') {
+    checkUserStatus()
+  }, [session])
+
+  // Handle loading state
+  if (!mounted || isLoading || status === 'loading') {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin" />
       </div>
-    );
+    )
   }
 
-  // If user is not pending, show the dashboard
-  if (userStatus && userStatus !== 'PENDING') {
-    return (
-      <div className={`flex h-screen ${darkMode ? 'dark' : ''}`}>
-        {/* Sidebar */}
-        <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+  // Handle unauthenticated state
+  if (status === 'unauthenticated') {
+    return null
+  }
 
-        {/* Main Content */}
-        <main className="flex-1 p-8 overflow-auto bg-gray-100 dark:bg-gray-900">
-          <div className="max-w-6xl mx-auto">
-            <div className="flex justify-between items-center mb-6">
-              <h1 className="text-3xl font-bold dark:text-white">Welcome back, {mockUserData.firstName}!</h1>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="icon">
-                    <Bell className="h-4 w-4" />
-                    <span className="sr-only">Notifications</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-[300px]">
-                  <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {mockNotifications.map((notification) => (
-                    <DropdownMenuItem key={notification.id}>
-                      <span className={`mr-2 h-2 w-2 rounded-full ${notification.type === 'warning' ? 'bg-yellow-400' : 'bg-blue-400'}`} />
-                      {notification.message}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
+  return (
+    <div className={`flex h-screen ${darkMode ? 'dark' : ''}`}>
+      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+      <main className="flex-1 p-8 overflow-auto bg-gray-100 dark:bg-gray-900">
+        <div className="max-w-6xl mx-auto">
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-3xl font-bold dark:text-white">Welcome back, {mockUserData.firstName}!</h1>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="icon">
+                  <Bell className="h-4 w-4" />
+                  <span className="sr-only">Notifications</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-[300px]">
+                <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {mockNotifications.map((notification) => (
+                  <DropdownMenuItem key={notification.id}>
+                    <span className={`mr-2 h-2 w-2 rounded-full ${notification.type === 'warning' ? 'bg-yellow-400' : 'bg-blue-400'}`} />
+                    {notification.message}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
-            {/* Quick Actions */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Total Contributions</CardTitle>
-                  <PlusIcon className="h-4 w-4 text-muted-foreground" onClick={() => setActiveTab("contributions")}/>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">ZMK {totalLoanAmount.toFixed(2)}</div>
-                  <p className="text-xs text-muted-foreground">
-                    Across {mockLoans.length} active contributions
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Next Contribution Payment</CardTitle>
-                  <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">ZMK 500.00</div>
-                  <p className="text-xs text-muted-foreground">
-                    Due on March 15, 2024
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Credit Score</CardTitle>
-                  {/* <CreditScore className="h-4 w-4 text-muted-foreground" /> */}
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">720</div>
-                  <p className="text-xs text-muted-foreground">
-                    Good - Last updated 7 days ago
-                  
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
+          {/* Quick Actions */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Total Contributions</CardTitle>
+                <PlusIcon className="h-4 w-4 text-muted-foreground" onClick={() => setActiveTab("contributions")}/>
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">ZMK {totalLoanAmount.toFixed(2)}</div>
+                <p className="text-xs text-muted-foreground">
+                  Across {mockLoans.length} active contributions
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Next Contribution Payment</CardTitle>
+                <CalendarIcon className="h-4 w-4 text-muted-foreground" />
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">ZMK 500.00</div>
+                <p className="text-xs text-muted-foreground">
+                  Due on March 15, 2024
+                </p>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                <CardTitle className="text-sm font-medium">Credit Score</CardTitle>
+                {/* <CreditScore className="h-4 w-4 text-muted-foreground" /> */}
+              </CardHeader>
+              <CardContent>
+                <div className="text-2xl font-bold">720</div>
+                <p className="text-xs text-muted-foreground">
+                  Good - Last updated 7 days ago
+                
+                </p>
+              </CardContent>
+            </Card>
+          </div>
 
-            {/* Tabs for different sections */}
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+          {/* Tabs for different sections */}
+           {/* Tabs for different sections */}
+           <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
               <Overview />
               <Loans />
               <Payments />
@@ -316,48 +316,10 @@ export default function ImprovedLoanDashboard() {
               <CreditScore />
               <Contributions />
             </Tabs>
-          </div>
-        </main>
-
-        {/* Chatbot */}
-        {/* <div className="fixed bottom-4 right-4 w-80">
-          <Card>
-            <CardHeader>
-              <CardTitle>Loan Assistant</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ScrollArea className="h-[200px] w-full pr-4">
-                {chatMessages.map((message, index) => (
-                  <div key={index} className={`mb-2 ${message.role === 'user' ? 'text-right' : 'text-left'}`}>
-                    <span className={`inline-block p-2 rounded-lg ${message.role === 'user' ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
-                      {message.content}
-                    </span>
-                  </div>
-                ))}
-              </ScrollArea>
-            </CardContent>
-            <CardFooter>
-              <form onSubmit={(e) => { e.preventDefault(); handleSendMessage(); }} className="flex w-full items-center space-x-2">
-                <Input
-                  type="text"
-                  placeholder="Ask about your loans..."
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                />
-                <Button type="submit" size="icon">
-                  <Send className="h-4 w-4" />
-                  <span className="sr-only">Send</span>
-                </Button>
-              </form>
-            </CardFooter>
-          </Card>
-        </div> */}
-      </div>
-    );
-  }
-
-  // This will only show briefly while redirecting
-  return null;
+        </div>
+      </main>
+    </div>
+  )
 }
 
 

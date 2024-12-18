@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useState } from 'react'
+import React, { useMemo, useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -15,11 +15,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { ColumnDef, ColumnFiltersState, flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, SortingState, useReactTable, VisibilityState } from '@tanstack/react-table'
-import { AlertCircle, CalendarIcon, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, DollarSign, Download, FileText, MoreHorizontal, TrendingUp } from 'lucide-react'
+import { AlertCircle, CalendarIcon, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, DollarSign, Download, FileText, MoreHorizontal, TrendingUp, Loader2 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Sector } from 'recharts'
 
 import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
+import { useSession } from 'next-auth/react'
 
 
 
@@ -164,6 +165,14 @@ const loanComparison = [
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042']
 
 export default function Loans() {
+  // useContext hooks
+  const { data: session } = useSession()
+
+  // useState hooks
+  const [sorting, setSorting] = useState<SortingState>([])
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
+  const [rowSelection, setRowSelection] = useState({})
   const [isBulkPaymentDialogOpen, setIsBulkPaymentDialogOpen] = useState(false)
   const [isReminderDialogOpen, setIsReminderDialogOpen] = useState(false)
   const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false)
@@ -172,35 +181,27 @@ export default function Loans() {
   const [loanTerm, setLoanTerm] = useState(12)
   const [interestRate, setInterestRate] = useState(5)
   const [selectedPayment, setSelectedPayment] = useState(null)
-  const [paymentSchedule, setPaymentSchedule] = useState(mockPaymentSchedule);
+  const [paymentSchedule, setPaymentSchedule] = useState([])
   const [isAutoPayEnabled, setIsAutoPayEnabled] = useState(false)
   const [selectedLoan, setSelectedLoan] = useState(null)
-  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [isLoading, setIsLoading] = useState(true)
+  const [loans, setLoans] = useState([])
+  const [error, setError] = useState(null)
 
-
-  const loanDistribution = mockLoans.map(loan => ({
-    name: loan.name,
-    value: loan.amount
-  }))
-
-
+  // Event handlers
   const handlePayment = (payment) => {
     setSelectedPayment(payment)
     setIsPaymentDialogOpen(true)
   }
 
-  const handleMakePayment = (loanId) => {
-    setSelectedLoan(mockLoans.find(loan => loan.id === loanId))
-    setIsPaymentDialogOpen(true)
+  const handleSetReminder = (payment) => {
+    setSelectedPayment(payment)
+    setIsReminderDialogOpen(true)
   }
-  
-  const confirmPayment = () => {
-    console.log(`Processing payment of ${selectedPayment.amountDue} for ${selectedPayment.loanName}`)
-    setIsPaymentDialogOpen(false)
-    const updatedSchedule = paymentSchedule.map(payment => 
-      payment.id === selectedPayment.id ? {...payment, status: "Paid"} : payment
-    )
-    setPaymentSchedule(updatedSchedule)
+
+  const handleMakePayment = (loanId) => {
+    setSelectedLoan(loans.find(loan => loan.id === loanId))
+    setIsPaymentDialogOpen(true)
   }
 
   const handleBulkPayment = () => {
@@ -212,44 +213,8 @@ export default function Loans() {
     }
   }
 
-  const confirmBulkPayment = () => {
-    const selectedPayments = table.getFilteredSelectedRowModel().rows
-    console.log(`Processing bulk payment for ${selectedPayments.length} selected payments`)
-    setIsBulkPaymentDialogOpen(false)
-    const updatedSchedule = paymentSchedule.map(payment => 
-      selectedPayments.some(row => row.original.id === payment.id) ? {...payment, status: "Paid"} : payment
-    )
-    setPaymentSchedule(updatedSchedule)
-    table.toggleAllPageRowsSelected(false)
-  }
-
-  const handleSetReminder = (payment) => {
-    setSelectedPayment(payment)
-    setIsReminderDialogOpen(true)
-  }
-
-  const confirmSetReminder = () => {
-    console.log(`Setting reminder for payment of ${selectedPayment.amountDue} for ${selectedPayment.loanName}`)
-    setIsReminderDialogOpen(false)
-  }
-
-
-  const submitPayment = () => {
-    // Here you would typically make an API call to process the payment
-    console.log(`Processing payment of $${paymentAmount} for loan ${selectedLoan.id}`)
-    setIsPaymentDialogOpen(false)
-    setPaymentAmount(0)
-  }
-
-  const toggleAutoPay = (loanId) => {
-    setIsAutoPayEnabled(!isAutoPayEnabled)
-    // Here you would typically make an API call to update the auto-pay settings
-    console.log(`Auto-pay ${isAutoPayEnabled ? 'enabled' : 'disabled'} for loan ${loanId}`)
-  }
-
-
-
-  const columns: ColumnDef<typeof mockPaymentSchedule[0]>[] = [
+  // Table columns definition
+  const columns: ColumnDef<any>[] = [
     {
       id: "select",
       header: ({ table }) => (
@@ -282,7 +247,7 @@ export default function Loans() {
     {
       accessorKey: "amountDue",
       header: "Amount",
-      cell: ({ row }) => <div className="text-right"> ZMK {row.getValue<number>("amountDue").toFixed(2)}</div>,
+      cell: ({ row }) => <div className="text-right">ZMK {row.getValue<number>("amountDue").toFixed(2)}</div>,
     },
     {
       accessorKey: "status",
@@ -327,23 +292,103 @@ export default function Loans() {
     },
   ]
 
-
+  // useReactTable hook
   const table = useReactTable({
     data: paymentSchedule,
     columns,
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
     onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
     state: {
+      sorting,
+      columnFilters,
       columnVisibility,
+      rowSelection,
     },
   })
 
+  // useEffect hooks
+  useEffect(() => {
+    const fetchLoans = async () => {
+      try {
+        setIsLoading(true)
+        const response = await fetch('/api/loans')
+        if (!response.ok) {
+          throw new Error('Failed to fetch loans')
+        }
+        const data = await response.json()
+        
+        const transformedLoans = data.map(loan => ({
+          id: loan.id,
+          categoryId: loan.loan?.id || 0,
+          name: loan.loan?.name || 'Unknown Loan',
+          amount: loan.amount || 0,
+          remainingBalance: loan.amount || 0,
+          nextPayment: loan.applicationDate ? new Date(loan.applicationDate).toISOString().split('T')[0] : '',
+          status: loan.status,
+          interestRate: loan.loan?.percentage || 0,
+          duration: loan.duration || 0
+        }))
+        
+        setLoans(transformedLoans)
+        
+        const schedule = transformedLoans.flatMap((loan) => 
+          Array.from({ length: loan.duration }, (_, i) => ({
+            id: `${loan.id}-${i}`,
+            loanName: loan.name,
+            dueDate: new Date(new Date().setMonth(new Date().getMonth() + i + 1)).toISOString().split('T')[0],
+            amountDue: loan.amount / loan.duration,
+            status: i === 0 ? 'Upcoming' : 'Scheduled',
+            loanId: loan.id
+          }))
+        )
+        
+        setPaymentSchedule(schedule)
+      } catch (err) {
+        console.error('Error fetching loans:', err)
+        setError(err.message)
+      } finally {
+        setIsLoading(false)
+      }
+    }
 
-  const totalDue = useMemo(() => paymentSchedule.reduce((sum, payment) => sum + payment.amountDue, 0), [paymentSchedule])
-  const upcomingCount = useMemo(() => paymentSchedule.filter(payment => payment.status === "Upcoming").length, [paymentSchedule])
+    if (session?.user) {
+      fetchLoans()
+    }
+  }, [session])
+
+  // useMemo hooks
+  const totalDue = useMemo(() => 
+    paymentSchedule.reduce((sum, payment) => sum + payment.amountDue, 0), 
+    [paymentSchedule]
+  )
+
+  const upcomingCount = useMemo(() => 
+    paymentSchedule.filter(payment => payment.status === "Upcoming").length, 
+    [paymentSchedule]
+  )
+
+  const loanDistribution = useMemo(() => 
+    loans.map(loan => ({
+      name: loan.name,
+      value: loan.amount
+    })), 
+    [loans]
+  )
+
+  const loanComparison = useMemo(() => 
+    loans.map(loan => ({
+      name: loan.name,
+      interestRate: loan.interestRate,
+      amount: loan.amount
+    })), 
+    [loans]
+  )
 
   const paymentsByLoan = useMemo(() => {
     const grouped = paymentSchedule.reduce((acc, payment) => {
@@ -354,7 +399,68 @@ export default function Loans() {
       return acc;
     }, {} as Record<string, number>);
     return Object.entries(grouped).map(([name, total]) => ({ name, total }));
-  }, [paymentSchedule]);
+  }, [paymentSchedule])
+
+  // Loading and error states
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center h-96">
+        <div className="text-center">
+          <AlertCircle className="h-8 w-8 text-red-500 mx-auto mb-4" />
+          <p className="text-lg font-medium">Error loading loans</p>
+          <p className="text-sm text-muted-foreground">{error}</p>
+        </div>
+      </div>
+    )
+  }
+
+  const confirmPayment = () => {
+    console.log(`Processing payment of ${selectedPayment.amountDue} for ${selectedPayment.loanName}`)
+    setIsPaymentDialogOpen(false)
+    const updatedSchedule = paymentSchedule.map(payment => 
+      payment.id === selectedPayment.id ? {...payment, status: "Paid"} : payment
+    )
+    setPaymentSchedule(updatedSchedule)
+  }
+
+  const confirmBulkPayment = () => {
+    const selectedPayments = table.getFilteredSelectedRowModel().rows
+    console.log(`Processing bulk payment for ${selectedPayments.length} selected payments`)
+    setIsBulkPaymentDialogOpen(false)
+    const updatedSchedule = paymentSchedule.map(payment => 
+      selectedPayments.some(row => row.original.id === payment.id) ? {...payment, status: "Paid"} : payment
+    )
+    setPaymentSchedule(updatedSchedule)
+    table.toggleAllPageRowsSelected(false)
+  }
+
+  const confirmSetReminder = () => {
+    console.log(`Setting reminder for payment of ${selectedPayment.amountDue} for ${selectedPayment.loanName}`)
+    setIsReminderDialogOpen(false)
+  }
+
+
+  const submitPayment = () => {
+    // Here you would typically make an API call to process the payment
+    console.log(`Processing payment of $${paymentAmount} for loan ${selectedLoan.id}`)
+    setIsPaymentDialogOpen(false)
+    setPaymentAmount(0)
+  }
+
+  const toggleAutoPay = (loanId) => {
+    setIsAutoPayEnabled(!isAutoPayEnabled)
+    // Here you would typically make an API call to update the auto-pay settings
+    console.log(`Auto-pay ${isAutoPayEnabled ? 'enabled' : 'disabled'} for loan ${loanId}`)
+  }
+
 
 
   return (
@@ -656,7 +762,7 @@ export default function Loans() {
     </Card>
 
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {mockLoans.map((loan) => (
+        {loans.map((loan) => (
           <Card key={loan.id} className="relative overflow-hidden">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">

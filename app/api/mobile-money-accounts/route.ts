@@ -7,7 +7,7 @@ import prisma from '@/lib/prisma';
 // CREATE: Create a new mobile money account
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(s);
+    const session = await getServerSession();
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -39,7 +39,7 @@ export async function POST(request: Request) {
 // READ: Get all mobile money accounts
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession(s);
+    const session = await getServerSession();
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

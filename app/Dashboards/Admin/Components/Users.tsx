@@ -142,6 +142,24 @@ export default function Users() {
 
   const queryClient = useQueryClient();
 
+  const approveUserMutation = useMutation({
+    mutationFn: async (userId: number) => {
+      const response = await fetch(`/api/users/${userId}/approve`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+      if (!response.ok) {
+        throw new Error('Failed to approve user');
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+    },
+  });
+
   const { data: users = [], isLoading, isError, error } = useQuery({
     queryKey: ['users'],
     queryFn: fetchUsers,
@@ -294,17 +312,7 @@ export default function Users() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {isOverviewLoading ? (
-            Array(4).fill(0).map((_, index) => (
-              <Card key={index}>
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-center">
-                    <Loader2 className="h-8 w-8 animate-spin" />
-                  </div>
-                </CardContent>
-              </Card>
-            ))
-          ) : (
+     
             <>
               <Card>
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
@@ -349,7 +357,7 @@ export default function Users() {
                 </CardContent>
               </Card>
             </>
-          )}
+          
         </div>
 
         <Card>
@@ -357,11 +365,7 @@ export default function Users() {
             <CardTitle>User Activity</CardTitle>
           </CardHeader>
           <CardContent>
-            {isActivityChartLoading ? (
-              <div className="flex items-center justify-center h-[300px]">
-                <Loader2 className="h-8 w-8 animate-spin" />
-              </div>
-            ) : (
+       
               <ResponsiveContainer width="100%" height={300}>
                 <LineChart data={userActivityData}>
                   <XAxis dataKey="date" />
@@ -373,7 +377,7 @@ export default function Users() {
                   <Line type="monotone" dataKey="support" stroke="#ffc658" name="Support Tickets" />
                 </LineChart>
               </ResponsiveContainer>
-            )}
+       
           </CardContent>
         </Card>
 
@@ -383,11 +387,7 @@ export default function Users() {
               <CardTitle>User Roles Distribution</CardTitle>
             </CardHeader>
             <CardContent>
-              {isRolesChartLoading ? (
-                <div className="flex items-center justify-center h-[300px]">
-                  <Loader2 className="h-8 w-8 animate-spin" />
-                </div>
-              ) : (
+           
                 <ResponsiveContainer width="100%" height={300}>
                   <PieChart>
                     <Pie
@@ -407,7 +407,7 @@ export default function Users() {
                     <Legend />
                   </PieChart>
                 </ResponsiveContainer>
-              )}
+              
             </CardContent>
           </Card>
           <Card>
@@ -415,11 +415,7 @@ export default function Users() {
               <CardTitle>Recent User Activity</CardTitle>
             </CardHeader>
             <CardContent>
-              {isRecentActivityLoading ? (
-                <div className="flex items-center justify-center h-[300px]">
-                  <Loader2 className="h-8 w-8 animate-spin" />
-                </div>
-              ) : (
+          
                 <ScrollArea className="h-[300px]">
                   <div className="space-y-4">
                     {Array.isArray(users) ? users.slice(0, 5).map(user => (
@@ -445,7 +441,7 @@ export default function Users() {
                     )}
                   </div>
                 </ScrollArea>
-              )}
+              
             </CardContent>
           </Card>
         </div>
@@ -500,11 +496,7 @@ export default function Users() {
               </div>
             </div>
 
-            {isTableLoading ? (
-              <div className="flex items-center justify-center min-h-[400px]">
-                <Loader2 className="h-8 w-8 animate-spin" />
-              </div>
-            ) : (
+        
               <>
                 <div className="rounded-md border">
                   <Table>
@@ -610,6 +602,12 @@ export default function Users() {
                                   <EyeIcon className="mr-2 h-4 w-4" />
                                   View Details
                                 </DropdownMenuItem>
+                                {user.status === 'PENDING' && (
+                                  <DropdownMenuItem onClick={() => approveUserMutation.mutate(user.id)}>
+                                    <CheckCircleIcon className="mr-2 h-4 w-4" />
+                                    Approve User
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem onClick={() => {
                                   setEditingUser(user)
                                   setIsEditUserOpen(true)
@@ -685,7 +683,7 @@ export default function Users() {
                   </div>
                 </div>
               </>
-            )}
+          
           </CardContent>
         </Card>
 

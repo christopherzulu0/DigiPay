@@ -1,19 +1,29 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from "next-auth/next"
-
+import { getToken } from 'next-auth/jwt'
 import { prisma } from "@/lib/prisma"
 
 // GET: Fetch user's contributions
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const session = await getServerSession()
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    console.log('Token in contributions GET:', token);
+
+    if (!token?.id) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
+    if (isNaN(userId)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
     }
 
     const contributions = await prisma.contribution.findMany({
       where: {
-        userId: parseInt(session.user.id),
+        userId: userId
       },
       include: {
         accountTransaction: true,
@@ -31,6 +41,7 @@ export async function GET() {
             endDate: true
           }
         }
+
       },
       orderBy: {
         contributionDate: 'desc'
@@ -50,20 +61,48 @@ export async function GET() {
 // POST: Create new contribution
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession()
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    console.log('Token in contributions POST:', token);
+
+    if (!token?.id) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
+    if (isNaN(userId)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
     }
 
     const body = await request.json()
-    const { amount, paymentMethod, category, goalId } = body
+    const { amount, paymentMethod, category, goalId,nextPayment } = body
 
+    // First, ensure the transaction type exists
+    let transactionType = await prisma.transactionType.findFirst({
+      where: {
+        name: 'CONTRIBUTION'
+      }
+    });
+
+    if (!transactionType) {
+      transactionType = await prisma.transactionType.create({
+        data: {
+          name: 'CONTRIBUTION'
+        }
+      });
+    }
+
+
+     
     // Validate the goal exists if goalId is provided
     if (goalId) {
       const goal = await prisma.contributionGoal.findUnique({
         where: {
           id: parseInt(goalId),
-          userId: parseInt(session.user.id) // Ensure the goal belongs to the user
+          userId: userId
         }
       })
 
@@ -78,9 +117,9 @@ export async function POST(request: Request) {
     // Create the transaction first
     const transaction = await prisma.accountTransaction.create({
       data: {
-        userId: parseInt(session.user.id),
+        userId: userId,
         amount: parseFloat(amount),
-        transactionTypeId: 1, // Assuming 1 is for contributions
+        transactionTypeId: transactionType.id,
         referenceNumber: `CONT-${Date.now()}-${Math.random().toString(36).substring(7)}`,
       }
     })
@@ -88,9 +127,10 @@ export async function POST(request: Request) {
     // Then create the contribution with the transaction and optional goal
     const contribution = await prisma.contribution.create({
       data: {
-        userId: parseInt(session.user.id),
+        userId: userId,
         amount: parseFloat(amount),
         paymentMethod,
+        nextPayment, // Add the Unix timestamp for next payment
         status: 'PENDING',
         notes: `${category} contribution`,
         transactionId: transaction.id,

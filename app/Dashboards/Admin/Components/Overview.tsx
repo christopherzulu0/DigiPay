@@ -172,17 +172,7 @@ export default function Overview() {
         </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {isLoading ? (
-          Array(4).fill(0).map((_, index) => (
-            <Card key={index}>
-              <CardContent className="p-6">
-                <div className="flex items-center justify-center">
-                  <Loader2 className="h-8 w-8 animate-spin" />
-                </div>
-              </CardContent>
-            </Card>
-          ))
-        ) : (
+ 
           <>
             <StatCard
               title="Total Users"
@@ -217,7 +207,7 @@ export default function Overview() {
               color="text-purple-500"
             />
           </>
-        )}
+      
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
         <Card className="col-span-full lg:col-span-4">
@@ -226,11 +216,7 @@ export default function Overview() {
             <CardDescription>Monthly breakdown of on-time vs. late payments and total amount</CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="flex items-center justify-center h-[300px]">
-                <Loader2 className="h-8 w-8 animate-spin" />
-              </div>
-            ) : (
+          
               <ResponsiveContainer width="100%" height={300}>
                 <ComposedChart data={loanPerformanceData}>
                   <XAxis dataKey="month" />
@@ -244,7 +230,7 @@ export default function Overview() {
                   <Area yAxisId="right" type="monotone" dataKey="totalAmount" name="Total Amount" fill="hsl(var(--secondary))" fillOpacity={0.2} />
                 </ComposedChart>
               </ResponsiveContainer>
-            )}
+            
           </CardContent>
         </Card>
         <Card className="col-span-full lg:col-span-3">
@@ -269,11 +255,7 @@ export default function Overview() {
             </DropdownMenu>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="flex items-center justify-center h-[300px]">
-                <Loader2 className="h-8 w-8 animate-spin" />
-              </div>
-            ) : (
+        
               <ResponsiveContainer width="100%" height={300}>
                 <PieChart>
                   <Pie
@@ -293,7 +275,7 @@ export default function Overview() {
                   <RechartsTooltip />
                 </PieChart>
               </ResponsiveContainer>
-            )}
+            
           </CardContent>
         </Card>
       </div>
@@ -382,11 +364,7 @@ export default function Overview() {
             <CardDescription>Loan distribution by state</CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="flex items-center justify-center h-[300px]">
-                <Loader2 className="h-8 w-8 animate-spin" />
-              </div>
-            ) : (
+          
               <ResponsiveContainer width="100%" height={300}>
                 <BarChart data={geographicalData}>
                   <XAxis dataKey="state" />
@@ -399,7 +377,7 @@ export default function Overview() {
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
-            )}
+            
           </CardContent>
         </Card>
         <Card>
@@ -441,11 +419,7 @@ export default function Overview() {
             <CardDescription>Latest loan applications and updates</CardDescription>
           </CardHeader>
           <CardContent>
-            {isLoading ? (
-              <div className="flex items-center justify-center h-[300px]">
-                <Loader2 className="h-8 w-8 animate-spin" />
-              </div>
-            ) : (
+        
               <ScrollArea className="h-[300px]">
                 <div className="space-y-4">
                   {loanApplications.map(loan => (
@@ -471,7 +445,7 @@ export default function Overview() {
                   ))}
                 </div>
               </ScrollArea>
-            )}
+            
           </CardContent>
         </Card>
       </div>

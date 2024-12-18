@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import Link from 'next/link'
 import { ChevronRight, Mail, Lock, User, Phone, MapPin, Calendar, CheckCircle2, AlertCircle } from 'lucide-react'
-import { signIn } from 'next-auth/react'
+import { signIn, getSession } from 'next-auth/react'
 
 interface RegistrationData {
   email: string
@@ -95,56 +95,53 @@ export default function SignUp() {
     e.preventDefault()
     setIsLoading(true)
     setError('')
-  
-    const validationError = validateForm(formData)
-    if (validationError) {
-      setError(validationError)
-      setIsLoading(false)
-      return
-    }
-  
+
     try {
-      console.log('Submitting registration data:', formData)
-      const registerResponse = await fetch('/api/auth/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, dob: formData.dob.toISOString() }),
-      })
-  
-      const data = await registerResponse.json()
-      console.log('Registration response:', data)
-
-      if (!registerResponse.ok) {
-        throw new Error(data.error || 'Registration failed')
-      }
-
-      console.log('Registration successful:', data)
-      
-      // Automatically sign in after successful registration
-      const signInResult = await signIn('credentials', {
+      const result = await signIn('credentials', {
         email: formData.email,
         password: formData.password,
         redirect: false,
       })
 
-      if (signInResult?.error) {
-        throw new Error('Failed to sign in after registration')
+      if (result?.error) {
+        setError(result.error)
+        setIsLoading(false)
+        return
       }
 
-      // Redirect to member dashboard or pending approval page based on user status
-      if (data.user.status === 'PENDING') {
-        router.push('/pending-approval')
+      // Fetch the session to check the user role
+      const session = await getSession()
+      console.log('Session after sign in:', session)
+
+      if (session?.user?.role) {
+        // Redirect based on user role
+        switch (session.user.role) {
+          case 'ADMIN':
+            router.push('/Dashboards/Admin')
+            break
+          case 'KYC_APPROVER':
+            router.push('/Dashboards/KycApprover')
+            break
+          case 'LOAN_APPROVER':
+            router.push('/Dashboards/LoanApprover')
+            break
+          case 'MEMBER':
+            router.push('/Dashboards/Member')
+            break
+          default:
+            router.push('/')
+        }
       } else {
-        router.push('/Dashboards/Member')
+        setError('Invalid session. Please try logging in again.')
       }
-      
     } catch (error) {
-      console.error('Registration error:', error)
-      setError(error instanceof Error ? error.message : 'Registration failed')
+      console.error('Sign in error:', error)
+      setError('An error occurred during sign in. Please try again.')
     } finally {
       setIsLoading(false)
     }
   }
+
   const handleNext = () => {
     const stepFields = [
       ['firstName', 'lastName', 'email'],
@@ -387,3 +384,4 @@ function InputField({ icon, label, id, ...props }) {
     </div>
   )
 }
+

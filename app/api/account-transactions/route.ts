@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '../auth/[...nextauth]/route';
+import { getToken } from 'next-auth/jwt';
 
 const prisma = new PrismaClient();
 
@@ -20,6 +19,7 @@ export async function POST(request: Request) {
     });
     return NextResponse.json(accountTransaction);
   } catch (error) {
+    console.error('Error creating account transaction:', error);
     return NextResponse.json({ error: 'Error creating account transaction' }, { status: 500 });
   }
 }
@@ -27,24 +27,25 @@ export async function POST(request: Request) {
 // READ: Get account transactions for the current user
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
-    
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // First get the user ID
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
     });
 
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    console.log('Token in account-transactions GET:', token);
+
+    if (!token?.id) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    // Then get their transactions
+    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
+    if (isNaN(userId)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
+
+    // Get their transactions with all related data
     const accountTransactions = await prisma.accountTransaction.findMany({
-      where: { userId: user.id },
+      where: { userId: userId },
       include: { 
         transactionType: true,
         user: {
@@ -52,6 +53,17 @@ export async function GET(request: Request) {
             email: true,
             firstName: true,
             lastName: true
+          }
+        },
+        contribution: {
+          include: {
+            goal: true,
+            approvedBy: {
+              select: {
+                contributionGoals: true,
+                lastName: true
+              }
+            }
           }
         }
       },

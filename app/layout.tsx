@@ -2,9 +2,7 @@ import type { Metadata } from "next"
 import localFont from "next/font/local"
 import "./globals.css"
 import ClientLayout from "./layout-client"
-import Providers from './providers'
 import { getServerSession } from "next-auth"
-import { authOptions } from "./api/auth/[...nextauth]/route"
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -28,14 +26,14 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode
 }) {
-  const session = await getServerSession(authOptions)
+  const session = await getServerSession()
 
   return (
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} font-sans`}>
-        <Providers session={session}>
-          <ClientLayout>{children}</ClientLayout>
-        </Providers>
+        <ClientLayout session={session}>
+          {children}
+        </ClientLayout>
       </body>
     </html>
   )

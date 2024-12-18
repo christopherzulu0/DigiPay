@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { format } from "date-fns"
-import { Calendar as CalendarIcon, Download, Upload, History, DollarSign, Users, Clock, CheckCircle, Calendar, Tag, User } from "lucide-react"
+import { Calendar as CalendarIcon, Download, Upload, History, DollarSign, Users, Clock, CheckCircle, Tag, User, Loader2, AlertCircle } from "lucide-react"
 import { DateRange } from "react-day-picker"
 import { cn } from "@/lib/utils"
 import {
@@ -25,23 +25,51 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip,
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Slider } from "@/components/ui/slider"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
-// Mock data for demonstration purposes
-const mockContributions = [
-  { id: 1, userId: 101, amount: 500, contributionDate: '2023-06-01', paymentMethod: 'Bank Transfer', status: 'Pending', approvedById: null, approvedAt: null, notes: '', tags: ['monthly'] },
-  { id: 2, userId: 102, amount: 750, contributionDate: '2023-06-02', paymentMethod: 'Mobile Money', status: 'Approved', approvedById: 201, approvedAt: '2023-06-03', notes: 'Regular contributor', tags: ['vip'] },
-  { id: 3, userId: 103, amount: 1000, contributionDate: '2023-06-03', paymentMethod: 'Bank Transfer', status: 'Pending', approvedById: null, approvedAt: null, notes: '', tags: ['project'] },
-  { id: 4, userId: 104, amount: 250, contributionDate: '2023-06-04', paymentMethod: 'Mobile Money', status: 'Rejected', approvedById: null, approvedAt: null, notes: 'Insufficient funds', tags: [] },
-  { id: 5, userId: 105, amount: 1500, contributionDate: '2023-06-05', paymentMethod: 'Bank Transfer', status: 'Approved', approvedById: 202, approvedAt: '2023-06-06', notes: 'Large contribution', tags: ['vip', 'project'] },
-]
+interface User {
+  id: number
+  firstName: string
+  lastName: string
+  email: string
+  memberId: string
+}
 
-// Mock user data
-const mockUsers = {
-  101: { name: "John Doe", email: "john@example.com", joinDate: "2023-01-15", totalContributions: 2500 },
-  102: { name: "Jane Smith", email: "jane@example.com", joinDate: "2023-02-01", totalContributions: 3750 },
-  103: { name: "Bob Johnson", email: "bob@example.com", joinDate: "2023-03-10", totalContributions: 2000 },
-  104: { name: "Alice Brown", email: "alice@example.com", joinDate: "2023-04-05", totalContributions: 1000 },
-  105: { name: "Charlie Davis", email: "charlie@example.com", joinDate: "2023-05-20", totalContributions: 4500 },
+interface AccountTransaction {
+  id: number
+  amount: number
+  referenceNumber: string
+}
+
+interface ApprovedBy {
+  firstName: string
+  lastName: string
+}
+
+interface Goal {
+  id: number
+  category: string
+  targetAmount: number
+  endDate: string
+}
+
+interface Contribution {
+  id: number
+  userId: number
+  amount: number
+  contributionDate: string
+  paymentMethod: string
+  status: string
+  approvedById: number | null
+  approvedAt: string | null
+  notes: string
+  tags: string[]
+  nextPaymentDate?: string
+  nextPaymentAmount?: number
+  user: User
+  accountTransaction: AccountTransaction
+  approvedBy?: ApprovedBy
+  goal?: Goal
 }
 
 function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; setDate: (date: DateRange | undefined) => void }) {
@@ -73,7 +101,7 @@ function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; s
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
+          <CalendarComponent
             initialFocus
             mode="range"
             defaultMonth={date?.from}
@@ -88,14 +116,14 @@ function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; s
 }
 
 export default function EnhancedAdminContributionSection() {
-  const [contributions, setContributions] = useState(mockContributions)
-  const [selectedContribution, setSelectedContribution] = useState(null)
-  const [selectedContributions, setSelectedContributions] = useState([])
+  const [contributions, setContributions] = useState<Contribution[]>([])
+  const [selectedContribution, setSelectedContribution] = useState<Contribution | null>(null)
+  const [selectedContributions, setSelectedContributions] = useState<number[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
   const [paymentMethodFilter, setPaymentMethodFilter] = useState('all')
   const [dateRange, setDateRange] = useState<DateRange | undefined>({ from: undefined, to: undefined })
-  const [amountRange, setAmountRange] = useState([0, 2000])
+  const [amountRange, setAmountRange] = useState([0, 10000000000])
   const [currentPage, setCurrentPage] = useState(1)
   const [itemsPerPage] = useState(5)
   const [nextPaymentDate, setNextPaymentDate] = useState<Date | undefined>(undefined)
@@ -103,7 +131,112 @@ export default function EnhancedAdminContributionSection() {
   const [bulkAction, setBulkAction] = useState("")
   const [newTag, setNewTag] = useState("")
   const [userProfileVisible, setUserProfileVisible] = useState(false)
-  const [selectedUserId, setSelectedUserId] = useState(null)
+  const [selectedUserId, setSelectedUserId] = useState<number | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const fetchContributions = async () => {
+      try {
+        setIsLoading(true)
+        const response = await fetch('/api/admin/contributions')
+        if (!response.ok) {
+          throw new Error('Failed to fetch contributions')
+        }
+        const data = await response.json()
+        console.log('Fetched contributions:', data) // Debug log
+        setContributions(data)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Failed to fetch contributions')
+        console.error('Error fetching contributions:', err)
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchContributions()
+  }, [])
+
+  const handleApprove = async (id: number) => {
+    try {
+      const response = await fetch('/api/admin/contributions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          id, 
+          status: 'Approved'
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to approve contribution')
+      }
+
+      const updatedContribution = await response.json()
+      setContributions(contributions.map(c => 
+        c.id === id ? updatedContribution : c
+      ))
+    } catch (err) {
+      console.error('Error approving contribution:', err)
+      // Add toast notification here
+    }
+  }
+
+  const handleReject = async (id: number) => {
+    try {
+      const response = await fetch('/api/admin/contributions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          id, 
+          status: 'Rejected'
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to reject contribution')
+      }
+
+      const updatedContribution = await response.json()
+      setContributions(contributions.map(c => 
+        c.id === id ? updatedContribution : c
+      ))
+    } catch (err) {
+      console.error('Error rejecting contribution:', err)
+      // Add toast notification here
+    }
+  }
+
+  const handleAddNote = async (id: number, note: string) => {
+    try {
+      const response = await fetch('/api/admin/contributions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          id, 
+          notes: note
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to update note')
+      }
+
+      const updatedContribution = await response.json()
+      setContributions(contributions.map(c => 
+        c.id === id ? updatedContribution : c
+      ))
+    } catch (err) {
+      console.error('Error updating note:', err)
+      // Add toast notification here
+    }
+  }
 
   const filteredContributions = contributions.filter(c => 
     (searchTerm === '' || c.userId.toString().includes(searchTerm) || c.amount.toString().includes(searchTerm)) &&
@@ -120,29 +253,31 @@ export default function EnhancedAdminContributionSection() {
 
   const totalPages = Math.ceil(filteredContributions.length / itemsPerPage)
 
-  const handleApprove = (id) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, status: 'Approved', approvedById: 201, approvedAt: new Date().toISOString()} : c
-    ))
-  }
-
-  const handleReject = (id) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, status: 'Rejected'} : c
-    ))
-  }
-
-  const handleAddNote = (id, note) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, notes: note} : c
-    ))
-  }
-
-  const handleBulkAction = () => {
+  const handleBulkAction = async () => {
     if (bulkAction === 'approve' || bulkAction === 'reject') {
-      setContributions(contributions.map(c => 
-        selectedContributions.includes(c.id) ? {...c, status: bulkAction === 'approve' ? 'Approved' : 'Rejected', approvedById: bulkAction === 'approve' ? 201 : null, approvedAt: bulkAction === 'approve' ? new Date().toISOString() : null} : c
-      ))
+      try {
+        const promises = selectedContributions.map(id => 
+          fetch('/api/admin/contributions', {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ 
+              id, 
+              status: bulkAction === 'approve' ? 'Approved' : 'Rejected'
+            }),
+          }).then(res => res.json())
+        )
+
+        const updatedContributions = await Promise.all(promises)
+        setContributions(contributions.map(c => {
+          const updated = updatedContributions.find(u => u.id === c.id)
+          return updated || c
+        }))
+      } catch (err) {
+        console.error('Error performing bulk action:', err)
+        // Add toast notification here
+      }
     }
     setSelectedContributions([])
     setBulkAction("")
@@ -156,35 +291,108 @@ export default function EnhancedAdminContributionSection() {
     console.log('Batch upload initiated')
   }
 
-  const handleSetNextPayment = (id) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, nextPaymentDate, nextPaymentAmount: parseFloat(nextPaymentAmount)} : c
-    ))
-    setNextPaymentDate(undefined)
-    setNextPaymentAmount("")
-  }
+  const handleSetNextPayment = async (id: number) => {
+    if (!nextPaymentDate || !nextPaymentAmount) return
 
-  const handleAddTag = (id) => {
-    if (newTag.trim() !== "") {
+    try {
+      const response = await fetch('/api/admin/contributions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          id,
+          nextPaymentDate: nextPaymentDate.toISOString(),
+          nextPaymentAmount: parseFloat(nextPaymentAmount)
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to set next payment')
+      }
+
+      const updatedContribution = await response.json()
       setContributions(contributions.map(c => 
-        c.id === id ? {...c, tags: [...c.tags, newTag.trim()]} : c
+        c.id === id ? updatedContribution : c
       ))
-      setNewTag("")
+      setNextPaymentDate(undefined)
+      setNextPaymentAmount("")
+    } catch (err) {
+      console.error('Error setting next payment:', err)
+      // Add toast notification here
     }
   }
 
-  const handleRemoveTag = (id, tagToRemove) => {
-    setContributions(contributions.map(c => 
-      c.id === id ? {...c, tags: c.tags.filter(tag => tag !== tagToRemove)} : c
-    ))
+  const handleAddTag = async (id: number) => {
+    if (newTag.trim() === "") return
+
+    try {
+      const response = await fetch('/api/admin/contributions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          id,
+          tags: [...(contributions.find(c => c.id === id)?.tags || []), newTag.trim()]
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to add tag')
+      }
+
+      const updatedContribution = await response.json()
+      setContributions(contributions.map(c => 
+        c.id === id ? updatedContribution : c
+      ))
+      setNewTag("")
+    } catch (err) {
+      console.error('Error adding tag:', err)
+      // Add toast notification here
+    }
   }
+
+  const handleRemoveTag = async (id: number, tagToRemove: string) => {
+    try {
+      const response = await fetch('/api/admin/contributions', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ 
+          id,
+          tags: contributions.find(c => c.id === id)?.tags.filter(tag => tag !== tagToRemove) || []
+        }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to remove tag')
+      }
+
+      const updatedContribution = await response.json()
+      setContributions(contributions.map(c => 
+        c.id === id ? updatedContribution : c
+      ))
+    } catch (err) {
+      console.error('Error removing tag:', err)
+      // Add toast notification here
+    }
+  }
+  
 
   const statistics = {
     totalContributions: contributions.length,
-    totalAmount: contributions.reduce((sum, c) => sum + c.amount, 0),
-    pendingContributions: contributions.filter(c => c.status === 'Pending').length,
+    totalAmount: contributions
+      .filter(c => c.status === 'Approved')
+      .reduce((sum, c) => sum + c.amount, 0),
+    pendingContributions: contributions.filter(c => c.status === 'PENDING').length,
     approvedContributions: contributions.filter(c => c.status === 'Approved').length,
   }
+
+
+
+ 
 
   const chartData = contributions.reduce((acc, contribution) => {
     const date = new Date(contribution.contributionDate).toLocaleDateString()
@@ -198,11 +406,34 @@ export default function EnhancedAdminContributionSection() {
 
   const sortedChartData = Object.values(chartData).sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
+  // Add user profile dialog
+  const selectedUserProfile = selectedUserId ? contributions.find(c => c.user.id === selectedUserId)?.user : null;
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="p-8">
+        <Alert variant="destructive">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
+    )
+  }
+
   return (
     <TabsContent value="contributions" className="space-y-4">
     <div className="container mx-auto p-4 space-y-8">
       <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Enhanced Admin Contribution Management</h1>
+        <h1 className="text-3xl font-bold">Contribution Management</h1>
         <div className="flex space-x-2">
           <Button onClick={handleExport}><Download className="mr-2 h-4 w-4" />Export</Button>
           <Button onClick={handleBatchUpload}><Upload className="mr-2 h-4 w-4" />Batch Upload</Button>
@@ -225,7 +456,7 @@ export default function EnhancedAdminContributionSection() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">${statistics.totalAmount}</div>
+            <div className="text-2xl font-bold">ZMW {statistics.totalAmount}</div>
           </CardContent>
         </Card>
         <Card>
@@ -253,6 +484,7 @@ export default function EnhancedAdminContributionSection() {
           <TabsTrigger value="list">Contribution List</TabsTrigger>
           <TabsTrigger value="chart">Contribution Trends</TabsTrigger>
         </TabsList>
+
         <TabsContent value="list" className="space-y-4">
           <div className="flex flex-col md:flex-row justify-between items-center gap-4">
             <div className="flex-1 w-full md:w-auto">
@@ -299,8 +531,8 @@ export default function EnhancedAdminContributionSection() {
               onValueChange={setAmountRange}
             />
             <div className="flex justify-between">
-              <span>${amountRange[0]}</span>
-              <span>${amountRange[1]}</span>
+              <span>ZMW {amountRange[0]}</span>
+              <span>ZMW {amountRange[1]}</span>
             </div>
           </div>
 
@@ -336,7 +568,6 @@ export default function EnhancedAdminContributionSection() {
                       }}
                     />
                   </TableHead>
-                  <TableHead>ID</TableHead>
                   <TableHead>User</TableHead>
                   <TableHead>Amount</TableHead>
                   <TableHead>Date</TableHead>
@@ -361,7 +592,6 @@ export default function EnhancedAdminContributionSection() {
                         }}
                       />
                     </TableCell>
-                    <TableCell>{contribution.id}</TableCell>
                     <TableCell>
                       <TooltipProvider>
                         <Tooltip>
@@ -374,7 +604,7 @@ export default function EnhancedAdminContributionSection() {
                                 setUserProfileVisible(true)
                               }}
                             >
-                              {contribution.userId}
+                              {contribution.user?.firstName} {contribution.user?.lastName}
                             </Button>
                           </TooltipTrigger>
                           <TooltipContent>
@@ -383,21 +613,21 @@ export default function EnhancedAdminContributionSection() {
                         </Tooltip>
                       </TooltipProvider>
                     </TableCell>
-                    <TableCell>${contribution.amount}</TableCell>
+                    <TableCell>ZMW {contribution.amount}</TableCell>
                     <TableCell>{new Date(contribution.contributionDate).toLocaleDateString()}</TableCell>
                     <TableCell>{contribution.paymentMethod}</TableCell>
                     <TableCell>
-                      <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                        contribution.status === 'Approved' ? 'bg-green-100 text-green-800' :
-                        contribution.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' :
-                        'bg-red-100 text-red-800'
-                      }`}>
+                      <Badge variant={
+                        contribution.status === 'Approved' ? 'success' :
+                        contribution.status === 'Pending' ? 'warning' :
+                        'destructive'
+                      }>
                         {contribution.status}
-                      </span>
+                      </Badge>
                     </TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
-                        {contribution.tags.map((tag, index) => (
+                        {contribution.tags?.map((tag, index) => (
                           <Badge key={index} variant="secondary" className="text-xs">
                             {tag}
                             <Button
@@ -429,66 +659,12 @@ export default function EnhancedAdminContributionSection() {
                     </TableCell>
                     <TableCell>
                       <div className="flex space-x-2">
-                        <Button size="sm" onClick={() => handleApprove(contribution.id)} disabled={contribution.status === 'Approved'}>Approve</Button>
-                        <Button size="sm" variant="destructive" onClick={() => handleReject(contribution.id)} disabled={contribution.status === 'Rejected'}>Reject</Button>
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button size="sm" variant="outline" onClick={() => setSelectedContribution(contribution)}>Details</Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Contribution Details</DialogTitle>
-                            </DialogHeader>
-                            {selectedContribution && (
-                              <div className="space-y-4">
-                                <div className="grid grid-cols-2 gap-4">
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">ID</p>
-                                    <p>{selectedContribution.id}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">User ID</p>
-                                    <p>{selectedContribution.userId}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Amount</p>
-                                    <p>${selectedContribution.amount}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Date</p>
-                                    <p>{new Date(selectedContribution.contributionDate).toLocaleDateString()}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Payment Method</p>
-                                    <p>{selectedContribution.paymentMethod}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Status</p>
-                                    <p>{selectedContribution.status}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Approved By</p>
-                                    <p>{selectedContribution.approvedById || 'N/A'}</p>
-                                  </div>
-                                  <div>
-                                    <p className="text-sm font-medium text-gray-500">Approved At</p>
-                                    <p>{selectedContribution.approvedAt ? new Date(selectedContribution.approvedAt).toLocaleString() : 'N/A'}</p>
-                                  </div>
-                                </div>
-                                <div>
-                                  <label htmlFor="notes" className="block text-sm font-medium text-gray-700">Notes</label>
-                                  <textarea
-                                    id="notes"
-                                    rows={3}
-                                    className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50"
-                                    value={selectedContribution.notes}
-                                    onChange={(e) => handleAddNote(selectedContribution.id, e.target.value)}
-                                  ></textarea>
-                                </div>
-                              </div>
-                            )}
-                          </DialogContent>
-                        </Dialog>
+                        <Button size="sm" onClick={() => handleApprove(contribution.id)} disabled={contribution.status === 'Approved'}>
+                          Approve
+                        </Button>
+                        <Button size="sm" variant="destructive" onClick={() => handleReject(contribution.id)} disabled={contribution.status === 'Rejected'}>
+                          Reject
+                        </Button>
                         <Dialog>
                           <DialogTrigger asChild>
                             <Button size="sm" variant="outline">Set Next Payment</Button>
@@ -511,7 +687,7 @@ export default function EnhancedAdminContributionSection() {
                                         !nextPaymentDate && "text-muted-foreground"
                                       )}
                                     >
-                                      <Calendar className="mr-2 h-4 w-4" />
+                                      <CalendarIcon className="mr-2 h-4 w-4" />
                                       {nextPaymentDate ? format(nextPaymentDate, "PPP") : <span>Pick a date</span>}
                                     </Button>
                                   </PopoverTrigger>
@@ -560,6 +736,7 @@ export default function EnhancedAdminContributionSection() {
             </Button>
           </div>
         </TabsContent>
+
         <TabsContent value="chart">
           <Card>
             <CardHeader>
@@ -594,8 +771,8 @@ export default function EnhancedAdminContributionSection() {
               <div className="flex items-center space-x-4">
                 <User className="h-12 w-12 text-gray-400" />
                 <div>
-                  <h2 className="text-xl font-bold">{mockUsers[selectedUserId].name}</h2>
-                  <p className="text-sm text-gray-500">{mockUsers[selectedUserId].email}</p>
+                  <h2 className="text-xl font-bold">{contributions.find(c => c.userId === selectedUserId)?.user?.firstName} {contributions.find(c => c.userId === selectedUserId)?.user?.lastName}</h2>
+                  <p className="text-sm text-gray-500">{contributions.find(c => c.userId === selectedUserId)?.user?.email}</p>
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -605,11 +782,11 @@ export default function EnhancedAdminContributionSection() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-500">Join Date</p>
-                  <p>{mockUsers[selectedUserId].joinDate}</p>
+                  <p>{contributions.find(c => c.userId === selectedUserId)?.user?.joinDate}</p>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-500">Total Contributions</p>
-                  <p>${mockUsers[selectedUserId].totalContributions}</p>
+                  <p>${contributions.find(c => c.userId === selectedUserId)?.user?.totalContributions}</p>
                 </div>
               </div>
               <div>

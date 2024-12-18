@@ -83,13 +83,26 @@ export default function LoanApply() {
         throw new Error('Please select a loan type')
       }
 
+      // Find the selected loan details
+      const selectedLoanDetails = availableLoans.find(loan => loan.id === selectedLoan);
+      if (!selectedLoanDetails) {
+        throw new Error('Invalid loan type selected');
+      }
+
+      // Validate loan amount against the maximum allowed
+      if (loanAmount > selectedLoanDetails.amount) {
+        throw new Error(`Maximum loan amount for this type is K${selectedLoanDetails.amount}`);
+      }
+
       const loanData = {
         loanId: selectedLoan,
-        loanType,
-        amount: loanAmount,
-        duration: loanTerm,
+        loanType: selectedLoanDetails.name, // Use the actual loan name
+        amount: Number(loanAmount), // Ensure amount is a number
+        duration: Number(loanTerm), // Ensure duration is a number
         purpose,
       }
+
+      console.log('Submitting loan application:', loanData);
 
       const response = await fetch('/api/loans', {
         method: 'POST',
@@ -99,13 +112,15 @@ export default function LoanApply() {
         body: JSON.stringify(loanData),
       })
 
+      const responseData = await response.json();
+      
       if (!response.ok) {
-        const data = await response.json()
-        throw new Error(data.error || 'Failed to submit loan application')
+        throw new Error(responseData.error || 'Failed to submit loan application')
       }
 
       setSuccess(true)
       // Reset form
+      setSelectedLoan(null)
       setLoanType('')
       setLoanAmount(10000)
       setLoanTerm(12)

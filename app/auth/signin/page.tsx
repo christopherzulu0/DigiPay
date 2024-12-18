@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState, useEffect, useRef, Suspense } from 'react'
-import { signIn } from 'next-auth/react'
+import { getSession, signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -34,15 +34,7 @@ export default function SignIn() {
   const { data: session, status } = useSession()
   const router = useRouter()
 
-  useEffect(() => {
-    if (status === 'authenticated') {
-      if (session.user.status === 'PENDING') {
-        router.replace('/pending-approval')
-      } else {
-        router.replace('/Dashboards/Member')
-      }
-    }
-  }, [session, status, router])
+  
 
   return (
     <Suspense fallback={<div>Loading...</div>}>
@@ -87,55 +79,51 @@ function SignInContent() {
   }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setIsLoading(true)
-    setError('')
+    e.preventDefault();
+    setIsLoading(true);
+    setError('');
 
     try {
       const result = await signIn('credentials', {
         email: email,
         password: password,
         redirect: false,
-      })
+      });
 
-      if (!result?.ok) {
-        setError('Invalid email or password')
-        return
+      console.log('SignIn Result:', result);
+
+      if (result?.error) {
+        setError(result.error);
+        return;
       }
 
-      if (rememberMe) {
-        localStorage.setItem('lastLoginTime', new Date().toISOString())
+      // Wait for the session to be established
+      const session = await getSession();
+      console.log('Session after sign in:', session);
+
+      if (session?.user?.role) {
+        // Redirect based on role
+        switch (session.user.role) {
+          case 'MEMBER':
+            router.push('/Dashboards/Member');
+            break;
+          case 'ADMIN':
+            router.push('/Dashboards/Admin');
+            break;
+          // ... other roles ...
+          default:
+            setError('Invalid user role');
+        }
+      } else {
+        setError('Session not established properly');
       }
-
-      // Fetch the user's role
-      const res = await fetch('/api/users')
-      const userData = await res.json()
-
-      // Redirect based on user role
-      switch (userData.role) {
-        case 'ADMIN':
-          router.push('/Dashboards/Admin')
-          break
-        case 'KYC_APPROVER':
-          router.push('/Dashboards/KycApprover')
-          break
-        case 'LOAN_APPROVER':
-          router.push('/Dashboards/LoanApprover')
-          break
-        case 'MEMBER':
-          router.push('/Dashboards/Member')
-          break
-        default:
-          router.push('/')
-      }
-
-      router.refresh()
     } catch (error) {
-      setError('An error occurred during sign in')
+      console.error('Sign in error:', error);
+      setError('An error occurred during sign in');
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   const updatePasswordStrength = (password: string) => {
     let strength = 0

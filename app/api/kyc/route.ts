@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-
+import { getToken } from 'next-auth/jwt';
 
 // Get all KYCs
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.id) {
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    console.log('Token in KYC GET:', token);
+
+    if (!token?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
@@ -38,16 +43,28 @@ export async function GET() {
 // Create new KYC
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.id) {
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    console.log('Token in KYC POST:', token);
+
+    if (!token?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
     const body = await request.json();
+    console.log('Request body:', body);
     
+    const userId = parseInt(token.id);
+    if (isNaN(userId)) {
+      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    }
+
     const kyc = await prisma.kYC.create({
       data: {
-        userId: parseInt(session.user.id),
+        userId: userId,
         status: 'PENDING',
         idType: body.idType,
         idNumber: body.idNumber,
@@ -81,16 +98,29 @@ export async function POST(request: Request) {
 // Update KYC status
 export async function PUT(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.id) {
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    console.log('Token in KYC PUT:', token);
+
+    if (!token?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
     const body = await request.json();
+    console.log('Request body:', body);
+    
     const { id, status, notes } = body;
 
+    const kycId = parseInt(id);
+    if (isNaN(kycId)) {
+      return NextResponse.json({ error: "Invalid KYC ID" }, { status: 400 });
+    }
+
     const kyc = await prisma.kYC.update({
-      where: { id: parseInt(id) },
+      where: { id: kycId },
       data: {
         status,
         ...(status === 'APPROVED' ? { verifiedDate: new Date() } : {}),

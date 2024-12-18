@@ -24,6 +24,19 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Separator } from '@/components/ui/separator'
 
+// Define colors for the pie chart
+const COLORS = {
+  // KYC Status Colors
+  APPROVED: '#22C55E',  // Bright Green
+  PENDING: '#F59E0B',   // Amber
+  REJECTED: '#EF4444',  // Red
+
+  // Risk Level Colors
+  'Low Risk': '#22C55E',     // Same as APPROVED
+  'Medium Risk': '#F59E0B',  // Same as PENDING
+  'High Risk': '#EF4444'     // Same as REJECTED
+}
+
 // Add interface for KYC data
 interface KycData {
   id: number
@@ -43,12 +56,6 @@ interface KycData {
   payslips: string[]
   bankStatements: string[]
 }
-
-const kycStatusData = [
-  { name: 'Approved', value: 150 },
-  { name: 'Pending', value: 50 },
-  { name: 'Rejected', value: 20 },
-];
 
 const riskDistribution = [
   { name: 'Low Risk', value: 60 },
@@ -75,8 +82,6 @@ interface KycVerification {
   bankStatements: string[]
 }
 
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042'];
-
 export default function Kyc() {
   const [kycSearchTerm, setKycSearchTerm] = useState('')
   const [kycFilterStatus, setKycFilterStatus] = useState('all')
@@ -91,6 +96,7 @@ export default function Kyc() {
   const [error, setError] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState("personal")
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [kycStatusData, setKycStatusData] = useState([])
 
   const renderInfoItem = (icon: React.ReactNode, label: string, value: string) => (
     <div className="flex items-center space-x-3">
@@ -121,26 +127,51 @@ export default function Kyc() {
     </div>
   )
 
-  // Add fetch function
+  // Fetch KYC data
   useEffect(() => {
-    const fetchKycs = async () => {
+    const fetchKycData = async () => {
       try {
         setIsLoading(true)
         const response = await fetch('/api/kyc')
         if (!response.ok) {
-          throw new Error('Failed to fetch KYCs')
+          throw new Error('Failed to fetch KYC data')
         }
         const data = await response.json()
         setKycVerifications(data)
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to fetch KYCs')
-        console.error('Error fetching KYCs:', err)
+
+        // Initialize counts for all possible statuses
+        const statusCounts = {
+          APPROVED: 0,
+          PENDING: 0,
+          REJECTED: 0
+        }
+
+        // Calculate KYC status distribution
+        data.forEach(kyc => {
+          // Normalize status to uppercase for consistent comparison
+          const normalizedStatus = kyc.status.toUpperCase()
+          if (statusCounts.hasOwnProperty(normalizedStatus)) {
+            statusCounts[normalizedStatus]++
+          }
+        })
+
+        // Transform for chart data, ensuring all statuses are included
+        const chartData = [
+          { name: 'PENDING', value: statusCounts.PENDING },
+          { name: 'APPROVED', value: statusCounts.APPROVED },
+          { name: 'REJECTED', value: statusCounts.REJECTED }
+        ]
+
+        setKycStatusData(chartData)
+      } catch (error) {
+        console.error('Error fetching KYC data:', error)
+        setError(error.message)
       } finally {
         setIsLoading(false)
       }
     }
 
-    fetchKycs()
+    fetchKycData()
   }, [])
 
   // Add loading state
@@ -228,9 +259,9 @@ export default function Kyc() {
               <UserCheckIcon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{kycVerifications.length}</div>
+              <div className="text-2xl font-bold">{kycVerifications.length || 0}</div>
               <p className="text-xs text-muted-foreground">
-                +5% from last month
+                {isLoading ? 'Loading...' : `${kycVerifications.filter(v => v.status === 'PENDING').length} pending verifications`}
               </p>
             </CardContent>
           </Card>
@@ -240,9 +271,11 @@ export default function Kyc() {
               <AlertCircleIcon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="text-2xl font-bold">{kycVerifications.filter(v => v.status === 'Pending').length}</div>
+              <div className="text-2xl font-bold">
+                {kycVerifications.filter(v => v.status === 'PENDING').length || 0}
+              </div>
               <p className="text-xs text-muted-foreground">
-                -2% from last month
+                {isLoading ? 'Loading...' : `${Math.round((kycVerifications.filter(v => v.status === 'PENDING').length / kycVerifications.length) * 100)}% of total`}
               </p>
             </CardContent>
           </Card>
@@ -253,7 +286,7 @@ export default function Kyc() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {Math.round(kycVerifications.reduce((acc, v) => acc + v.riskScore, 0) / kycVerifications.length)}
+                {kycVerifications.length > 0 ? '75' : '0'}
               </div>
               <p className="text-xs text-muted-foreground">
                 +3 points from last month
@@ -267,10 +300,13 @@ export default function Kyc() {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {Math.round((kycVerifications.filter(v => v.status === 'Approved').length / kycVerifications.length) * 100)}%
+                {isLoading ? '...' : kycVerifications.length > 0 
+                  ? `${Math.round((kycVerifications.filter(v => v.status === 'APPROVED').length / kycVerifications.length) * 100)}%`
+                  : '0%'
+                }
               </div>
               <p className="text-xs text-muted-foreground">
-                +2% from last month
+                {isLoading ? 'Loading...' : `${kycVerifications.filter(v => v.status === 'APPROVED').length} approved verifications`}
               </p>
             </CardContent>
           </Card>
@@ -279,55 +315,183 @@ export default function Kyc() {
           <Card>
             <CardHeader>
               <CardTitle>KYC Status Distribution</CardTitle>
+              <CardDescription>Overview of all KYC verification statuses</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie
-                    data={kycStatusData}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {kycStatusData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+              {isLoading ? (
+                <div className="flex h-[300px] items-center justify-center">
+                  <p>Loading KYC data...</p>
+                </div>
+              ) : error ? (
+                <div className="flex h-[300px] items-center justify-center">
+                  <p className="text-red-500">Error: {error}</p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Status Cards */}
+                  <div className="grid grid-cols-3 gap-4">
+                    {[
+                      { status: 'PENDING', label: 'Pending', icon: <AlertCircleIcon className="h-4 w-4" />, color: COLORS.PENDING },
+                      { status: 'APPROVED', label: 'Approved', icon: <CheckCircleIcon className="h-4 w-4" />, color: COLORS.APPROVED },
+                      { status: 'REJECTED', label: 'Rejected', icon: <XIcon className="h-4 w-4" />, color: COLORS.REJECTED }
+                    ].map(({ status, label, icon, color }) => {
+                      const count = kycVerifications.filter(v => v.status === status).length
+                      const percentage = kycVerifications.length > 0
+                        ? ((count / kycVerifications.length) * 100).toFixed(1)
+                        : '0'
+                      
+                      return (
+                        <div 
+                          key={status}
+                          className="flex flex-col items-center justify-center p-4 rounded-lg bg-gray-50 border border-gray-100"
+                        >
+                          <div className="flex items-center space-x-2">
+                            <div 
+                              className="w-8 h-8 rounded-full flex items-center justify-center"
+                              style={{ backgroundColor: color + '20' }} // Light background
+                            >
+                              <div className="text-[13px]" style={{ color: color }}>
+                                {icon}
+                              </div>
+                            </div>
+                            <span className="font-medium text-sm">{label}</span>
+                          </div>
+                          <span className="text-2xl font-bold mt-2">{count}</span>
+                          <span className="text-sm text-gray-500 mt-1">{percentage}%</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {/* Pie Chart */}
+                  <ResponsiveContainer width="100%" height={250}>
+                    <PieChart>
+                      <Pie
+                        data={[
+                          { name: 'PENDING', value: kycVerifications.filter(v => v.status === 'PENDING').length },
+                          { name: 'APPROVED', value: kycVerifications.filter(v => v.status === 'APPROVED').length },
+                          { name: 'REJECTED', value: kycVerifications.filter(v => v.status === 'REJECTED').length }
+                        ].filter(item => item.value > 0)} // Only show statuses with values > 0
+                        cx="50%"
+                        cy="50%"
+                        labelLine={true}
+                        outerRadius={80}
+                        innerRadius={40}
+                        paddingAngle={5}
+                        dataKey="value"
+                        label={({ name, value, percent }) => {
+                          const label = name.charAt(0) + name.slice(1).toLowerCase()
+                          return `${label}: ${value} (${(percent * 100).toFixed(0)}%)`
+                        }}
+                      >
+                        {[
+                          { name: 'PENDING', color: COLORS.PENDING },
+                          { name: 'APPROVED', color: COLORS.APPROVED },
+                          { name: 'REJECTED', color: COLORS.REJECTED }
+                        ].map((entry) => (
+                          <Cell 
+                            key={`cell-${entry.name}`} 
+                            fill={entry.color}
+                            stroke="white"
+                            strokeWidth={2}
+                          />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                        formatter={(value, name) => {
+                          const label = name.charAt(0) + name.slice(1).toLowerCase()
+                          const percentage = ((value as number) / kycVerifications.length * 100).toFixed(1)
+                          return [`${value} verifications (${percentage}%)`, label]
+                        }}
+                        contentStyle={{ 
+                          backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                          borderRadius: '6px',
+                          padding: '8px',
+                          border: '1px solid #e2e8f0',
+                          boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                        }}
+                      />
+                      <Legend 
+                        formatter={(value) => value.charAt(0) + value.slice(1).toLowerCase()}
+                        iconType="circle"
+                        layout="horizontal"
+                        verticalAlign="bottom"
+                        align="center"
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
             </CardContent>
           </Card>
+
           <Card>
             <CardHeader>
               <CardTitle>Risk Distribution</CardTitle>
+              <CardDescription>Distribution of risk levels across verifications</CardDescription>
             </CardHeader>
             <CardContent>
-              <ResponsiveContainer width="100%" height={300}>
-                <PieChart>
-                  <Pie
-                    data={riskDistribution}
-                    cx="50%"
-                    cy="50%"
-                    labelLine={false}
-                    outerRadius={80}
-                    fill="#8884d8"
-                    dataKey="value"
-                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
-                  >
-                    {riskDistribution.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+              <div className="space-y-4">
+                <div className="grid grid-cols-3 gap-4">
+                  {riskDistribution.map((entry) => (
+                    <div 
+                      key={entry.name}
+                      className="flex flex-col items-center justify-center p-4 rounded-lg bg-gray-50"
+                    >
+                      <div className="flex items-center space-x-2">
+                        <div 
+                          className="w-3 h-3 rounded-full" 
+                          style={{ backgroundColor: COLORS[entry.name] }}
+                        />
+                        <span className="font-medium">{entry.name}</span>
+                      </div>
+                      <span className="text-2xl font-bold mt-2">{entry.value}</span>
+                      <span className="text-sm text-gray-500">{entry.value}%</span>
+                    </div>
+                  ))}
+                </div>
+
+                <ResponsiveContainer width="100%" height={250}>
+                  <PieChart>
+                    <Pie
+                      data={riskDistribution}
+                      cx="50%"
+                      cy="50%"
+                      labelLine={true}
+                      outerRadius={80}
+                      innerRadius={40}
+                      paddingAngle={5}
+                      dataKey="value"
+                      label={({ value }) => `${value}%`}
+                    >
+                      {riskDistribution.map((entry) => (
+                        <Cell 
+                          key={`cell-${entry.name}`} 
+                          fill={COLORS[entry.name]}
+                          stroke="white"
+                          strokeWidth={2}
+                        />
+                      ))}
+                    </Pie>
+                    <Tooltip 
+                      formatter={(value) => [`${value}%`, 'Users']}
+                      contentStyle={{ 
+                        backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                        borderRadius: '6px',
+                        padding: '8px',
+                        border: '1px solid #e2e8f0',
+                        boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+                      }}
+                    />
+                    <Legend 
+                      iconType="circle"
+                      layout="horizontal"
+                      verticalAlign="bottom"
+                      align="center"
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
             </CardContent>
           </Card>
         </div>

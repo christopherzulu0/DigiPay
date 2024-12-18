@@ -1,20 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
+import authConfig from "@/app/api/auth/auth-config";
 
-
-export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
-    // Verify authentication
-    const session = await getServerSession();
-    if (!session) {
+    const session = await getServerSession(authConfig);
+    if (!session?.user) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    // Check if user is trying to access their own data
-    if (session.user.id !== params.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
+    // Check if user is requesting their own data or has admin privileges
+    if (session.user.id.toString() !== params.id && session.user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const user = await prisma.user.findUnique({

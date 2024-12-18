@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
-import prisma from '@/lib/prisma';
+import { prisma } from '@/lib/prisma';
+import authConfig from '@/app/api/auth/auth-config';
 
 // CREATE: Create a new loan application
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authConfig);
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -26,11 +27,11 @@ export async function POST(request: Request) {
       data: {
         userId: user.id,
         ratingLevel: 'Pending',
-        salaryAmount: body.salaryAmount,
-        salaryDeductions: body.salaryDeductions,
+        salaryAmount: body.salaryAmount || 0,
+        salaryDeductions: body.salaryDeductions || 0,
         rentalIncome: body.rentalIncome || 0,
         otherIncome: body.otherIncome || 0,
-        incomeProof: body.incomeProof ? Buffer.from(body.incomeProof) : Buffer.from(''),
+        incomeProof: body.incomeProof || '',
         ratingDate: new Date()
       }
     });
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
         loanId: body.loanId,
         amountRequested: body.amountRequested,
         repaymentPeriod: body.repaymentPeriod,
-        incomeProof: body.incomeProof ? Buffer.from(body.incomeProof) : Buffer.from(''),
+        incomeProof: body.incomeProof || '',
         creditRatingId: creditRating.id,
         status: 'Pending',
         applicationDate: new Date(),
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
 // READ: Get loan applications for the current user
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession();
+    const session = await getServerSession(authConfig);
     
     if (!session?.user?.email) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -90,12 +91,7 @@ export async function GET(request: Request) {
             lastName: true
           }
         },
-        accountTransactions: {
-          select: {
-            amount: true,
-            transactionDate: true
-          }
-        }
+        creditRating: true
       },
       orderBy: { applicationDate: 'desc' }
     });

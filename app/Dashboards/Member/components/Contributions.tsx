@@ -12,7 +12,6 @@ import { Progress } from "@/components/ui/progress"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useSession } from "next-auth/react"
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { format, addMonths } from 'date-fns'
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -22,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
 interface Contribution {
   id: number
@@ -72,7 +72,10 @@ const CONTRIBUTION_CATEGORIES = [
   { value: 'emergencyFund', label: 'Emergency Fund' },
 ]
 
-export default function ContributionsSection() {
+
+
+ function Contributed() {
+  
   const [formData, setFormData] = useState<ContributionFormData>({
     amount: '',
     paymentMethod: '',
@@ -92,16 +95,18 @@ export default function ContributionsSection() {
   })
 
   // Fetch contributions
-  const { data: contributions, isLoading: isLoadingContributions, error: contributionsError } = useQuery({
+  const { data: contributions, isLoading: isLoadingContributions, error: contributionsError } = useQuery<Contribution[]>({
     queryKey: ['contributions'],
     queryFn: async () => {
-      const { data } = await axios.get('/api/contributions')
-      return data as Contribution[]
+      const response = await axios.get('/api/contributions')
+      console.log("Raw contributions data:", response.data)
+      return response.data
     },
     enabled: !!session?.user?.id,
     retry: 1,
     staleTime: 1000 * 60 * 5, // 5 minutes
-    onError: () => {
+    onError: (error: any) => {
+      console.error('Error fetching contributions:', error)
       toast({
         title: "Error",
         description: "Failed to fetch contributions. Please try again.",
@@ -111,14 +116,41 @@ export default function ContributionsSection() {
     }
   })
 
-  // Fetch contribution goals
-  const { data: goals, isLoading: isLoadingGoals } = useQuery({
+  // Fetch contribution goals with progress
+  const { data: goals, isLoading: isLoadingGoals } = useQuery<ContributionGoal[]>({
     queryKey: ['contributionGoals'],
     queryFn: async () => {
-      const { data } = await axios.get('/api/contribution-goals')
-      return data as ContributionGoal[]
+      const response = await axios.get('/api/contribution-goals')
+      console.log("Raw goals data:", response.data)
+      return response.data
     },
-    enabled: !!session?.user?.id
+    enabled: !!session?.user?.id,
+    onSuccess: (goalsData) => {
+      // Calculate progress for each goal
+      const goalsWithProgress = goalsData.map(goal => {
+        const goalContributions = contributions?.filter(c => 
+          c.goalId === goal.id && c.status.toUpperCase() === 'APPROVED'
+        ) || []
+        
+        const progress = goalContributions.reduce((sum, c) => sum + c.amount, 0)
+        
+        console.log(`Goal ${goal.id} progress:`, {
+          goalId: goal.id,
+          category: goal.category,
+          contributions: goalContributions,
+          progress
+        })
+        
+        return {
+          ...goal,
+          progress,
+          remainingAmount: Math.max(0, goal.targetAmount - progress)
+        }
+      })
+      
+      console.log("Goals with calculated progress:", goalsWithProgress)
+      return goalsWithProgress
+    }
   })
 
   // Submit contribution mutation
@@ -264,14 +296,32 @@ export default function ContributionsSection() {
   }
 
   // Calculate totals and progress
-  const totalContributions = contributions?.reduce((sum, contribution) => 
-    contribution.status === 'APPROVED' ? sum + contribution.amount : sum, 0) || 0
-  const goalAmount = 1000 // This could be fetched from an API
-  const progressPercentage = Math.min((totalContributions / goalAmount) * 100, 100)
+  const totalContributions = contributions?.reduce((sum, contribution) => {
+    const isApproved = contribution.status?.toUpperCase() === 'APPROVED';
+    return isApproved ? sum + (contribution.amount || 0) : sum;
+  }, 0) || 0;
+
+  // Calculate goal progress
+  const goalsWithProgress = goals?.map(goal => {
+    const goalContributions = contributions?.filter(c => 
+      c.goalId === goal.id && c.status.toUpperCase() === 'APPROVED'
+    ) || [];
+    
+    const progress = goalContributions.reduce((sum, c) => sum + c.amount, 0);
+    const remainingAmount = Math.max(0, goal.targetAmount - progress);
+    const progressPercentage = (progress / goal.targetAmount) * 100;
+    
+    return {
+      ...goal,
+      progress,
+      remainingAmount,
+      progressPercentage
+    };
+  }) || [];
 
   // Group contributions by month for analytics
   const monthlyContributions = contributions?.reduce((acc: { [key: string]: number }, contribution) => {
-    if (contribution.status === 'APPROVED') {
+    if (contribution.status.toUpperCase() === 'APPROVED') {
       const month = format(new Date(contribution.contributionDate), 'MMM')
       acc[month] = (acc[month] || 0) + contribution.amount
     }
@@ -317,6 +367,7 @@ export default function ContributionsSection() {
   }
 
   return (
+    <TabsContent value="contributions" className="space-y-6">
     <div className="space-y-8">
       <Card>
         <CardHeader>
@@ -423,22 +474,7 @@ export default function ContributionsSection() {
           </form>
         </CardContent>
       </Card>
-{/* 
-      <Card>
-        <CardHeader>
-          <CardTitle>Contribution Goal</CardTitle>
-          <CardDescription>Track your progress towards your annual contribution goal</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <div className="flex justify-between text-sm">
-              <span>Progress: ZMW {totalContributions.toFixed(2)} / ZMW {goalAmount}</span>
-              <span>{progressPercentage.toFixed(0)}%</span>
-            </div>
-            <Progress value={progressPercentage} className="w-full" />
-          </div>
-        </CardContent>
-      </Card> */}
+
 
       <Card>
         <CardHeader>
@@ -573,25 +609,18 @@ export default function ContributionsSection() {
       </Card>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <div>
+        <CardHeader>
             <CardTitle>Contribution Goals</CardTitle>
             <CardDescription>Track your progress towards your contribution goals</CardDescription>
-          </div>
-          <Button onClick={() => setIsGoalDialogOpen(true)}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Add Goal
-          </Button>
         </CardHeader>
         <CardContent>
           {isLoadingGoals ? (
             <div className="flex items-center justify-center py-4">
               <Loader2 className="h-6 w-6 animate-spin" />
             </div>
-          ) : goals && goals.length > 0 ? (
+          ) : goalsWithProgress && goalsWithProgress.length > 0 ? (
             <div className="space-y-4">
-              {goals.map((goal) => {
-                return (
+              {goalsWithProgress.map((goal) => (
                   <div key={goal.id} className="space-y-2">
                     <div className="flex justify-between items-center">
                       <div>
@@ -607,14 +636,13 @@ export default function ContributionsSection() {
                         </p>
                       </div>
                     </div>
-                    <Progress value={(goal.progress / goal.targetAmount) * 100} className="h-2" />
+                  <Progress value={goal.progressPercentage} className="h-2" />
                     <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>{((goal.progress / goal.targetAmount) * 100).toFixed(1)}% Complete</span>
-                      <span>{goal.remainingAmount.toFixed(2)} ZMW Remaining</span>
+                    <span>{goal.progressPercentage.toFixed(1)}% Complete</span>
+                    <span>ZMW {goal.remainingAmount.toFixed(2)} Remaining</span>
                     </div>
                   </div>
-                )
-              })}
+              ))}
             </div>
           ) : (
             <div className="text-center py-4">
@@ -722,5 +750,18 @@ export default function ContributionsSection() {
         </DialogContent>
       </Dialog>
     </div>
+    </TabsContent>
   )
+}
+
+export default function Contributions () {
+  const queryClient = new QueryClient()
+  return(
+  <>
+  <QueryClientProvider client={queryClient}>
+    <Contributed/>
+  </QueryClientProvider>
+  </>
+  )
+
 }

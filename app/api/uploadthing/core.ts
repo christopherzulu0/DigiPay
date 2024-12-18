@@ -1,6 +1,6 @@
 import { createUploadthing, type FileRouter } from "uploadthing/next";
 import { getServerSession } from "next-auth";
-import { authOptions } from "../auth/[...nextauth]/route";
+import authConfig from "@/app/api/auth/auth-config";
 
 const f = createUploadthing();
 
@@ -10,7 +10,7 @@ export const ourFileRouter = {
     pdf: { maxFileSize: "32MB" }
   })
     .middleware(async ({ req }) => {
-      const session = await getServerSession(authOptions);
+      const session = await getServerSession(authConfig);
       if (!session) throw new Error("Unauthorized");
 
       return { userId: session.user.id };
@@ -26,7 +26,7 @@ export const ourFileRouter = {
     image: { maxFileSize: "4MB", maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
-      const session = await getServerSession(authOptions);
+      const session = await getServerSession(authConfig);
       if (!session) throw new Error("Unauthorized");
       return { userId: session.user.id };
     })
@@ -39,7 +39,7 @@ export const ourFileRouter = {
     pdf: { maxFileSize: "8MB" }
   })
     .middleware(async ({ req }) => {
-      const session = await getServerSession(authOptions);
+      const session = await getServerSession(authConfig);
       if (!session) throw new Error("Unauthorized");
       return { userId: session.user.id };
     })

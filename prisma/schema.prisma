@@ -1,6 +1,3 @@
-generator client {
-  provider = "prisma-client-js"
-}
 
 datasource db {
   provider = "postgresql"
@@ -235,6 +232,7 @@ model Contribution {
   amount             Float
   contributionDate   DateTime           @default(now())
   paymentMethod      String
+  nextPayment        Int                @default(0)
   status             String
   approvedBy         User?              @relation("ContributionApprovedBy", fields: [approvedById], references: [id])
   approvedById       Int?
