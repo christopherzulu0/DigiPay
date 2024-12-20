@@ -18,7 +18,8 @@ const config: NextAuthOptions = {
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials.password) {
-          return null
+          console.log('Missing email or password');
+          return null;
         }
 
         const user = await prisma.user.findUnique({
@@ -34,20 +35,26 @@ const config: NextAuthOptions = {
             role: true,
             status: true,
           }
-        })
+        });
 
         if (!user) {
-          return null
+          console.log('User not found');
+          return null;
         }
+
+        console.log('User found:', user.email);
 
         const isPasswordValid = await compare(
           credentials.password,
           user.password
-        )
+        );
 
         if (!isPasswordValid) {
-          return null
+          console.log('Invalid password');
+          return null;
         }
+
+        console.log('Password is valid');
 
         return {
           id: user.id + '',
@@ -56,7 +63,7 @@ const config: NextAuthOptions = {
           lastName: user.lastName,
           role: user.role,
           status: user.status,
-        }
+        };
       },
     }),
   ],
@@ -86,4 +93,5 @@ const config: NextAuthOptions = {
   },
 };
 
-export default config; 
+export default config;
+

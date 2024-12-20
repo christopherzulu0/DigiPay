@@ -1,53 +1,64 @@
 import { NextResponse } from 'next/server'
 import { prisma } from "@/lib/prisma"
 import { hash } from 'bcryptjs'
+import { RegistrationData } from '@/app/lib/auth/interfaces'
+
+export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
-    const { email, password, firstName, lastName, nrcPassportNumber, residentialAddress, gender, dob, primaryContact } = body
-
-    if (!email || !password) {
-      return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
-    }
+    const body = await request.json() as RegistrationData
+    console.log('Received registration data:', body)
 
     // Check if user exists
     const existingUser = await prisma.user.findUnique({
-      where: { email: email }
+      where: { email: body.email }
     })
 
     if (existingUser) {
-      return NextResponse.json({ error: 'User with this email already exists' }, { status: 400 })
+      console.log('User already exists:', body.email)
+      return NextResponse.json(
+        { error: 'User with this email already exists' },
+        { status: 400 }
+      )
     }
 
     // Create user
-    const hashedPassword = await hash(password, 12)
+    const hashedPassword = await hash(body.password, 12)
     const memberId = `MEM${Date.now()}`
 
     const user = await prisma.user.create({
       data: {
         memberId,
-        email,
+        email: body.email,
         password: hashedPassword,
-        firstName,
-        lastName,
-        nrcPassportNumber,
+        firstName: body.firstName,
+        lastName: body.lastName,
+        nrcPassportNumber: body.nrcPassportNumber,
         nrcPassportImage: "",
-        residentialAddress,
-        gender,
-        dob: new Date(dob),
-        primaryContact,
-        status: 'PENDING',
+        residentialAddress: body.residentialAddress,
+        gender: body.gender,
+        dob: new Date(body.dob),
+        primaryContact: body.primaryContact,
+        status: 'Pending',
         role: 'MEMBER',
       },
     })
+
+    console.log('User created successfully:', user.email)
 
     // Remove password from response
     const { password: _, ...userWithoutPassword } = user
 
     return NextResponse.json({
+      success: true,
       user: userWithoutPassword
-    }, { status: 201 })
+    }, { 
+      status: 201,
+      headers: {
+        'Cache-Control': 'no-store'
+      }
+    })
 
   } catch (error) {
     console.error('Registration error:', error)
@@ -57,4 +68,3 @@ export async function POST(request: Request) {
     }, { status: 500 })
   }
 }
-

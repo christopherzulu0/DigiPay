@@ -1,14 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
-import authConfig from "@/app/api/auth/auth-config";
+import { getServerSession } from "next-auth";
+
 
 export async function PUT(
-  request: Request,
+  request: NextRequest,
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authConfig);
+    const session = await getServerSession();
     if (!session?.user) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
@@ -18,8 +18,10 @@ export async function PUT(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
+    const userId = params.id;
+
     const updatedUser = await prisma.user.update({
-      where: { id: parseInt(params.id) },
+      where: { id: userId },
       data: {
         status: 'APPROVED',
       },
@@ -43,4 +45,5 @@ export async function PUT(
       { status: 500 }
     );
   }
-} 
+}
+
