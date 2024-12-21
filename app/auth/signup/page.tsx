@@ -34,6 +34,12 @@ const inputFields = [
   { name: 'residentialAddress', label: 'Address', icon: MapPin, type: 'text' },
 ]
 
+interface Particle {
+  x: number;
+  y: number;
+  scale: number;
+}
+
 export default function SignUp() {
   const router = useRouter()
   const [error, setError] = useState<string>('')
@@ -51,10 +57,10 @@ export default function SignUp() {
     primaryContact: '',
   })
 
-  const [particles, setParticles] = useState([])
+  const [particles, setParticles] = useState<Particle[]>([])
 
   useEffect(() => {
-    const newParticles = Array.from({ length: 50 }, () => ({
+    const newParticles: Particle[] = Array.from({ length: 50 }, () => ({
       x: Math.random() * (typeof window !== 'undefined' ? window.innerWidth : 1000),
       y: Math.random() * (typeof window !== 'undefined' ? window.innerHeight : 1000),
       scale: Math.random() * 0.5 + 0.5,
@@ -91,94 +97,168 @@ export default function SignUp() {
     return null
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
+    
+    // Only proceed with submission if we're on the last step
+    if (currentStep !== 2) {
+      return;
+    }
+
+    const validationError = validateForm(formData);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     setIsLoading(true)
     setError('')
 
     try {
+      // First, register the user
+      const registerResponse = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      if (!registerResponse.ok) {
+        const errorData = await registerResponse.json();
+        throw new Error(errorData.error || 'Registration failed');
+      }
+
+      // After successful registration, attempt to sign in
       const result = await signIn('credentials', {
         email: formData.email,
         password: formData.password,
         redirect: false,
-      })
+      });
 
       if (result?.error) {
-        setError(result.error)
-        setIsLoading(false)
-        return
+        setError(result.error);
+        return;
       }
 
-      // Fetch the session to check the user role
-      const session = await getSession()
-      console.log('Session after sign in:', session)
+      // Get session and redirect based on role
+      const session = await getSession();
+      console.log('Session after sign in:', session);
 
       if (session?.user?.role) {
-        // Redirect based on user role
         switch (session.user.role) {
           case 'ADMIN':
-            router.push('/Dashboards/Admin')
-            break
+            router.push('/Dashboards/Admin');
+            break;
           case 'KYC_APPROVER':
-            router.push('/Dashboards/KycApprover')
-            break
+            router.push('/Dashboards/KycApprover');
+            break;
           case 'LOAN_APPROVER':
-            router.push('/Dashboards/LoanApprover')
-            break
+            router.push('/Dashboards/LoanApprover');
+            break;
           case 'MEMBER':
-            router.push('/Dashboards/Member')
-            break
+            router.push('/Dashboards/Member');
+            break;
           default:
-            router.push('/')
+            router.push('/');
         }
       } else {
-        setError('Invalid session. Please try logging in again.')
+        setError('Account created successfully. Please wait for admin approval.');
+        router.push('/auth/signin');
       }
     } catch (error) {
-      console.error('Sign in error:', error)
-      setError('An error occurred during sign in. Please try again.')
+      console.error('Registration/Sign in error:', error);
+      setError(error instanceof Error ? error.message : 'An error occurred during registration');
     } finally {
-      setIsLoading(false)
+      setIsLoading(false);
     }
-  }
+  };
 
   const handleNext = () => {
     const stepFields = [
-      ['firstName', 'lastName', 'email'],
-      ['password', 'nrcPassportNumber', 'primaryContact', 'gender'],
-      ['dob', 'residentialAddress']
+      [
+        { field: 'firstName', label: 'First Name' },
+        { field: 'lastName', label: 'Last Name' },
+        { field: 'email', label: 'Email' }
+      ],
+      [
+        { field: 'password', label: 'Password' },
+        { field: 'nrcPassportNumber', label: 'NRC/Passport Number' },
+        { field: 'primaryContact', label: 'Contact Number' },
+        { field: 'gender', label: 'Gender' }
+      ],
+      [
+        { field: 'dob', label: 'Date of Birth' },
+        { field: 'residentialAddress', label: 'Residential Address' }
+      ]
     ]
     
     const currentFields = stepFields[currentStep]
-    const isStepValid = currentFields.every(field => {
+    let hasError = false
+
+    // Check each field in the current step
+    for (const { field, label } of currentFields) {
       const value = formData[field as keyof RegistrationData]
+      
+      // Skip validation for non-empty gender field
+      if (field === 'gender' && value) continue
+
+      // Email validation
+      if (field === 'email') {
+        if (!value || typeof value !== 'string' || !value.includes('@')) {
+          setError('Please enter a valid email address')
+          hasError = true
+          break
+        }
+        continue
+      }
+
+      // Password validation
+      if (field === 'password') {
+        if (!value || typeof value !== 'string' || value.length < 8) {
+          setError('Password must be at least 8 characters long')
+          hasError = true
+          break
+        }
+        continue
+      }
+
+      // Date of Birth validation
       if (field === 'dob') {
-        console.log('DOB value:', value)
-        return value instanceof Date && !isNaN(value.getTime())
+        if (!(value instanceof Date) || isNaN(value.getTime())) {
+          setError('Please enter a valid date of birth')
+          hasError = true
+          break
+        }
+        continue
       }
-      return value !== '' && value !== undefined && value !== null
-    })
-    
-    console.log('Current step:', currentStep)
-    console.log('Step fields:', currentFields)
-    console.log('Form data:', formData)
-    console.log('Is step valid:', isStepValid)
-    
-    if (isStepValid) {
-      if (currentStep < 2) {
-        setCurrentStep(currentStep + 1)
-        setError('')
-      } else {
-        handleSubmit(new Event('submit') as React.FormEvent<HTMLFormElement>)
+
+      // General empty field validation
+      if (!value || (typeof value === 'string' && value.trim() === '')) {
+        setError(`Please fill in ${label}`)
+        hasError = true
+        break
       }
-    } else {
-      setError('Please fill in all fields for this step')
+    }
+    
+    if (!hasError) {
+      setCurrentStep(currentStep + 1)
+      setError('')
     }
   }
 
   const handlePrevious = () => {
     if (currentStep > 0) setCurrentStep(currentStep - 1)
     setError('')
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { name, value } = e.target
+    if (name === 'dob') {
+      setFormData({ ...formData, [name]: new Date(value) })
+    } else {
+      setFormData({ ...formData, [name]: value })
+    }
   }
 
   return (
@@ -251,7 +331,7 @@ export default function SignUp() {
                           id={field.name}
                           type={field.type}
                           value={formData[field.name as keyof RegistrationData] as string}
-                          onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
+                          onChange={handleChange}
                           required
                         />
                       ))}
@@ -267,7 +347,7 @@ export default function SignUp() {
                           id={field.name}
                           type={field.type}
                           value={formData[field.name as keyof RegistrationData] as string}
-                          onChange={(e) => setFormData({ ...formData, [field.name]: e.target.value })}
+                          onChange={handleChange}
                           required
                         />
                       ))}
@@ -296,13 +376,7 @@ export default function SignUp() {
                           id={field.name}
                           type={field.type}
                           value={field.name === 'dob' ? (formData.dob as Date).toISOString().split('T')[0] : formData[field.name as keyof RegistrationData] as string}
-                          onChange={(e) => {
-                            if (field.name === 'dob') {
-                              setFormData({ ...formData, dob: new Date(e.target.value) })
-                            } else {
-                              setFormData({ ...formData, [field.name]: e.target.value })
-                            }
-                          }}
+                          onChange={handleChange}
                           required
                         />
                       ))}
@@ -367,7 +441,14 @@ export default function SignUp() {
   )
 }
 
-function InputField({ icon, label, id, ...props }) {
+interface InputFieldProps {
+  icon: React.ReactNode;
+  label: string;
+  id: string;
+  [key: string]: any;
+}
+
+function InputField({ icon, label, id, ...props }: InputFieldProps) {
   return (
     <div className="space-y-1">
       <Label htmlFor={id} className="text-sm font-medium text-gray-700">{label}</Label>
@@ -376,7 +457,8 @@ function InputField({ icon, label, id, ...props }) {
           {icon}
         </div>
         <Input 
-          id={id} 
+          id={id}
+          name={id}
           {...props} 
           className="pl-10 w-full h-10 text-sm rounded-lg border-gray-300 focus:ring-purple-500 focus:border-purple-500 transition-all duration-300" 
         />
