@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
 import { getToken } from 'next-auth/jwt'
-import { prisma } from "@/lib/prisma"
+import { PrismaClient } from '@prisma/client'
 
-// GET: Fetch user's contributions
+const prisma = new PrismaClient()
+
+// GET: Fetch all contributions (for admin)
 export async function GET(request: Request) {
   try {
     const token = await getToken({ 
@@ -10,22 +12,20 @@ export async function GET(request: Request) {
       secret: process.env.NEXTAUTH_SECRET,
     });
 
-    console.log('Token in contributions GET:', token);
-
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    if (!token?.id || token.role !== 'ADMIN') {
+      return NextResponse.json({ error: "Not authorized" }, { status: 401 });
     }
 
     const contributions = await prisma.contribution.findMany({
-      where: {
-        userId: userId
-      },
       include: {
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true,
+            memberId: true,
+          }
+        },
         accountTransaction: true,
         approvedBy: {
           select: {
@@ -41,7 +41,6 @@ export async function GET(request: Request) {
             endDate: true
           }
         }
-
       },
       orderBy: {
         contributionDate: 'desc'
@@ -58,6 +57,77 @@ export async function GET(request: Request) {
   }
 }
 
+// PUT: Update contribution
+export async function PUT(request: Request) {
+  try {
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token?.id || token.role !== 'ADMIN') {
+      return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+    }
+
+    const body = await request.json()
+    const { id, status, notes, nextPaymentDate, nextPaymentAmount, tags } = body
+
+    if (!id) {
+      return NextResponse.json({ error: 'Contribution ID is required' }, { status: 400 })
+    }
+
+    const updateData: any = {}
+
+    if (status) updateData.status = status
+    if (notes) updateData.notes = notes
+    if (nextPaymentDate) updateData.nextPayment = new Date(nextPaymentDate).getTime()
+    if (nextPaymentAmount) updateData.monthlyContribution = parseFloat(nextPaymentAmount)
+    if (tags) updateData.tags = tags
+
+    if (Object.keys(updateData).length === 0) {
+      return NextResponse.json({ error: 'No valid update data provided' }, { status: 400 })
+    }
+
+    const contribution = await prisma.contribution.update({
+      where: { id: parseInt(id) },
+      data: updateData,
+      include: {
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true,
+            memberId: true,
+          }
+        },
+        accountTransaction: true,
+        approvedBy: {
+          select: {
+            firstName: true,
+            lastName: true
+          }
+        },
+        goal: {
+          select: {
+            id: true,
+            category: true,
+            targetAmount: true,
+            endDate: true
+          }
+        }
+      }
+    })
+
+    return NextResponse.json(contribution)
+  } catch (error) {
+    console.error('Error updating contribution:', error)
+    return NextResponse.json(
+      { error: 'Failed to update contribution' },
+      { status: 500 }
+    )
+  }
+}
+
 // POST: Create new contribution
 export async function POST(request: Request) {
   try {
@@ -65,8 +135,6 @@ export async function POST(request: Request) {
       req: request as any,
       secret: process.env.NEXTAUTH_SECRET,
     });
-
-    console.log('Token in contributions POST:', token);
 
     if (!token?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
@@ -78,7 +146,7 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
-    const { amount, paymentMethod, category, goalId,nextPayment } = body
+    const { amount, paymentMethod, category, goalId } = body
 
     // First, ensure the transaction type exists
     let transactionType = await prisma.transactionType.findFirst({
@@ -95,8 +163,6 @@ export async function POST(request: Request) {
       });
     }
 
-
-     
     // Validate the goal exists if goalId is provided
     if (goalId) {
       const goal = await prisma.contributionGoal.findUnique({
@@ -130,7 +196,6 @@ export async function POST(request: Request) {
         userId: userId,
         amount: parseFloat(amount),
         paymentMethod,
-        nextPayment, // Add the Unix timestamp for next payment
         status: 'PENDING',
         notes: `${category} contribution`,
         transactionId: transaction.id,
@@ -140,7 +205,9 @@ export async function POST(request: Request) {
         user: {
           select: {
             firstName: true,
-            lastName: true
+            lastName: true,
+            email: true,
+            memberId: true,
           }
         },
         accountTransaction: true,
@@ -166,4 +233,5 @@ export async function POST(request: Request) {
       { status: 500 }
     )
   }
-} 
+}
+

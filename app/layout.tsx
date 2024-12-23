@@ -3,6 +3,7 @@ import localFont from "next/font/local"
 import "./globals.css"
 import ClientLayout from "./layout-client"
 import { getServerSession } from "next-auth"
+import { SidebarProvider } from "@/components/ui/sidebar"
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",

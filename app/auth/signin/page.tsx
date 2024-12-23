@@ -110,6 +110,15 @@ function SignInContent() {
           case 'ADMIN':
             router.push('/Dashboards/Admin');
             break;
+          case 'KYC_APPROVER':
+            router.push('/Dashboards/KycApprover');
+            break;
+          case 'LOAN_APPROVER':
+            router.push('/Dashboards/LoanApprover');
+            break;
+          // case 'CONTRIBUTION_APPROVER':
+          //   router.push('/Dashboards/Admin');
+          //   break;
           // ... other roles ...
           default:
             setError('Invalid user role');

@@ -1,17 +1,19 @@
+
+
+// datasource db {
+//   provider  = "postgresql"
+//   url       = env("POSTGRES_PRISMA_URL") // uses connection pooling
+//   directUrl = env("POSTGRES_URL_NON_POOLING") // uses a direct connection
+// }
+
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider  = "postgresql"
-  url       = env("POSTGRES_PRISMA_URL") // uses connection pooling
-  directUrl = env("POSTGRES_URL_NON_POOLING") // uses a direct connection
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
-
-// datasource db {
-//   provider = "postgresql"
-//   url      = env("DATABASE_URL")
-// }
 
 enum UserRole {
   MEMBER
@@ -29,7 +31,7 @@ enum UserStatus {
 
 model User {
   id                    Int                  @id @default(autoincrement())
-  memberId              String               @unique // System Generated Member ID
+  memberId              String               @unique
   firstName             String
   lastName              String
   nrcPassportNumber     String               @unique
@@ -55,7 +57,7 @@ model User {
   contributions         Contribution[]
   approvedContributions Contribution[]       @relation("ContributionApprovedBy")
   approvedLoans         LoanManagement[]     @relation("LoanApprovedBy")
-  password              String // Add this field
+  password              String
   passwordResets        PasswordReset[]
   approvedApplications  LoanApplication[]    @relation("LoanApprovedBy")
   notifications         Notification[]
@@ -65,18 +67,18 @@ model User {
 model KYC {
   id                      Int       @id @default(autoincrement())
   user                    User      @relation(fields: [userId], references: [id])
-  userId                  Int       @unique // Make userId unique to ensure one KYC per user
-  status                  String    @default("PENDING") // PENDING, APPROVED, REJECTED
-  idType                  String // passport, driverLicense, nationalId
+  userId                  Int       @unique
+  status                  String    @default("PENDING")
+  idType                  String
   idNumber                String    @unique
-  idImage                 String // URL or path to stored image
-  employmentStatus        String // employed, selfEmployed, unemployed, student
+  idImage                 String
+  employmentStatus        String
   employerName            String?
   employmentDuration      String?
   annualIncome            Float
-  payslips                String[] // Array of URLs or paths
-  bankStatements          String[] // Array of URLs or paths
-  additionalIncomeSources Json? // Store array of {source: string, amount: number}
+  payslips                String[]
+  bankStatements          String[]
+  additionalIncomeSources Json?
   verifiedDate            DateTime?
   rejectedDate            DateTime?
   createdAt               DateTime  @default(now())
@@ -87,7 +89,7 @@ model Dependent {
   id                           Int      @id @default(autoincrement())
   user                         User     @relation(fields: [userId], references: [id])
   userId                       Int
-  dependentMemberId            String   @unique // System Generated Dependent Member ID
+  dependentMemberId            String   @unique
   firstName                    String
   lastName                     String
   nrcPassportBirthRecordNumber String   @unique
@@ -104,7 +106,7 @@ model MobileMoneyAccount {
   id            Int    @id @default(autoincrement())
   user          User   @relation(fields: [userId], references: [id])
   userId        Int
-  network       String // Airtel, MTN, or Zamtel
+  network       String
   accountNumber String @unique
 }
 
@@ -146,18 +148,16 @@ model LoanApplication {
   amount          Float
   duration        Int
   purpose         String
-  status          String    @default("PENDING") // PENDING, APPROVED, REJECTED
+  status          String    @default("PENDING")
   applicationDate DateTime  @default(now())
   approvedBy      User?     @relation("LoanApprovedBy", fields: [approvedById], references: [id])
   approvedById    Int?
   approvedAt      DateTime?
   notes           String?
-
-  // Add these reverse relations
-  creditRating   CreditRating?        @relation(fields: [creditRatingId], references: [id])
-  creditRatingId Int?
-  disbursements  LoanDisbursement[]
-  transactions   AccountTransaction[]
+  creditRating    CreditRating? @relation(fields: [creditRatingId], references: [id])
+  creditRatingId  Int?
+  disbursements   LoanDisbursement[]
+  transactions    AccountTransaction[]
 }
 
 model LoanDisbursement {
@@ -251,6 +251,9 @@ model Contribution {
   transactionId      Int                @unique
   goal               ContributionGoal?  @relation(fields: [goalId], references: [id])
   goalId             Int?
+  monthlyContribution Float             @default(0)
+  remainingBalance   Float              @default(0)
+  tags               String[]
 }
 
 model PasswordReset {
@@ -267,9 +270,9 @@ model Notification {
   id        Int      @id @default(autoincrement())
   user      User     @relation(fields: [userId], references: [id])
   userId    Int
-  type      String // LOAN_APPLICATION, APPROVAL, REJECTION, etc.
+  type      String
   message   String
-  status    String   @default("UNREAD") // UNREAD, READ
+  status    String   @default("UNREAD")
   createdAt DateTime @default(now())
 }
 
@@ -280,9 +283,12 @@ model ContributionGoal {
   targetAmount  Float
   startDate     DateTime       @default(now())
   endDate       DateTime
-  category      String? // monthlyDues, specialProject, emergencyFund
+  category      String?
   description   String?
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   contributions Contribution[]
 }
+
+
+

@@ -90,35 +90,6 @@ interface LoanApplication {
   };
 }
 
-interface Dependent {
-  id?: number;
-  firstName: string;
-  lastName: string;
-  dependentMemberId?: string;
-  nrcPassportBirthRecordNumber: string;
-  nrcPassportBirthRecordImage?: string;
-  relationship: string;
-  residentialAddress: string;
-  gender: string;
-  dob: Date | null;
-  primaryContact?: string;
-  email?: string;
-  userId?: number;
-}
-
-interface NewDependent {
-  nrcPassportBirthRecordImage?: string;
-  firstName: string;
-  lastName: string;
-  relationship: string;
-  nrcPassportBirthRecordNumber: string;
-  residentialAddress: string;
-  gender: string;
-  dob: Date | null;
-  primaryContact?: string;
-  email?: string;
-}
-
 // Define the form schema
 const profileFormSchema = z.object({
   firstName: z.string().min(2, "First name must be at least 2 characters"),
@@ -135,18 +106,6 @@ type ProfileFormValues = z.infer<typeof profileFormSchema>;
 
 function ProfileDashboardContent() {
   const [isEditing, setIsEditing] = useState(false);
-  const [isAddingDependent, setIsAddingDependent] = useState(false);
-  const [newDependent, setNewDependent] = useState<NewDependent>({
-    firstName: '',
-    lastName: '',
-    relationship: '',
-    nrcPassportBirthRecordNumber: '',
-    residentialAddress: '',
-    gender: '',
-    dob: null,
-    primaryContact: '',
-    email: '',
-  });
   const [date, setDate] = useState<Date | null>(null);
   const [avatar, setAvatar] = useState<string>('');
   const [nrcPassportImage, setNrcPassportImage] = useState<string>('');
@@ -183,36 +142,6 @@ function ProfileDashboardContent() {
     queryKey: ['loans', userEmail],
     queryFn: () => fetchLoanApplications(userEmail!),
     enabled: !!userEmail
-  });
-
-  const { data: dependents, isLoading: isLoadingDependents } = useQuery({
-    queryKey: ['dependents', userEmail],
-    queryFn: () => fetchDependents(userEmail!),
-    enabled: !!userEmail
-  });
-
-  const addDependentMutation = useMutation({
-    mutationFn: (newDependent: Omit<Dependent, 'id' | 'userId' | 'dependentMemberId'>) =>
-      axios.post('/api/dependants', newDependent),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['dependents', userEmail] });
-      setIsAddingDependent(false);
-      setNewDependent({
-        firstName: '',
-        lastName: '',
-        relationship: '',
-        nrcPassportBirthRecordNumber: '',
-        nrcPassportBirthRecordImage: '',
-        residentialAddress: '',
-        gender: '',
-        dob: null,
-        primaryContact: '',
-        email: '',
-      });
-    },
-    onError: (error) => {
-      console.error('Error adding dependent:', error);
-    },
   });
 
   // Upload hooks
@@ -315,7 +244,7 @@ function ProfileDashboardContent() {
   };
 
   // Loading and error states
-  if (isLoadingUser || isLoadingTransactions || isLoadingLoans || isLoadingDependents) {
+  if (isLoadingUser || isLoadingTransactions || isLoadingLoans) {
     return <div className="flex justify-center items-center h-screen">Loading...</div>;
   }
 
@@ -501,241 +430,6 @@ function ProfileDashboardContent() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span className="flex items-center">
-              <Users className="mr-2" />
-              Dependents
-            </span>
-            <Dialog open={isAddingDependent} onOpenChange={setIsAddingDependent}>
-              <DialogTrigger asChild>
-                <Button variant="outline" size="icon">
-                  <PlusCircle className="h-4 w-4" />
-                </Button>
-              </DialogTrigger>
-              
-              <DialogContent className="sm:max-w-[425px]">
-                <DialogHeader>
-                  <DialogTitle>Add New Dependent</DialogTitle>
-                  <DialogDescription>
-                    Enter the details of your new dependent here. Click save when you're done.
-                  </DialogDescription>
-                </DialogHeader>
-                <Tabs defaultValue="personal" className="w-full">
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="personal">Personal Info</TabsTrigger>
-                    <TabsTrigger value="contact">Contact & ID</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="personal">
-                    <div className="grid gap-4 py-4">
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="firstName" className="text-right">
-                          First Name
-                        </Label>
-                        <Input
-                          id="firstName"
-                          value={newDependent.firstName}
-                          onChange={(e) => setNewDependent({...newDependent, firstName: e.target.value})}
-                          className="col-span-3"
-                        />
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="lastName" className="text-right">
-                          Last Name
-                        </Label>
-                        <Input
-                          id="lastName"
-                          value={newDependent.lastName}
-                          onChange={(e) => setNewDependent({...newDependent, lastName: e.target.value})}
-                          className="col-span-3"
-                        />
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="relationship" className="text-right">
-                          Relationship
-                        </Label>
-                        <Select
-                          value={newDependent.relationship}
-                          onValueChange={(value) => setNewDependent({...newDependent, relationship: value})}
-                        >
-                          <SelectTrigger className="col-span-3">
-                            <SelectValue placeholder="Select relationship" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Spouse">Spouse</SelectItem>
-                            <SelectItem value="Child">Child</SelectItem>
-                            <SelectItem value="Parent">Parent</SelectItem>
-                            <SelectItem value="Sibling">Sibling</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="gender" className="text-right">
-                          Gender
-                        </Label>
-                        <Select
-                          value={newDependent.gender}
-                          onValueChange={(value) => setNewDependent({...newDependent, gender: value})}
-                        >
-                          <SelectTrigger className="col-span-3">
-                            <SelectValue placeholder="Select gender" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="Male">Male</SelectItem>
-                            <SelectItem value="Female">Female</SelectItem>
-                            <SelectItem value="Other">Other</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="dob" className="text-right">
-                          Date of Birth
-                        </Label>
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button
-                              id="dob"
-                              variant={"outline"}
-                              className={cn(
-                                "col-span-3 justify-start text-left font-normal",
-                                !newDependent.dob && "text-muted-foreground"
-                              )}
-                            >
-                              <CalendarIcon className="mr-2 h-4 w-4" />
-                              {newDependent.dob ? format(newDependent.dob, "PPP") : <span>Pick a date</span>}
-                            </Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                              mode="single"
-                              selected={newDependent.dob || undefined}
-                              onSelect={(date) => setNewDependent({...newDependent, dob: date})}
-                              initialFocus
-                            />
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="nrcPassportBirthRecordImage" className="text-right">
-                          ID Image
-                        </Label>
-                        <div className="col-span-3">
-                          <Input
-                            id="nrcPassportBirthRecordImage"
-                            type="file"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0]
-                              if (file) handleFileUpload(file)
-                            }}
-                            disabled={isUploading}
-                          />
-                          {isUploading && <p>Uploading...</p>}
-                          {newDependent.nrcPassportBirthRecordImage && (
-                            <p className="mt-2">File uploaded successfully</p>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </TabsContent>
-                  <TabsContent value="contact">
-                    <div className="grid gap-4 py-4">
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="nrcPassportBirthRecordNumber" className="text-right">
-                          ID Number
-                        </Label>
-                        <Input
-                          id="nrcPassportBirthRecordNumber"
-                          value={newDependent.nrcPassportBirthRecordNumber}
-                          onChange={(e) => setNewDependent({...newDependent, nrcPassportBirthRecordNumber: e.target.value})}
-                          className="col-span-3"
-                        />
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="residentialAddress" className="text-right">
-                          Address
-                        </Label>
-                        <Input
-                          id="residentialAddress"
-                          value={newDependent.residentialAddress}
-                          onChange={(e) => setNewDependent({...newDependent, residentialAddress: e.target.value})}
-                          className="col-span-3"
-                        />
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="primaryContact" className="text-right">
-                          Contact
-                        </Label>
-                        <Input
-                          id="primaryContact"
-                          value={newDependent.primaryContact}
-                          onChange={(e) => setNewDependent({...newDependent, primaryContact: e.target.value})}
-                          className="col-span-3"
-                        />
-                      </div>
-                      <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="email" className="text-right">
-                          Email
-                        </Label>
-                        <Input
-                          id="email"
-                          type="email"
-                          value={newDependent.email}
-                          onChange={(e) => setNewDependent({...newDependent, email: e.target.value})}
-                          className="col-span-3"
-                        />
-                      </div>
-                    </div>
-                  </TabsContent>
-                </Tabs>
-                <DialogFooter>
-                  <Button 
-                    type="submit" 
-                    onClick={() => {
-                      if (newDependent.firstName && newDependent.lastName && newDependent.relationship) {
-                        addDependentMutation.mutate(newDependent)
-                      }
-                    }}
-                    disabled={addDependentMutation.isPending || !newDependent.firstName || !newDependent.lastName || !newDependent.relationship}
-                  >
-                    {addDependentMutation.isPending ? 'Saving...' : 'Save changes'}
-                  </Button>
-                </DialogFooter>
-                {addDependentMutation.isError && (
-                  <p className="text-red-500 text-sm mt-2">
-                    Error adding dependent: {(addDependentMutation.error as Error).message}
-                  </p>
-                )}
-                {addDependentMutation.isSuccess && (
-                  <p className="text-green-500 text-sm mt-2">
-                    Dependent added successfully!
-                  </p>
-                )}
-              </DialogContent>
-            </Dialog>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Relationship</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {dependents?.map((dependent) => (
-                <TableRow key={dependent.id}>
-                  <TableCell>{dependent.firstName} {dependent.lastName}</TableCell>
-                  <TableCell>{dependent.relationship}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-
-      <Card>
-        <CardHeader>
           <CardTitle>Security Settings</CardTitle>
         </CardHeader>
         <CardContent>
@@ -781,12 +475,6 @@ const fetchLoanApplications = async (email: string): Promise<LoanApplication[]> 
   if (!email) throw new Error('Email is required');
   const { data } = await axios.get(`/api/loan-applications`);
   return data.filter((loan: LoanApplication) => loan.user.email === email);
-}
-
-const fetchDependents = async (email: string): Promise<Dependent[]> => {
-  if (!email) throw new Error('Email is required');
-  const { data } = await axios.get(`/api/dependants`);
-  return data.filter((dependent: Dependent) => dependent.userId === dependent.userId);
 }
 
 export default function Profile() {

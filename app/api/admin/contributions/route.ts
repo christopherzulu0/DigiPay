@@ -99,22 +99,34 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
-    const body = await request.json();
+    let body;
+    try {
+      body = await request.json();
+    } catch (error) {
+      return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+    }
+
+    if (!body || !body.id) {
+      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    }
+
     const { id, status, notes, tags, nextPaymentDate, nextPaymentAmount } = body;
 
     // Update contribution
     const contribution = await prisma.contribution.update({
       where: { id },
       data: {
-        status,
-        ...(status === 'Approved' && {
-          approvedById: userId,
-          approvedAt: new Date()
+        ...(status && {
+          status,
+          ...(status === 'Approved' && {
+            approvedById: userId,
+            approvedAt: new Date()
+          })
         }),
         ...(notes && { notes }),
         ...(tags && { tags }),
-        ...(nextPaymentDate && { nextPaymentDate }),
-        ...(nextPaymentAmount && { nextPaymentAmount: parseFloat(nextPaymentAmount) })
+        ...(nextPaymentDate && { nextPayment: new Date(nextPaymentDate).getTime() }),
+        ...(nextPaymentAmount && { monthlyContribution: parseFloat(nextPaymentAmount) })
       },
       include: {
         user: {

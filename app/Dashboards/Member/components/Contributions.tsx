@@ -72,7 +72,40 @@ const CONTRIBUTION_CATEGORIES = [
   { value: 'emergencyFund', label: 'Emergency Fund' },
 ]
 
+// Function to allocate payment to subsequent months
+const allocateContribution = (amount: number, monthlyContribution: number, lastPaidMonth: Date) => {
+  let remainingAmount = amount;
+  let allocation = [];
+  let currentMonth = new Date(lastPaidMonth);
 
+  while (remainingAmount >= monthlyContribution) {
+    currentMonth = addMonths(currentMonth, 1);
+    allocation.push({
+      month: format(currentMonth, 'MMM yyyy'),
+      amount: monthlyContribution
+    });
+    remainingAmount -= monthlyContribution;
+  }
+
+  return { allocation, remainingAmount };
+};
+
+// Example usage
+const handleContributionAllocation = (amount: number) => {
+  const monthlyContribution = 100; // Example monthly contribution amount
+  const lastPaidMonth = new Date('2023-01-01'); // Example last paid month
+
+  const { allocation, remainingAmount } = allocateContribution(amount, monthlyContribution, lastPaidMonth);
+
+  console.log('Allocation:', allocation);
+  console.log('Remaining Amount:', remainingAmount);
+
+  // Update the database with the allocation and remaining amount
+  // This would involve making API calls to update the contributions
+};
+
+// Call this function when a contribution is made
+handleContributionAllocation(350); // Example contribution amount
 
  function Contributed() {
   
