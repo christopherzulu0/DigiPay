@@ -30,6 +30,8 @@ import { Loader2 } from "lucide-react"
 import Kyc from './components/Kyc'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
+import { ContributionSummary } from './components/ContributionSummary'
+
 
 
 // Mock data (same as before)
@@ -262,45 +264,7 @@ export default function ImprovedLoanDashboard() {
           </div>
 
           {/* Quick Actions */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Total Contributions</CardTitle>
-                <PlusIcon className="h-4 w-4 text-muted-foreground" onClick={() => setActiveTab("contributions")}/>
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">ZMK {totalLoanAmount.toFixed(2)}</div>
-                <p className="text-xs text-muted-foreground">
-                  Across {mockLoans.length} active contributions
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Next Contribution Payment</CardTitle>
-                <CalendarIcon className="h-4 w-4 text-muted-foreground" />
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">ZMK 500.00</div>
-                <p className="text-xs text-muted-foreground">
-                  Due on March 15, 2024
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                <CardTitle className="text-sm font-medium">Credit Score</CardTitle>
-                {/* <CreditScore className="h-4 w-4 text-muted-foreground" /> */}
-              </CardHeader>
-              <CardContent>
-                <div className="text-2xl font-bold">720</div>
-                <p className="text-xs text-muted-foreground">
-                  Good - Last updated 7 days ago
-                
-                </p>
-              </CardContent>
-            </Card>
-          </div>
+         <ContributionSummary />
 
           {/* Tabs for different sections */}
            {/* Tabs for different sections */}

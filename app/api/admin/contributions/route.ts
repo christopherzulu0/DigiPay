@@ -62,13 +62,13 @@ export async function GET(request: Request) {
       }
     });
 
-    return NextResponse.json(contributions)
+    return NextResponse.json(contributions);
   } catch (error) {
-    console.error('Error fetching contributions:', error)
+    console.error('Error fetching contributions:', error instanceof Error ? error.message : 'Unknown error');
     return NextResponse.json(
       { error: 'Failed to fetch contributions' },
       { status: 500 }
-    )
+    );
   }
 }
 
@@ -111,10 +111,15 @@ export async function PUT(request: Request) {
     }
 
     const { id, status, notes, tags, nextPaymentDate, nextPaymentAmount } = body;
+    const contributionId = parseInt(id);
+
+    if (isNaN(contributionId)) {
+      return NextResponse.json({ error: "Invalid contribution ID" }, { status: 400 });
+    }
 
     // Update contribution
     const contribution = await prisma.contribution.update({
-      where: { id },
+      where: { id: contributionId },
       data: {
         ...(status && {
           status,
@@ -125,8 +130,8 @@ export async function PUT(request: Request) {
         }),
         ...(notes && { notes }),
         ...(tags && { tags }),
-        ...(nextPaymentDate && { nextPayment: new Date(nextPaymentDate).getTime() }),
-        ...(nextPaymentAmount && { monthlyContribution: parseFloat(nextPaymentAmount) })
+        ...(nextPaymentDate && { nextPaymentDate: new Date(nextPaymentDate) }),
+        ...(nextPaymentAmount && { nextPaymentAmount: parseFloat(nextPaymentAmount) })
       },
       include: {
         user: {
@@ -149,10 +154,8 @@ export async function PUT(request: Request) {
 
     return NextResponse.json(contribution);
   } catch (error) {
-    console.error('Error updating contribution:', error);
-    return NextResponse.json(
-      { error: 'Failed to update contribution' },
-      { status: 500 }
-    );
+    console.error('Error updating contribution:', error instanceof Error ? error.message : 'Unknown error');
+    return NextResponse.json({ error: 'Failed to update contribution' }, { status: 500 });
   }
-} 
+}
+

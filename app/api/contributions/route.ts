@@ -57,6 +57,62 @@ export async function GET(request: Request) {
   }
 }
 
+// GET: Fetch contributions for the logged-in user
+export async function GET_USER_CONTRIBUTIONS(request: Request) {
+  try {
+    const token = await getToken({ 
+      req: request as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token?.id) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    const contributions = await prisma.contribution.findMany({
+      where: {
+        userId: token.id
+      },
+      include: {
+        user: {
+          select: {
+            firstName: true,
+            lastName: true,
+            email: true,
+            memberId: true,
+          }
+        },
+        accountTransaction: true,
+        approvedBy: {
+          select: {
+            firstName: true,
+            lastName: true
+          }
+        },
+        goal: {
+          select: {
+            id: true,
+            category: true,
+            targetAmount: true,
+            endDate: true
+          }
+        }
+      },
+      orderBy: {
+        contributionDate: 'desc'
+      }
+    })
+
+    return NextResponse.json(contributions)
+  } catch (error) {
+    console.error('Error fetching contributions:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch contributions' },
+      { status: 500 }
+    )
+  }
+}
+
 // PUT: Update contribution
 export async function PUT(request: Request) {
   try {
@@ -234,4 +290,3 @@ export async function POST(request: Request) {
     )
   }
 }
-

@@ -136,29 +136,7 @@ export default function EnhancedOverview() {
 
   return (
     <TabsContent value="overview" className="space-y-8">
-      <Card className="bg-gradient-to-r from-primary/10 via-primary/5 to-background">
-        <CardContent className="p-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
-              <Avatar className="h-20 w-20 border-4 border-background">
-                <AvatarImage src="/placeholder-user.jpg" alt={`${mockUser.firstName} ${mockUser.lastName}`} />
-                <AvatarFallback>{mockUser.firstName[0]}{mockUser.lastName[0]}</AvatarFallback>
-              </Avatar>
-              <div>
-                <h2 className="text-3xl font-bold">{mockUser.firstName} {mockUser.lastName}</h2>
-                <p className="text-muted-foreground">{mockUser.email}</p>
-                <Badge variant={mockUser.status === 'Active' ? 'default' : 'secondary'} className="mt-2">
-                  {mockUser.status}
-                </Badge>
-              </div>
-            </div>
-            <div className="text-right">
-              <p className="text-sm font-medium">Account Type</p>
-              <p className="text-2xl font-bold">{mockUser.role}</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card>

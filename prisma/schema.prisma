@@ -1,14 +1,19 @@
+
+
+// datasource db {
+//   provider  = "postgresql"
+//   url       = env("POSTGRES_PRISMA_URL") // uses connection pooling
+//   directUrl = env("POSTGRES_URL_NON_POOLING") // uses a direct connection
+// }
+
 generator client {
   provider = "prisma-client-js"
 }
 
- datasource db {
-   provider  = "postgresql"
-   url       = env("POSTGRES_PRISMA_URL") // uses connection pooling
-   directUrl = env("POSTGRES_URL_NON_POOLING") // uses a direct connection/ }
-
-
-
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
 
 enum UserRole {
   MEMBER
@@ -236,7 +241,8 @@ model Contribution {
   amount             Float
   contributionDate   DateTime           @default(now())
   paymentMethod      String
-  nextPayment        Int                @default(0)
+  nextPaymentDate    DateTime?
+  nextPaymentAmount  Float?
   status             String
   approvedBy         User?              @relation("ContributionApprovedBy", fields: [approvedById], references: [id])
   approvedById       Int?
@@ -246,8 +252,6 @@ model Contribution {
   transactionId      Int                @unique
   goal               ContributionGoal?  @relation(fields: [goalId], references: [id])
   goalId             Int?
-  monthlyContribution Float             @default(0)
-  remainingBalance   Float              @default(0)
   tags               String[]
 }
 

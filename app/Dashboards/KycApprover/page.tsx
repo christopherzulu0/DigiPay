@@ -163,38 +163,38 @@ export default function KYCApprovalDashboard() {
       <h1 className="text-3xl font-bold mb-6">KYC Approval Dashboard</h1>
       
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Applications</CardTitle>
-          </CardHeader>
-          <CardContent>
+            </CardHeader>
+            <CardContent>
             <div className="text-2xl font-bold">{stats.total}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Approved</CardTitle>
-          </CardHeader>
-          <CardContent>
+            </CardHeader>
+            <CardContent>
             <div className="text-2xl font-bold text-green-600">{stats.approved}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Rejected</CardTitle>
-          </CardHeader>
-          <CardContent>
+            </CardHeader>
+            <CardContent>
             <div className="text-2xl font-bold text-red-600">{stats.rejected}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Pending</CardTitle>
-          </CardHeader>
-          <CardContent>
+            </CardHeader>
+            <CardContent>
             <div className="text-2xl font-bold text-yellow-600">{stats.pending}</div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Avg. Risk Score</CardTitle>
@@ -217,32 +217,32 @@ export default function KYCApprovalDashboard() {
           <div className="flex justify-between items-center">
             <div className="flex items-center space-x-2">
               <Search className="text-gray-400" />
-              <Input
+                  <Input
                 placeholder="Search by name or NRC/Passport"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-64"
-              />
-            </div>
+                  />
+                </div>
             <div className="flex items-center space-x-2">
               <Filter className="text-gray-400" />
               <Select onValueChange={setStatusFilter} defaultValue="All">
                 <SelectTrigger className="w-[180px]">
                   <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
+                    </SelectTrigger>
+                    <SelectContent>
                   <SelectItem value="All">All Statuses</SelectItem>
                   <SelectItem value="Pending">Pending</SelectItem>
                   <SelectItem value="Approved">Approved</SelectItem>
                   <SelectItem value="Rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
 
-          <Table>
-            <TableHeader>
-              <TableRow>
+              <Table>
+                <TableHeader>
+                  <TableRow>
                 <TableHead className="w-[50px]">
                   <Checkbox
                     checked={selectedApplications.length === sortedData.length}
@@ -266,31 +266,31 @@ export default function KYCApprovalDashboard() {
                 <TableHead className="cursor-pointer" onClick={() => handleSort('lastUpdated')}>
                   Last Updated {sortConfig.key === 'lastUpdated' && <ArrowUpDown className="ml-2 h-4 w-4 inline" />}
                 </TableHead>
-                <TableHead>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
               {sortedData.map((kyc) => (
                 <TableRow key={kyc.id}>
-                  <TableCell>
+                      <TableCell>
                     <Checkbox
                       checked={selectedApplications.includes(kyc.id)}
                       onCheckedChange={() => handleSelectApplication(kyc.id)}
                       aria-label={`Select application  ${kyc.id}`}
                     />
-                  </TableCell>
+                      </TableCell>
                   <TableCell>{`${kyc.firstName} ${kyc.lastName}`}</TableCell>
                   <TableCell>{kyc.nrcPassportNumber}</TableCell>
-                  <TableCell>
+                      <TableCell>
                     <Badge variant={kyc.status === 'Approved' ? 'success' : kyc.status === 'Rejected' ? 'destructive' : 'default'}>
                       {kyc.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
                     <Badge variant={kyc.riskScore < 50 ? 'success' : kyc.riskScore < 75 ? 'warning' : 'destructive'}>
                       {kyc.riskScore}
                     </Badge>
-                  </TableCell>
+                      </TableCell>
                   <TableCell>
                     <div className="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
                       <div 
@@ -301,15 +301,15 @@ export default function KYCApprovalDashboard() {
                     <span className="text-xs text-gray-500">{kyc.completionPercentage}%</span>
                   </TableCell>
                   <TableCell>{new Date(kyc.lastUpdated).toLocaleString()}</TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" className="h-8 w-8 p-0">
+                      <TableCell>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="h-8 w-8 p-0">
                           <span className="sr-only">Open menu</span>
                           <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Actions</DropdownMenuLabel>
                         <DropdownMenuItem onSelect={() => setSelectedKYC(kyc)}>
                           <Eye className="mr-2 h-4 w-4" />
@@ -331,14 +331,14 @@ export default function KYCApprovalDashboard() {
                         <DropdownMenuItem>
                           <Download className="mr-2 h-4 w-4" />
                           <span>Download Documents</span>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
         </TabsContent>
         
         {/* Implement similar content for other tabs */}
@@ -397,10 +397,10 @@ export default function KYCApprovalDashboard() {
                     <div>
                       <Label>KYC Status</Label>
                       <Input value={selectedKYC.status} readOnly />
-                    </div>
-                  </CardContent>
-                </Card>
-
+            </div>
+          </CardContent>
+        </Card>
+     
                 <Card>
                   <CardHeader>
                     <CardTitle>Dependents</CardTitle>
@@ -427,7 +427,7 @@ export default function KYCApprovalDashboard() {
                   </CardContent>
                 </Card>
 
-                <Card>
+                    <Card>
                   <CardHeader>
                     <CardTitle>Mobile Money Accounts</CardTitle>
                   </CardHeader>
@@ -448,10 +448,10 @@ export default function KYCApprovalDashboard() {
                         ))}
                       </TableBody>
                     </Table>
-                  </CardContent>
-                </Card>
+                      </CardContent>
+                    </Card>
 
-                <Card>
+                    <Card>
                   <CardHeader>
                     <CardTitle>Bank Accounts</CardTitle>
                   </CardHeader>
@@ -476,10 +476,10 @@ export default function KYCApprovalDashboard() {
                         ))}
                       </TableBody>
                     </Table>
-                  </CardContent>
-                </Card>
+                      </CardContent>
+                    </Card>
 
-                <Card>
+                    <Card>
                   <CardHeader>
                     <CardTitle>Uploaded Documents</CardTitle>
                   </CardHeader>
@@ -563,7 +563,7 @@ export default function KYCApprovalDashboard() {
                           <div className="font-semibold">{comment.user}</div>
                           <div className="text-sm text-muted-foreground">{comment.date}</div>
                           <div className="mt-2">{comment.text}</div>
-                        </div>
+                          </div>
                       ))}
                       <div className="flex items-start space-x-2">
                         <Textarea
@@ -572,10 +572,10 @@ export default function KYCApprovalDashboard() {
                           onChange={(e) => setNewComment(e.target.value)}
                         />
                         <Button onClick={() => handleAddComment(selectedKYC.id)}>Add Comment</Button>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
 
                 <Card>
                   <CardHeader>
@@ -597,8 +597,8 @@ export default function KYCApprovalDashboard() {
                 </Card>
               </div>
             </ScrollArea>
-          </DialogContent>
-        </Dialog>
+        </DialogContent>
+      </Dialog>
       )}
     </div>
   )
