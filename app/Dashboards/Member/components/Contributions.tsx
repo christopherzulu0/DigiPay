@@ -157,33 +157,7 @@ handleContributionAllocation(350); // Example contribution amount
       console.log("Raw goals data:", response.data)
       return response.data
     },
-    enabled: !!session?.user?.id,
-    onSuccess: (goalsData) => {
-      // Calculate progress for each goal
-      const goalsWithProgress = goalsData.map(goal => {
-        const goalContributions = contributions?.filter(c => 
-          c.goalId === goal.id && c.status.toUpperCase() === 'APPROVED'
-        ) || []
-        
-        const progress = goalContributions.reduce((sum, c) => sum + c.amount, 0)
-        
-        console.log(`Goal ${goal.id} progress:`, {
-          goalId: goal.id,
-          category: goal.category,
-          contributions: goalContributions,
-          progress
-        })
-        
-        return {
-          ...goal,
-          progress,
-          remainingAmount: Math.max(0, goal.targetAmount - progress)
-        }
-      })
-      
-      console.log("Goals with calculated progress:", goalsWithProgress)
-      return goalsWithProgress
-    }
+    enabled: !!session?.user?.id
   })
 
   // Submit contribution mutation
@@ -330,14 +304,14 @@ handleContributionAllocation(350); // Example contribution amount
 
   // Calculate totals and progress
   const totalContributions = contributions?.reduce((sum, contribution) => {
-    const isApproved = contribution.status?.toUpperCase() === 'APPROVED';
+    const isApproved = contribution.status?.toUpperCase() === 'Approved';
     return isApproved ? sum + (contribution.amount || 0) : sum;
   }, 0) || 0;
 
   // Calculate goal progress
   const goalsWithProgress = goals?.map(goal => {
     const goalContributions = contributions?.filter(c => 
-      c.goalId === goal.id && c.status.toUpperCase() === 'APPROVED'
+      c.goalId === goal.id && c.status.toUpperCase() === 'Approved'
     ) || [];
     
     const progress = goalContributions.reduce((sum, c) => sum + c.amount, 0);
@@ -354,7 +328,7 @@ handleContributionAllocation(350); // Example contribution amount
 
   // Group contributions by month for analytics
   const monthlyContributions = contributions?.reduce((acc: { [key: string]: number }, contribution) => {
-    if (contribution.status.toUpperCase() === 'APPROVED') {
+    if (contribution.status === 'Approved') {
       const month = format(new Date(contribution.contributionDate), 'MMM')
       acc[month] = (acc[month] || 0) + contribution.amount
     }
@@ -363,7 +337,7 @@ handleContributionAllocation(350); // Example contribution amount
 
   // Group contributions by category for analytics
   const categoryContributions = contributions?.reduce((acc: { [key: string]: number }, contribution) => {
-    if (contribution.status === 'APPROVED' && contribution.notes) {
+    if (contribution.status === 'Approved' && contribution.notes) {
       const category = contribution.notes.split(' ')[0]
       acc[category] = (acc[category] || 0) + contribution.amount
     }
@@ -474,7 +448,7 @@ handleContributionAllocation(350); // Example contribution amount
                     <SelectItem value="none">No specific goal</SelectItem>
                     {goals.map(goal => {
                       const progress = contributions?.reduce((sum, contribution) => 
-                        contribution.status === 'APPROVED' && contribution.goalId === goal.id
+                        contribution.status === 'Approved' && contribution.goalId === goal.id
                           ? sum + contribution.amount 
                           : sum, 
                         0
@@ -482,7 +456,7 @@ handleContributionAllocation(350); // Example contribution amount
                       const remaining = Math.max(0, goal.targetAmount - progress);
                       return (
                         <SelectItem key={goal.id} value={goal.id.toString()}>
-                          {goal.category} (ZMW {remaining.toFixed(2)} remaining)
+                          {goal.category} (ZMW {goal.remainingAmount.toFixed(2)} remaining)
                         </SelectItem>
                       );
                     })}
@@ -593,9 +567,9 @@ handleContributionAllocation(350); // Example contribution amount
                     </TableCell>
                     <TableCell>
                       <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        contribution.status === 'APPROVED' 
+                        contribution.status === 'Approved' 
                           ? 'bg-green-100 text-green-800'
-                          : contribution.status === 'PENDING'
+                          : contribution.status === 'Pending'
                           ? 'bg-yellow-100 text-yellow-800'
                           : 'bg-red-100 text-red-800'
                       }`}>
@@ -641,6 +615,7 @@ handleContributionAllocation(350); // Example contribution amount
         </CardContent>
       </Card>
 
+     
       <Card>
         <CardHeader>
             <CardTitle>Contribution Goals</CardTitle>
@@ -651,9 +626,9 @@ handleContributionAllocation(350); // Example contribution amount
             <div className="flex items-center justify-center py-4">
               <Loader2 className="h-6 w-6 animate-spin" />
             </div>
-          ) : goalsWithProgress && goalsWithProgress.length > 0 ? (
+          ) : goals && goals.length > 0 ? (
             <div className="space-y-4">
-              {goalsWithProgress.map((goal) => (
+              {goals.map((goal) => (
                   <div key={goal.id} className="space-y-2">
                     <div className="flex justify-between items-center">
                       <div>
@@ -692,6 +667,8 @@ handleContributionAllocation(350); // Example contribution amount
           )}
         </CardContent>
       </Card>
+
+
 
       <Dialog open={isGoalDialogOpen} onOpenChange={setIsGoalDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">

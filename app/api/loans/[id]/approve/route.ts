@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from "next-auth/next"
+import { getServerSession } from 'next-auth';
 import { prisma } from "@/lib/prisma"
+import { authOptions } from '@/app/api/auth/[...nextauth]/route'
+
 
 export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession()
-    if (!session?.user?.id) {
+    const session = await getServerSession(authOptions)
+    
+    if (!session?.user.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
     }
 
@@ -17,7 +20,9 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
 
     // Update loan application status
     const updatedLoan = await prisma.loanApplication.update({
-      where: { id: loanId },
+      where: { 
+        id: loanId 
+      },
       data: {
         status: 'APPROVED',
         approvedById: parseInt(session.user.id),
@@ -48,7 +53,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
   } catch (error) {
     console.error('Error approving loan:', error)
     return NextResponse.json(
-      { error: 'Failed to approve loan' },
+      { error: 'Failed to approve loan', details: error instanceof Error ? error.message : String(error) },
       { status: 500 }
     )
   }

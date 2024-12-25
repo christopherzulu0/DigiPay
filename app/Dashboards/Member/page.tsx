@@ -30,7 +30,10 @@ import { Loader2 } from "lucide-react"
 import Kyc from './components/Kyc'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Input } from '@/components/ui/input'
-import { ContributionSummary } from './components/ContributionSummary'
+import ContributionSummary from './components/ContributionSummary'
+
+
+
 
 
 

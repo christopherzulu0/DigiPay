@@ -2,6 +2,7 @@ import type { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
 import { prisma } from "@/lib/prisma"
 import { compare } from "bcryptjs"
+import { UserRole, UserStatus } from "@prisma/client"
 
 const config: NextAuthOptions = {
   debug: true,
@@ -42,8 +43,6 @@ const config: NextAuthOptions = {
           return null;
         }
 
-        console.log('User found:', user.email);
-
         const isPasswordValid = await compare(
           credentials.password,
           user.password
@@ -54,10 +53,8 @@ const config: NextAuthOptions = {
           return null;
         }
 
-        console.log('Password is valid');
-
         return {
-          id: user.id + '',
+          id: user.id.toString(),
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
@@ -70,21 +67,25 @@ const config: NextAuthOptions = {
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id;
-        token.role = user.role;
-        token.status = user.status;
-        console.log('JWT token set with status:', token);
+        return {
+          ...token,
+          id: user.id,
+          role: user.role,
+          status: user.status,
+        };
       }
       return token;
     },
     async session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.id as string;
-        session.user.role = token.role as string;
-        session.user.status = token.status as string;
-        console.log('Session set with status:', session);
-      }
-      return session;
+      return {
+        ...session,
+        user: {
+          ...session.user,
+          id: token.id,
+          role: token.role as UserRole,
+          status: token.status as UserStatus,
+        },
+      };
     },
   },
   pages: {

@@ -1,50 +1,52 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { PlusIcon, CalendarIcon } from 'lucide-react'
+import { useEffect, useState } from 'react';
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { PlusIcon, CalendarIcon, BarChart } from 'lucide-react';
+import axios from 'axios';
+import { useToast } from '@/hooks/use-toast';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { format } from 'date-fns';
+import { Progress } from "@/components/ui/progress";
 
-interface Contribution {
-  id: number;
-  amount: number;
-  contributionDate: string;
-  status: string;
-  // Add other fields as necessary
-}
+function Summary() {
+  const [contributions, setContributions] = useState([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const { toast } = useToast();
 
-interface ContributionData {
-  contributions: Contribution[];
-}
-
-export function ContributionSummary() {
-  const [data, setData] = useState<ContributionData | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const { data: creditScore } = useQuery({
+    queryKey: ['creditScore'],
+    queryFn: async () => {
+      const response = await axios.get('/api/credit-score');
+      return response.data;
+    }
+  });
 
   useEffect(() => {
-    async function fetchContributionData() {
+    const fetchContributionData = async () => {
       try {
-        const response = await fetch('/api/contributions')
-        if (!response.ok) {
-          const errorBody = await response.text();
-          console.error('API response:', response.status, response.statusText, errorBody);
-          throw new Error(`Failed to fetch contribution data: ${response.status} ${response.statusText}`);
-        }
-        const jsonData: ContributionData = await response.json()
-        setData(jsonData)
+        const response = await axios.get('/api/contributions'); // Call the API directly
+        setContributions(response.data);
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unknown error occurred');
-        console.error('Error details:', err);
+        console.error('Error fetching contributions:', err);
+        setError(err instanceof Error ? err.message : 'Failed to fetch contributions');
+        toast({
+          title: "Error",
+          description: "Failed to fetch contributions. Please try again.",
+          variant: "destructive",
+          duration: 5000,
+        });
       } finally {
-        setIsLoading(false)
+        setIsLoading(false);
       }
-    }
+    };
 
-    fetchContributionData()
-  }, [])
+    fetchContributionData();
+  }, [toast]);
 
   if (isLoading) {
-    return <div>Loading contribution data...</div>
+    return <div>Loading contribution data...</div>;
   }
 
   if (error) {
@@ -57,13 +59,9 @@ export function ContributionSummary() {
     );
   }
 
-  if (!data || data.contributions.length === 0) {
-    return <div>No contribution data available</div>
-  }
-
-  const totalContributions = data.contributions.reduce((sum, contrib) => sum + contrib.amount, 0)
-  const activeContributions = data.contributions.filter(contrib => contrib.status === 'ACTIVE').length
-  const nextPayment = data.contributions.find(contrib => contrib.status === 'PENDING')
+  const totalContributions = contributions.reduce((sum, contrib) => sum + contrib.amount, 0);
+  const activeContributions = contributions.filter(contrib => contrib.status === 'Approved').length;
+  const nextPayment = contributions.find(contrib => contrib.status === 'Approved');
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -86,9 +84,9 @@ export function ContributionSummary() {
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">ZMK {nextPayment.amount.toFixed(2)}</div>
+            <div className="text-2xl font-bold">ZMK {nextPayment.nextPaymentAmount.toFixed(2)}</div>
             <p className="text-xs text-muted-foreground">
-              Due on {new Date(nextPayment.contributionDate).toLocaleDateString()}
+              Due on {new Date(nextPayment.nextPaymentDate).toLocaleDateString()}
             </p>
           </CardContent>
         </Card>
@@ -96,16 +94,34 @@ export function ContributionSummary() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
           <CardTitle className="text-sm font-medium">Credit Score</CardTitle>
-          {/* <CreditScore className="h-4 w-4 text-muted-foreground" /> */}
+          <BarChart className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          <div className="text-2xl font-bold">720</div>
+          <div className="text-2xl font-bold">{creditScore?.score || '---'}</div>
           <p className="text-xs text-muted-foreground">
-            Good - Last updated 7 days ago
+            {creditScore?.status || 'Calculating'} - Last updated {creditScore?.lastUpdated ? 
+              format(new Date(creditScore.lastUpdated), 'MMM dd, yyyy') : 'Never'}
           </p>
+          {creditScore?.details && (
+            <div className="mt-2 space-y-1">
+              <Progress value={creditScore.details.monthlyConsistency} className="h-1" />
+              <p className="text-xs text-muted-foreground">Payment Consistency</p>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>
-  )
+  );
 }
 
+
+export default function  ContributionSummary() {
+  const queryClient = new QueryClient()
+  return (
+    <>
+    <QueryClientProvider client={queryClient}>
+      <Summary />
+    </QueryClientProvider>
+    </>
+  );
+}

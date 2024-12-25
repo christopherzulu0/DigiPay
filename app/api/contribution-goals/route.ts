@@ -15,25 +15,20 @@ export async function GET(request: Request) {
     }
 
     const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
-    }
 
-    // Fetch user's contribution goals with progress
     const goals = await prisma.contributionGoal.findMany({
       where: {
         userId: userId,
-        endDate: {
-          gte: new Date() // Only active goals
-        }
       },
       include: {
         contributions: {
           where: {
-            status: 'APPROVED'
+            status: 'Approved'  // Only include approved contributions
           },
           select: {
-            amount: true
+            amount: true,
+            status: true,
+            contributionDate: true
           }
         }
       }
@@ -41,9 +36,11 @@ export async function GET(request: Request) {
 
     // Calculate progress for each goal
     const goalsWithProgress = goals.map(goal => {
-      const progress = goal.contributions.reduce((sum, contribution) => sum + contribution.amount, 0);
-      const remainingAmount = Math.max(0, goal.targetAmount - progress);
-      
+      const totalContributed = goal.contributions.reduce(
+        (sum, contribution) => sum + contribution.amount, 
+        0
+      );
+
       return {
         id: goal.id,
         category: goal.category,
@@ -51,8 +48,9 @@ export async function GET(request: Request) {
         startDate: goal.startDate,
         endDate: goal.endDate,
         description: goal.description,
-        progress: progress,
-        remainingAmount: remainingAmount
+        progress: totalContributed,
+        remainingAmount: Math.max(0, goal.targetAmount - totalContributed),
+        progressPercentage: (totalContributed / goal.targetAmount) * 100
       };
     });
 

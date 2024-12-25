@@ -62,6 +62,7 @@ model User {
   approvedApplications  LoanApplication[]    @relation("LoanApprovedBy")
   notifications         Notification[]
   contributionGoals     ContributionGoal[]
+  creditScoreHistory    CreditScoreHistory[]
 }
 
 model KYC {
@@ -196,7 +197,9 @@ model CreditRating {
   id               Int               @id @default(autoincrement())
   user             User              @relation(fields: [userId], references: [id])
   userId           Int
+  score            Int
   ratingLevel      String
+  contributionScore Boolean          @default(false)
   incomeProof      Bytes?
   salaryAmount     Float?
   salaryDeductions Json?
@@ -207,6 +210,18 @@ model CreditRating {
   ratingDate       DateTime          @default(now())
   lastUpdated      DateTime          @updatedAt
   loanApplications LoanApplication[]
+
+  @@unique([userId])
+}
+
+model CreditScoreHistory {
+  id          Int      @id @default(autoincrement())
+  user        User     @relation(fields: [userId], references: [id])
+  userId      Int
+  score       Int
+  status      String
+  details     Json?
+  createdAt   DateTime @default(now())
 }
 
 model LoanManagement {
