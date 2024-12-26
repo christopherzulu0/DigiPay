@@ -28,7 +28,7 @@ export async function GET(request: Request) {
     });
 
     // Base score starts at 300
-    let creditScore = 300;
+    let creditScore = 0;
 
     if (contributions.length === 0) {
       // Create or update credit rating for new users

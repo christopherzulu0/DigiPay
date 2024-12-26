@@ -1,60 +1,51 @@
 import { NextResponse } from 'next/server';
-import { getToken } from 'next-auth/jwt';
+import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
+import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { getToken } from 'next-auth/jwt';
 
-export async function GET(request: Request) {
+export async function GET() {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token?.id) {
+    const session = await getServerSession(authOptions);
+    
+    if (!session?.user?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
     }
 
     const contributions = await prisma.contribution.findMany({
       where: {
-        userId: userId
+        userId: parseInt(session.user.id)
       },
-      select: {
-        id: true,
-        amount: true,
-        contributionDate: true,
-        paymentMethod: true,
-        nextPaymentDate: true,
-        nextPaymentAmount: true,
-        status: true,
-        notes: true,
-        tags: true,
-        goal: {
-          select: {
-            targetAmount: true,
-            endDate: true,
-            category: true
-          }
-        },
+      include: {
         accountTransaction: {
           select: {
             referenceNumber: true
           }
-        }
+        },
+        approvedBy: {
+          select: {
+            firstName: true,
+            lastName: true
+          }
+        },
+        allocations: true, // Include the allocations
+        goal: true
       },
       orderBy: {
         contributionDate: 'desc'
       }
     });
 
+    console.log('Fetched contributions:', contributions);
+
     return NextResponse.json(contributions);
   } catch (error) {
     console.error('Error fetching contributions:', error);
     return NextResponse.json(
-      { error: 'Failed to fetch contributions' },
+      { 
+        error: 'Failed to fetch contributions',
+        details: error instanceof Error ? error.message : String(error)
+      },
       { status: 500 }
     );
   }
@@ -62,94 +53,85 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    if (!token?.id) {
+    const session = await getServerSession(authOptions);
+    
+    if (!session?.user?.id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
-    }
-
     const body = await request.json();
-    const { amount, paymentMethod, nextPaymentDate, nextPaymentAmount, goalId } = body;
+    const { amount, paymentMethod, goalId } = body;
 
-    // Validate required fields
-    if (!amount || !paymentMethod) {
-      return NextResponse.json(
-        { error: 'Amount and payment method are required' },
-        { status: 400 }
-      );
-    }
-
-    // Validate amount is a valid number
+    // Validate the amount
     const parsedAmount = parseFloat(amount);
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
-      return NextResponse.json(
-        { error: 'Invalid amount provided' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid amount" }, { status: 400 });
     }
 
-    // Ensure the TransactionType exists
-    let transactionType = await prisma.transactionType.findUnique({
-      where: { name: 'CONTRIBUTION' },
-    });
+    // Create a reference number
+    const referenceNumber = `CONT-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
-    if (!transactionType) {
-      transactionType = await prisma.transactionType.create({
-        data: { name: 'CONTRIBUTION' },
+    // Create contribution and transaction in a single transaction
+    const contribution = await prisma.$transaction(async (tx) => {
+      // First, get or create the transaction type for contributions
+      const transactionType = await tx.transactionType.upsert({
+        where: { name: 'CONTRIBUTION' },
+        update: {},
+        create: { name: 'CONTRIBUTION' }
       });
-    }
 
-    // Create the contribution with transaction in a single operation
-    const contribution = await prisma.contribution.create({
-      data: {
-        amount: parsedAmount,
-        paymentMethod,
-        nextPaymentDate: nextPaymentDate ? new Date(nextPaymentDate) : null,
-        nextPaymentAmount: nextPaymentAmount ? parseFloat(nextPaymentAmount) : null,
-        status: 'PENDING',
-        user: {
-          connect: { id: userId }
+      // Create the transaction
+      const transaction = await tx.accountTransaction.create({
+        data: {
+          userId: parseInt(session.user.id),
+          amount: parsedAmount,
+          transactionTypeId: transactionType.id,
+          referenceNumber
+        }
+      });
+
+      // Create the contribution
+      return tx.contribution.create({
+        data: {
+          userId: parseInt(session.user.id),
+          amount: parsedAmount,
+          paymentMethod,
+          goalId: goalId ? parseInt(goalId) : undefined,
+          status: 'Pending',
+          contributionDate: new Date(),
+          transactionId: transaction.id
         },
-        goal: goalId ? {
-          connect: { id: parseInt(goalId) }
-        } : undefined,
-        accountTransaction: {
-          create: {
-            amount: parsedAmount,
-            transactionType: {
-              connect: { id: transactionType.id }
-            },
-            user: {
-              connect: { id: userId }
-            },
-            referenceNumber: `CONT-${Date.now()}-${Math.random().toString(36).substring(7)}`
+        include: {
+          accountTransaction: {
+            select: {
+              referenceNumber: true
+            }
+          },
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+              email: true
+            }
           }
         }
-      },
-      include: {
-        goal: true,
-        accountTransaction: true
-      }
+      });
     });
 
+    console.log('Created contribution:', contribution);
     return NextResponse.json(contribution);
   } catch (error) {
     console.error('Error creating contribution:', error);
-    const errorMessage = error instanceof Error ? error.message : 'Failed to create contribution';
     return NextResponse.json(
-      { error: errorMessage },
+      { 
+        error: 'Failed to create contribution',
+        details: error instanceof Error ? error.message : String(error)
+      },
       { status: 500 }
     );
   }
 }
+
 
 export async function PUT(request: Request) {
   try {

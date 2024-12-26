@@ -244,8 +244,8 @@ export default function ImprovedLoanDashboard() {
       <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
       <main className="flex-1 p-8 overflow-auto bg-gray-100 dark:bg-gray-900">
         <div className="max-w-6xl mx-auto">
-          <div className="flex justify-between items-center mb-6">
-            <h1 className="text-3xl font-bold dark:text-white">Welcome back, {mockUserData.firstName}!</h1>
+          {/* <div className="flex justify-between items-center mb-6">
+            <h1 className="text-3xl font-bold dark:text-white">Welcome back, {session?.user?.name}!</h1>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="icon">
@@ -264,7 +264,7 @@ export default function ImprovedLoanDashboard() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+          </div> */}
 
           {/* Quick Actions */}
          <ContributionSummary />

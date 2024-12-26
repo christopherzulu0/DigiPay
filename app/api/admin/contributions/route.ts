@@ -117,22 +117,41 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "Invalid contribution ID" }, { status: 400 });
     }
 
+    // Prepare update data
+    const updateData: any = {};
+
+    // Add status-related fields if status is provided
+    if (status) {
+      updateData.status = status;
+      if (status === 'Approved') {
+        updateData.approvedById = userId;
+        updateData.approvedAt = new Date();
+      }
+    }
+
+    // Add notes if provided
+    if (notes) {
+      updateData.notes = notes;
+    }
+
+    // Add tags if provided
+    if (tags) {
+      updateData.tags = tags;
+    }
+
+    // Add next payment fields if provided
+    if (nextPaymentDate) {
+      updateData.nextPaymentDate = new Date(nextPaymentDate);
+    }
+
+    if (nextPaymentAmount) {
+      updateData.nextPaymentAmount = parseFloat(nextPaymentAmount);
+    }
+
     // Update contribution
     const contribution = await prisma.contribution.update({
       where: { id: contributionId },
-      data: {
-        ...(status && {
-          status,
-          ...(status === 'Approved' && {
-            approvedById: userId,
-            approvedAt: new Date()
-          })
-        }),
-        ...(notes && { notes }),
-        ...(tags && { tags }),
-        ...(nextPaymentDate && { nextPaymentDate: new Date(nextPaymentDate) }),
-        ...(nextPaymentAmount && { nextPaymentAmount: parseFloat(nextPaymentAmount) })
-      },
+      data: updateData,
       include: {
         user: {
           select: {

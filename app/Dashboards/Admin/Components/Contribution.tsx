@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge"
 import { Slider } from "@/components/ui/slider"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { toast } from '@/hooks/use-toast'
+import { allocateContribution } from '../../Member/utils/contributionAllocation'
 
 
 interface User {
@@ -30,6 +31,7 @@ interface User {
   lastName: string
   email: string
   memberId: string
+  joinedDate?: string
 }
 
 interface AccountTransaction {
@@ -67,6 +69,9 @@ interface Contribution {
   accountTransaction: AccountTransaction
   approvedBy?: ApprovedBy
   goal?: Goal
+  allocation?: number;
+  remainingAmount?: number;
+  allocations?: {month: string, amount: number}[];
 }
 
 function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; setDate: (date: DateRange | undefined) => void }) {
@@ -131,6 +136,8 @@ export default function EnhancedAdminContributionSection() {
   const [selectedUserId, setSelectedUserId] = useState<number | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [monthlyContribution, setMonthlyContribution] = useState("")
+  const [isSettingMonthlyContribution, setIsSettingMonthlyContribution] = useState(false)
 
   useEffect(() => {
     const fetchContributions = async () => {
@@ -156,38 +163,79 @@ export default function EnhancedAdminContributionSection() {
 
   const handleApprove = async (id: number) => {
     try {
-      const response = await fetch('/api/admin/contributions', {
+      // Get the monthly contribution requirement
+      const settingsResponse = await fetch('/api/admin/monthly-contribution');
+      if (!settingsResponse.ok) {
+        throw new Error(`Failed to fetch monthly contribution: ${settingsResponse.statusText}`);
+      }
+      const settingsData = await settingsResponse.json();
+      const monthlyRequirement = parseFloat(settingsData.value);
+      console.log('Monthly requirement:', monthlyRequirement);
+
+      // Get the contribution details
+      const contributionResponse = await fetch(`/api/contributions/${id}`);
+      if (!contributionResponse.ok) {
+        throw new Error(`Failed to fetch contribution details: ${contributionResponse.statusText}`);
+      }
+      const contribution = await contributionResponse.json();
+      console.log('Contribution to allocate:', contribution);
+
+      // Get member's last paid month using the new endpoint
+      const memberInfoResponse = await fetch(`/api/member-contribution-info/${contribution.userId}`);
+      if (!memberInfoResponse.ok) {
+        throw new Error(`Failed to fetch member info: ${memberInfoResponse.statusText}`);
+      }
+      const memberInfo = await memberInfoResponse.json();
+      const lastPaidMonth = new Date(memberInfo.lastPaidMonth);
+      console.log('Last paid month:', lastPaidMonth);
+
+      // Calculate allocation
+      const { allocation, remainingAmount } = allocateContribution(
+        contribution.amount,
+        monthlyRequirement,
+        lastPaidMonth
+      );
+      console.log('Allocation result:', { allocation, remainingAmount });
+
+      // Update the contribution with allocation
+      const updateResponse = await fetch(`/api/contributions/${id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ 
           id, 
-          status: 'Approved'
+          status: 'Approved',
+          allocations: allocation.map(a => ({
+            month: a.month, // The month is already an ISO string
+            amount: a.amount
+          })),
+          remainingAmount
         }),
-      })
+      });
 
-      if (!response.ok) {
-        throw new Error('Failed to approve contribution')
+      if (!updateResponse.ok) {
+        const errorText = await updateResponse.text();
+        throw new Error(`Failed to update contribution: ${updateResponse.statusText}. Error: ${errorText}`);
       }
 
-      const updatedContribution = await response.json()
+      const updatedContribution = await updateResponse.json();
       setContributions(contributions.map(c => 
         c.id === id ? updatedContribution : c
-      ))
+      ));
       toast({
         title: "Contribution Approved",
-        description: `Contribution #${id} has been approved successfully.`,
-      })
+        description: `Contribution #${id} has been approved and allocated successfully.`,
+      });
     } catch (err) {
-      console.error('Error approving contribution:', err)
+      console.error('Error approving contribution:', err);
       toast({
         title: "Error",
-        description: "Failed to approve contribution. Please try again.",
+        description: err instanceof Error ? err.message : "Failed to approve contribution. Please try again.",
         variant: "destructive",
-      })
+      });
     }
-  }
+  };
 
   const handleReject = async (id: number) => {
     try {
@@ -440,6 +488,35 @@ export default function EnhancedAdminContributionSection() {
     })
   }
 
+  const handleSetMonthlyContribution = async () => {
+    try {
+      const response = await fetch('/api/admin/monthly-contribution', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ amount: parseFloat(monthlyContribution) }),
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to set monthly contribution')
+      }
+
+      toast({
+        title: "Monthly Contribution Set",
+        description: `Monthly contribution has been set to ZMW ${monthlyContribution}.`,
+      })
+      setIsSettingMonthlyContribution(false)
+    } catch (err) {
+      console.error('Error setting monthly contribution:', err)
+      toast({
+        title: "Error",
+        description: "Failed to set monthly contribution. Please try again.",
+        variant: "destructive",
+      })
+    }
+  }
+
   const filteredContributions = contributions.filter(c => 
     (searchTerm === '' || 
      c.userId.toString().includes(searchTerm) || 
@@ -502,390 +579,420 @@ export default function EnhancedAdminContributionSection() {
 
   return (
     <TabsContent value="contributions" className="space-y-4">
-    <div className="container mx-auto p-4 space-y-8">
-      <div className="flex justify-between items-center">
-        <h1 className="text-3xl font-bold">Contribution Management</h1>
-        <div className="flex space-x-2">
-          <Button onClick={handleExport}><Download className="mr-2 h-4 w-4" />Export</Button>
-          <Button onClick={handleBatchUpload}><Upload className="mr-2 h-4 w-4" />Batch Upload</Button>
+      <div className="container mx-auto p-4 space-y-8">
+        <div className="flex justify-between items-center">
+          <h1 className="text-3xl font-bold">Contribution Management</h1>
+          <div className="flex space-x-2">
+            <Button onClick={handleExport}><Download className="mr-2 h-4 w-4" />Export</Button>
+            <Button onClick={handleBatchUpload}><Upload className="mr-2 h-4 w-4" />Batch Upload</Button>
+          </div>
         </div>
-      </div>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Contributions</CardTitle>
-            <Users className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{statistics.totalContributions}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Amount</CardTitle>
-            <DollarSign className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-              <div className="text-2xl font-bold">ZMW {statistics.totalAmount.toFixed(2)}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending Contributions</CardTitle>
-            <Clock className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{statistics.pendingContributions}</div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Approved Contributions</CardTitle>
-            <CheckCircle className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{statistics.approvedContributions}</div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Tabs defaultValue="list" className="space-y-4">
-        <TabsList>
-          <TabsTrigger value="list">Contribution List</TabsTrigger>
-          <TabsTrigger value="chart">Contribution Trends</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="list" className="space-y-4">
-          <div className="flex flex-col md:flex-row justify-between items-center gap-4">
-            <div className="flex-1 w-full md:w-auto">
-              <Input 
-                type="text" 
-                placeholder="Search contributions..." 
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Filter by status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Statuses</SelectItem>
-                  <SelectItem value="Pending">Pending</SelectItem>
-                  <SelectItem value="Approved">Approved</SelectItem>
-                  <SelectItem value="Rejected">Rejected</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={paymentMethodFilter} onValueChange={setPaymentMethodFilter}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Filter by payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Methods</SelectItem>
-                  <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
-                  <SelectItem value="Mobile Money">Mobile Money</SelectItem>
-                </SelectContent>
-              </Select>
-              <DatePickerWithRange date={dateRange} setDate={setDateRange} />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Amount Range</Label>
-            <Slider
-              min={0}
-              max={2000}
-              step={100}
-              value={amountRange}
-              onValueChange={setAmountRange}
-            />
-            <div className="flex justify-between">
-              <span>ZMW {amountRange[0]}</span>
-              <span>ZMW {amountRange[1]}</span>
-            </div>
-          </div>
-
-          <div className="flex justify-between items-center">
-            <div className="space-x-2">
-              <Select value={bulkAction} onValueChange={setBulkAction}>
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Bulk Action" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="approve">Approve Selected</SelectItem>
-                  <SelectItem value="reject">Reject Selected</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button onClick={handleBulkAction} disabled={selectedContributions.length === 0 || !bulkAction}>
-                Apply
-              </Button>
-            </div>
-            <div>
-              Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredContributions.length)} of {filteredContributions.length} entries
-            </div>
-          </div>
-
-          <div className="rounded-md border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px]">
-                    <Checkbox
-                      checked={selectedContributions.length === currentItems.length}
-                      onCheckedChange={(checked) => {
-                        setSelectedContributions(checked ? currentItems.map(c => c.id) : [])
-                      }}
-                    />
-                  </TableHead>
-                  <TableHead>User</TableHead>
-                  <TableHead>Amount</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Payment Method</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Tags</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {currentItems.map((contribution) => (
-                  <TableRow key={contribution.id}>
-                    <TableCell>
-                      <Checkbox
-                        checked={selectedContributions.includes(contribution.id)}
-                        onCheckedChange={(checked) => {
-                          setSelectedContributions(
-                            checked
-                              ? [...selectedContributions, contribution.id]
-                              : selectedContributions.filter((id) => id !== contribution.id)
-                          )
-                        }}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <TooltipProvider>
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant="link"
-                              className="p-0 h-auto"
-                              onClick={() => {
-                                setSelectedUserId(contribution.userId)
-                                setUserProfileVisible(true)
-                              }}
-                            >
-                              {contribution.user?.firstName} {contribution.user?.lastName}
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <p>Click to view user profile</p>
-                          </TooltipContent>
-                        </Tooltip>
-                      </TooltipProvider>
-                    </TableCell>
-                      <TableCell>ZMW {contribution.amount.toFixed(2)}</TableCell>
-                    <TableCell>{new Date(contribution.contributionDate).toLocaleDateString()}</TableCell>
-                    <TableCell>{contribution.paymentMethod}</TableCell>
-                    <TableCell>
-                      <Badge variant={
-                        contribution.status === 'Approved' ? 'success' :
-                        contribution.status === 'Pending' ? 'warning' :
-                        'destructive'
-                      }>
-                        {contribution.status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        {contribution.tags?.map((tag, index) => (
-                          <Badge key={index} variant="secondary" className="text-xs">
-                            {tag}
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-auto p-0 ml-1"
-                              onClick={() => handleRemoveTag(contribution.id, tag)}
-                            >
-                              &times;
-                            </Button>
-                          </Badge>
-                        ))}
-                        <Popover>
-                          <PopoverTrigger asChild>
-                            <Button size="sm" variant="outline"><Tag className="h-3 w-3" /></Button>
-                          </PopoverTrigger>
-                          <PopoverContent className="w-80">
-                            <div className="flex gap-2">
-                              <Input
-                                placeholder="Add new tag"
-                                value={newTag}
-                                onChange={(e) => setNewTag(e.target.value)}
-                              />
-                              <Button onClick={() => handleAddTag(contribution.id)}>Add</Button>
-                            </div>
-                          </PopoverContent>
-                        </Popover>
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex space-x-2">
-                        <Button size="sm" onClick={() => handleApprove(contribution.id)} disabled={contribution.status === 'Approved'}>
-                          Approve
-                        </Button>
-                        <Button size="sm" variant="destructive" onClick={() => handleReject(contribution.id)} disabled={contribution.status === 'Rejected'}>
-                          Reject
-                        </Button>
-                        <Dialog>
-                          <DialogTrigger asChild>
-                            <Button size="sm" variant="outline">Set Next Payment</Button>
-                          </DialogTrigger>
-                          <DialogContent>
-                            <DialogHeader>
-                              <DialogTitle>Set Next Payment</DialogTitle>
-                            </DialogHeader>
-                            <div className="grid gap-4 py-4">
-                              <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="next-payment-date" className="text-right">
-                                  Date
-                                </Label>
-                                <Popover>
-                                  <PopoverTrigger asChild>
-                                    <Button
-                                      variant={"outline"}
-                                      className={cn(
-                                        "w-[280px] justify-start text-left font-normal",
-                                        !nextPaymentDate && "text-muted-foreground"
-                                      )}
-                                    >
-                                      <CalendarIcon className="mr-2 h-4 w-4" />
-                                      {nextPaymentDate ? format(nextPaymentDate, "PPP") : <span>Pick a date</span>}
-                                    </Button>
-                                  </PopoverTrigger>
-                                  <PopoverContent className="w-auto p-0">
-                                    <CalendarComponent
-                                      mode="single"
-                                      selected={nextPaymentDate}
-                                      onSelect={setNextPaymentDate}
-                                      initialFocus
-                                    />
-                                  </PopoverContent>
-                                </Popover>
-                              </div>
-                              <div className="grid grid-cols-4 items-center gap-4">
-                                <Label htmlFor="next-payment-amount" className="text-right">
-                                  Amount
-                                </Label>
-                                <Input
-                                  id="next-payment-amount"
-                                  type="number"
-                                  value={nextPaymentAmount}
-                                  onChange={(e) => setNextPaymentAmount(e.target.value)}
-                                  className="col-span-3"
-                                />
-                              </div>
-                            </div>
-                            <DialogFooter>
-                              <Button onClick={() => handleSetNextPayment(contribution.id)}>Set Next Payment</Button>
-                            </DialogFooter>
-                          </DialogContent>
-                        </Dialog>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          <div className="flex justify-end space-x-2">
-            <Button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1}>
-              Previous
-            </Button>
-            <Button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages}>
-              Next
-            </Button>
-          </div>
-        </TabsContent>
-
-        <TabsContent value="chart">
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card>
-            <CardHeader>
-              <CardTitle>Contribution Trends</CardTitle>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Contributions</CardTitle>
+              <Users className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-              <div className="h-[400px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={sortedChartData}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="date" />
-                    <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
-                    <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
-                    <RechartsTooltip />
-                    <Line yAxisId="left" type="monotone" dataKey="totalAmount" stroke="#8884d8" name="Total Amount" />
-                    <Line yAxisId="right" type="monotone" dataKey="count" stroke="#82ca9d" name="Number of Contributions" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
+              <div className="text-2xl font-bold">{statistics.totalContributions}</div>
             </CardContent>
           </Card>
-        </TabsContent>
-      </Tabs>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Total Amount</CardTitle>
+              <DollarSign className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+                <div className="text-2xl font-bold">ZMW {statistics.totalAmount.toFixed(2)}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Pending Contributions</CardTitle>
+              <Clock className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{statistics.pendingContributions}</div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Approved Contributions</CardTitle>
+              <CheckCircle className="h-4 w-4 text-muted-foreground" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{statistics.approvedContributions}</div>
+            </CardContent>
+          </Card>
+        </div>
 
-      <Dialog open={userProfileVisible} onOpenChange={setUserProfileVisible}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>User Profile</DialogTitle>
-          </DialogHeader>
-          {selectedUserId && (
-            <div className="space-y-4">
-              <div className="flex items-center space-x-4">
-                <User className="h-12 w-12 text-gray-400" />
-                <div>
-                  <h2 className="text-xl font-bold">{contributions.find(c => c.userId === selectedUserId)?.user?.firstName} {contributions.find(c => c.userId === selectedUserId)?.user?.lastName}</h2>
-                  <p className="text-sm text-gray-500">{contributions.find(c => c.userId === selectedUserId)?.user?.email}</p>
-                </div>
+        <Card>
+          <CardHeader>
+            <CardTitle>Set Monthly Contribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center space-x-2">
+              <Input
+                type="number"
+                placeholder="Enter monthly contribution amount"
+                value={monthlyContribution}
+                onChange={(e) => setMonthlyContribution(e.target.value)}
+              />
+              <Button onClick={() => setIsSettingMonthlyContribution(true)}>Set Monthly Contribution</Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Tabs defaultValue="list" className="space-y-4">
+          <TabsList>
+            <TabsTrigger value="list">Contribution List</TabsTrigger>
+            <TabsTrigger value="chart">Contribution Trends</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="list" className="space-y-4">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-4">
+              <div className="flex-1 w-full md:w-auto">
+                <Input 
+                  type="text" 
+                  placeholder="Search contributions..." 
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
               </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-sm font-medium text-gray-500">User ID</p>
-                  <p>{selectedUserId}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Join Date</p>
-                    <p>{new Date(contributions.find(c => c.userId === selectedUserId)?.user?.joinedDate || '').toLocaleDateString()}</p>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-500">Total Contributions</p>
-                    <p>ZMW {contributions.filter(c => c.userId === selectedUserId).reduce((sum, c) => sum + c.amount, 0).toFixed(2)}</p>
-                </div>
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold mb-2">Contribution History</h3>
-                <ul className="space-y-2">
-                  {contributions
-                    .filter(c => c.userId === selectedUserId)
-                    .map(c => (
-                      <li key={c.id} className="flex justify-between items-center">
-                        <span>{new Date(c.contributionDate).toLocaleDateString()}</span>
-                          <span>ZMW {c.amount.toFixed(2)}</span>
-                        <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
-                          c.status === 'Approved' ? 'bg-green-100 text-green-800' :
-                          c.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' :
-                          'bg-red-100 text-red-800'
-                        }`}>
-                          {c.status}
-                        </span>
-                      </li>
-                    ))
-                  }
-                </ul>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Select value={statusFilter} onValueChange={setStatusFilter}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Filter by status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Statuses</SelectItem>
+                    <SelectItem value="Pending">Pending</SelectItem>
+                    <SelectItem value="Approved">Approved</SelectItem>
+                    <SelectItem value="Rejected">Rejected</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select value={paymentMethodFilter} onValueChange={setPaymentMethodFilter}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Filter by payment method" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Methods</SelectItem>
+                    <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
+                    <SelectItem value="Mobile Money">Mobile Money</SelectItem>
+                  </SelectContent>
+                </Select>
+                <DatePickerWithRange date={dateRange} setDate={setDateRange} />
               </div>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
+
+            <div className="space-y-2">
+              <Label>Amount Range</Label>
+              <Slider
+                min={0}
+                max={2000}
+                step={100}
+                value={amountRange}
+                onValueChange={setAmountRange}
+              />
+              <div className="flex justify-between">
+                <span>ZMW {amountRange[0]}</span>
+                <span>ZMW {amountRange[1]}</span>
+              </div>
+            </div>
+
+            <div className="flex justify-between items-center">
+              <div className="space-x-2">
+                <Select value={bulkAction} onValueChange={setBulkAction}>
+                  <SelectTrigger className="w-[180px]">
+                    <SelectValue placeholder="Bulk Action" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="approve">Approve Selected</SelectItem>
+                    <SelectItem value="reject">Reject Selected</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Button onClick={handleBulkAction} disabled={selectedContributions.length === 0 || !bulkAction}>
+                  Apply
+                </Button>
+              </div>
+              <div>
+                Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredContributions.length)} of {filteredContributions.length} entries
+              </div>
+            </div>
+
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[50px]">
+                      <Checkbox
+                        checked={selectedContributions.length === currentItems.length}
+                        onCheckedChange={(checked) => {
+                          setSelectedContributions(checked ? currentItems.map(c => c.id) : [])
+                        }}
+                      />
+                    </TableHead>
+                    <TableHead>User</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Payment Method</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Tags</TableHead>
+                    <TableHead>Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {currentItems.map((contribution) => (
+                    <TableRow key={contribution.id}>
+                      <TableCell>
+                        <Checkbox
+                          checked={selectedContributions.includes(contribution.id)}
+                          onCheckedChange={(checked) => {
+                            setSelectedContributions(
+                              checked
+                                ? [...selectedContributions, contribution.id]
+                                : selectedContributions.filter((id) => id !== contribution.id)
+                            )
+                          }}
+                        />
+                      </TableCell>
+                      <TableCell>
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="link"
+                                className="p-0 h-auto"
+                                onClick={() => {
+                                  setSelectedUserId(contribution.userId)
+                                  setUserProfileVisible(true)
+                                }}
+                              >
+                                {contribution.user?.firstName} {contribution.user?.lastName}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <p>Click to view user profile</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      </TableCell>
+                        <TableCell>ZMW {contribution.amount.toFixed(2)}</TableCell>
+                      <TableCell>{new Date(contribution.contributionDate).toLocaleDateString()}</TableCell>
+                      <TableCell>{contribution.paymentMethod}</TableCell>
+                      <TableCell>
+                        <Badge variant={
+                          contribution.status === 'Approved' ? 'success' :
+                          contribution.status === 'Pending' ? 'warning' :
+                          'destructive'
+                        }>
+                          {contribution.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          {contribution.tags?.map((tag, index) => (
+                            <Badge key={index} variant="secondary" className="text-xs">
+                              {tag}
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-auto p-0 ml-1"
+                                onClick={() => handleRemoveTag(contribution.id, tag)}
+                              >
+                                &times;
+                              </Button>
+                            </Badge>
+                          ))}
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button size="sm" variant="outline"><Tag className="h-3 w-3" /></Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-80">
+                              <div className="flex gap-2">
+                                <Input
+                                  placeholder="Add new tag"
+                                  value={newTag}
+                                  onChange={(e) => setNewTag(e.target.value)}
+                                />
+                                <Button onClick={() => handleAddTag(contribution.id)}>Add</Button>
+                              </div>
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex space-x-2">
+                          <Button size="sm" onClick={() => handleApprove(contribution.id)} disabled={contribution.status === 'Approved'}>
+                            Approve
+                          </Button>
+                          <Button size="sm" variant="destructive" onClick={() => handleReject(contribution.id)} disabled={contribution.status === 'Rejected'}>
+                            Reject
+                          </Button>
+                          <Dialog>
+                            <DialogTrigger asChild>
+                              <Button size="sm" variant="outline">Set Next Payment</Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>Set Next Payment</DialogTitle>
+                              </DialogHeader>
+                              <div className="grid gap-4 py-4">
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                  <Label htmlFor="next-payment-date" className="text-right">
+                                    Date
+                                  </Label>
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <Button
+                                        variant={"outline"}
+                                        className={cn(
+                                          "w-[280px] justify-start text-left font-normal",
+                                          !nextPaymentDate && "text-muted-foreground"
+                                        )}
+                                      >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {nextPaymentDate ? format(nextPaymentDate, "PPP") : <span>Pick a date</span>}
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0">
+                                      <CalendarComponent
+                                        mode="single"
+                                        selected={nextPaymentDate}
+                                        onSelect={setNextPaymentDate}
+                                        initialFocus
+                                      />
+                                    </PopoverContent>
+                                  </Popover>
+                                </div>
+                                <div className="grid grid-cols-4 items-center gap-4">
+                                  <Label htmlFor="next-payment-amount" className="text-right">
+                                    Amount
+                                  </Label>
+                                  <Input
+                                    id="next-payment-amount"
+                                    type="number"
+                                    value={nextPaymentAmount}
+                                    onChange={(e) => setNextPaymentAmount(e.target.value)}
+                                    className="col-span-3"
+                                  />
+                                </div>
+                              </div>
+                              <DialogFooter>
+                                <Button onClick={() => handleSetNextPayment(contribution.id)}>Set Next Payment</Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="flex justify-end space-x-2">
+              <Button onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))} disabled={currentPage === 1}>
+                Previous
+              </Button>
+              <Button onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))} disabled={currentPage === totalPages}>
+                Next
+              </Button>
+            </div>
+          </TabsContent>
+
+          <TabsContent value="chart">
+            <Card>
+              <CardHeader>
+                <CardTitle>Contribution Trends</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-[400px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={sortedChartData}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="date" />
+                      <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
+                      <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
+                      <RechartsTooltip />
+                      <Line yAxisId="left" type="monotone" dataKey="totalAmount" stroke="#8884d8" name="Total Amount" />
+                      <Line yAxisId="right" type="monotone" dataKey="count" stroke="#82ca9d" name="Number of Contributions" />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+
+        <Dialog open={userProfileVisible} onOpenChange={setUserProfileVisible}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>User Profile</DialogTitle>
+            </DialogHeader>
+            {selectedUserId && (
+              <div className="space-y-4">
+                <div className="flex items-center space-x-4">
+                  <User className="h-12 w-12 text-gray-400" />
+                  <div>
+                    <h2 className="text-xl font-bold">{contributions.find(c => c.userId === selectedUserId)?.user?.firstName} {contributions.find(c => c.userId === selectedUserId)?.user?.lastName}</h2>
+                    <p className="text-sm text-gray500">{contributions.find(c => c.userId === selectedUserId)?.user?.email}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">User ID</p>
+                    <p>{selectedUserId}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Join Date</p>
+                    <p>{new Date(contributions.find(c => c.userId === selectedUserId)?.user?.joinedDate || '').toLocaleDateString()}</p>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-500">Total Contributions</p>
+                    <p>ZMW {contributions.filter(c => c.userId === selectedUserId).reduce((sum, c) => sum + c.amount, 0).toFixed(2)}</p>
+                  </div>
+                </div>
+                <div>
+                  <h3 className="text-lg font-semibold mb-2">Contribution History</h3>
+                  <ul className="space-y-2">
+                    {contributions
+                      .filter(c => c.userId === selectedUserId)
+                      .map(c => (
+                        <li key={c.id} className="flex justify-between items-center">
+                          <span>{new Date(c.contributionDate).toLocaleDateString()}</span>
+                          <span>ZMW {c.amount.toFixed(2)}</span>
+                          <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
+                            c.status === 'Approved' ? 'bg-green-100 text-green-800' :
+                            c.status === 'Pending' ? 'bg-yellow-100 text-yellow-800' :
+                            'bg-red-100 text-red-800'
+                          }`}>
+                            {c.status}
+                          </span>
+                        </li>
+                      ))
+                    }
+                  </ul>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={isSettingMonthlyContribution} onOpenChange={setIsSettingMonthlyContribution}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Confirm Monthly Contribution</DialogTitle>
+            </DialogHeader>
+            <p>Are you sure you want to set the monthly contribution to ZMW {monthlyContribution}?</p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setIsSettingMonthlyContribution(false)}>Cancel</Button>
+              <Button onClick={handleSetMonthlyContribution}>Confirm</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
     </TabsContent>
   )
 }
