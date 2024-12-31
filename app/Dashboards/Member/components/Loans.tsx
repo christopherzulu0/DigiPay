@@ -17,17 +17,15 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { ColumnDef, ColumnFiltersState, flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, SortingState, useReactTable, VisibilityState } from '@tanstack/react-table'
 import { AlertCircle, CalendarIcon, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, DollarSign, Download, FileText, MoreHorizontal, TrendingUp, Loader2 } from 'lucide-react'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Sector } from 'recharts'
-
 import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
 import { useSession } from 'next-auth/react'
-
-
+import PaymentSchedule from './PaymentSchedule'
+import { toast } from '@/hooks/use-toast'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
   data: TData[]
-  table: any;
 }
 
 function DataTable<TData, TValue>({
@@ -38,7 +36,6 @@ function DataTable<TData, TValue>({
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
   const [rowSelection, setRowSelection] = useState({})
-
 
   const table = useReactTable({
     data,
@@ -133,42 +130,55 @@ function DataTable<TData, TValue>({
   )
 }
 
-
-const mockPaymentSchedule = [
-  { id: 1, loanName: "Personal Loan", dueDate: "2024-03-15", amountDue: 250.00, status: "Upcoming", loanId: 1 },
-  { id: 2, loanName: "Business Loan", dueDate: "2024-03-20", amountDue: 500.00, status: "Upcoming", loanId: 2 },
-  { id: 3, loanName: "Home Improvement Loan", dueDate: "2024-04-01", amountDue: 750.00, status: "Scheduled", loanId: 3 },
-  { id: 4, loanName: "Personal Loan", dueDate: "2024-04-15", amountDue: 250.00, status: "Scheduled", loanId: 1 },
-  { id: 5, loanName: "Business Loan", dueDate: "2024-04-20", amountDue: 500.00, status: "Scheduled", loanId: 2 },
-  { id: 6, loanName: "Home Improvement Loan", dueDate: "2024-05-01", amountDue: 750.00, status: "Scheduled", loanId: 3 },
-  { id: 7, loanName: "Personal Loan", dueDate: "2024-05-15", amountDue: 250.00, status: "Scheduled", loanId: 1 },
-  { id: 8, loanName: "Business Loan", dueDate: "2024-05-20", amountDue: 500.00, status: "Scheduled", loanId: 2 },
-  { id: 9, loanName: "Home Improvement Loan", dueDate: "2024-06-01", amountDue: 750.00, status: "Scheduled", loanId: 3 },
-]
-
-
-const mockLoans = [
-  { id: 1, categoryId: 1, name: "Personal Loan", amount: 5000, remainingBalance: 3500, nextPayment: "2024-03-15", status: "Active", interestRate: 5.5, duration: 24 },
-  { id: 2, categoryId: 2, name: "Business Loan", amount: 10000, remainingBalance: 8000, nextPayment: "2024-03-20", status: "Active", interestRate: 6.0, duration: 36 },
-  { id: 3, categoryId: 3, name: "Home Improvement Loan", amount: 15000, remainingBalance: 12000, nextPayment: "2024-04-01", status: "Pending Approval", interestRate: 4.5, duration: 48 },
-]
-
-const loanComparison = [
-  { name: 'Personal Loan', interestRate: 5.5, amount: 5000 },
-  { name: 'Business Loan', interestRate: 6.0, amount: 10000 },
-  { name: 'Home Improvement', interestRate: 4.5, amount: 15000 },
-]
-
-
-
-
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042']
 
+interface Loan {
+  id: number;
+  categoryId: number;
+  name: string;
+  amount: number;
+  remainingBalance: number;
+  amountPaid: number;
+  nextPayment: string;
+  status: string;
+  interestRate: number;
+  duration: number;
+  trend?: React.ReactNode;
+}
+
+interface LoanApplication {
+  id: number;
+  amount: number;
+  status: string;
+  amountPaid: number;
+  remainingBalance: number;
+  loan: {
+    id: number;
+    name: string;
+    percentage: number;
+  };
+  user: {
+    email: string;
+    firstName: string;
+    lastName: string;
+  };
+  creditRating?: {
+    ratingLevel: string;
+  };
+}
+
+interface PaymentScheduleItem {
+  id: string;
+  loanName: string;
+  dueDate: string;
+  amountDue: number;
+  status: string;
+  loanId: number;
+}
+
 export default function Loans() {
-  // useContext hooks
   const { data: session } = useSession()
 
-  // useState hooks
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
@@ -180,23 +190,73 @@ export default function Loans() {
   const [loanAmount, setLoanAmount] = useState(5000)
   const [loanTerm, setLoanTerm] = useState(12)
   const [interestRate, setInterestRate] = useState(5)
-  const [selectedPayment, setSelectedPayment] = useState(null)
-  const [paymentSchedule, setPaymentSchedule] = useState([])
+  const [selectedPayment, setSelectedPayment] = useState<PaymentScheduleItem | null>(null)
+  const [paymentSchedule, setPaymentSchedule] = useState<PaymentScheduleItem[]>([])
   const [isAutoPayEnabled, setIsAutoPayEnabled] = useState(false)
-  const [selectedLoan, setSelectedLoan] = useState(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [loans, setLoans] = useState([])
-  const [error, setError] = useState(null)
+  const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null)
+  const [isLoading, setIsLoading] = useState(true) 
+  const [loans, setLoans] = useState<Loan[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [paymentMethod, setPaymentMethod] = useState('BANK_TRANSFER')
 
-  // Event handlers
   const handlePayment = (payment) => {
     setSelectedPayment(payment)
     setIsPaymentDialogOpen(true)
   }
 
-  const handleSetReminder = (payment) => {
+  const handleSetReminder = async (payment) => {
     setSelectedPayment(payment)
-    setIsReminderDialogOpen(true)
+    try {
+      const response = await fetch('/api/calendar', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          summary: `Payment Reminder: ${payment.loanName}`,
+          description: `Payment of ZMK ${payment.amountDue.toFixed(2)} due`,
+          start: {
+            dateTime: new Date(payment.dueDate).toISOString(),
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          },
+          end: {
+            dateTime: new Date(new Date(payment.dueDate).getTime() + 30 * 60000).toISOString(),
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          },
+          reminders: {
+            useDefault: false,
+            overrides: [
+              { method: 'email', minutes: 24 * 60 },
+              { method: 'popup', minutes: 30 },
+            ],
+          },
+        }),
+      })
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to set reminder')
+      }
+
+      const result = await response.json()
+      console.log('Reminder set successfully:', result)
+      toast({
+        title: "Reminder Set",
+        description: "Your payment reminder has been added to your Google Calendar.",
+      })
+    } catch (error) {
+      console.error('Error setting reminder:', error)
+      toast({
+        title: "Error",
+        description: error.message || "Failed to set reminder. Please try again.",
+        variant: "destructive",
+      })
+      if (error.message.includes('Please sign in with Google again')) {
+        // Prompt user to re-authenticate with Google
+        // You might want to redirect to a re-authentication page or show a modal
+      }
+    }
+    setIsReminderDialogOpen(false)
   }
 
   const handleMakePayment = (loanId) => {
@@ -209,11 +269,14 @@ export default function Loans() {
     if (selectedPayments.length > 0) {
       setIsBulkPaymentDialogOpen(true)
     } else {
-      alert("Please select at least one payment to process.")
+      toast({
+        title: "No Payments Selected",
+        description: "Please select at least one payment to process.",
+        variant: "destructive",
+      })
     }
   }
 
-  // Table columns definition
   const columns: ColumnDef<any>[] = [
     {
       id: "select",
@@ -292,7 +355,6 @@ export default function Loans() {
     },
   ]
 
-  // useReactTable hook
   const table = useReactTable({
     data: paymentSchedule,
     columns,
@@ -312,7 +374,6 @@ export default function Loans() {
     },
   })
 
-  // useEffect hooks
   useEffect(() => {
     const fetchLoans = async () => {
       try {
@@ -328,7 +389,8 @@ export default function Loans() {
           categoryId: loan.loan?.id || 0,
           name: loan.loan?.name || 'Unknown Loan',
           amount: loan.amount || 0,
-          remainingBalance: loan.amount || 0,
+          remainingBalance: loan.remainingBalance || loan.amount,
+          amountPaid: loan.amountPaid || 0,
           nextPayment: loan.applicationDate ? new Date(loan.applicationDate).toISOString().split('T')[0] : '',
           status: loan.status,
           interestRate: loan.loan?.percentage || 0,
@@ -351,7 +413,7 @@ export default function Loans() {
         setPaymentSchedule(schedule)
       } catch (err) {
         console.error('Error fetching loans:', err)
-        setError(err.message)
+        setError(err instanceof Error ? err.message : 'Failed to fetch loans')
       } finally {
         setIsLoading(false)
       }
@@ -362,7 +424,6 @@ export default function Loans() {
     }
   }, [session])
 
-  // useMemo hooks
   const totalDue = useMemo(() => 
     paymentSchedule.reduce((sum, payment) => sum + payment.amountDue, 0), 
     [paymentSchedule]
@@ -401,7 +462,6 @@ export default function Loans() {
     return Object.entries(grouped).map(([name, total]) => ({ name, total }));
   }, [paymentSchedule])
 
-  // Loading and error states
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-96">
@@ -429,6 +489,10 @@ export default function Loans() {
       payment.id === selectedPayment.id ? {...payment, status: "Paid"} : payment
     )
     setPaymentSchedule(updatedSchedule)
+    toast({
+      title: "Payment Processed",
+      description: `Successfully processed payment of ZMK ${selectedPayment.amountDue.toFixed(2)} for ${selectedPayment.loanName}`,
+    })
   }
 
   const confirmBulkPayment = () => {
@@ -440,531 +504,353 @@ export default function Loans() {
     )
     setPaymentSchedule(updatedSchedule)
     table.toggleAllPageRowsSelected(false)
+    toast({
+      title: "Bulk Payment Processed",
+      description: `Successfully processed payments for ${selectedPayments.length} selected items`,
+    })
   }
 
   const confirmSetReminder = () => {
-    console.log(`Setting reminder for payment of ${selectedPayment.amountDue} for ${selectedPayment.loanName}`)
-    setIsReminderDialogOpen(false)
+    handleSetReminder(selectedPayment)
   }
 
+  const submitPayment = async () => {
+    if (!selectedLoan || !paymentAmount) {
+      toast({
+        title: "Error",
+        description: "Please select a loan and enter a payment amount",
+        variant: "destructive",
+      })
+      return
+    }
 
-  const submitPayment = () => {
-    // Here you would typically make an API call to process the payment
-    console.log(`Processing payment of $${paymentAmount} for loan ${selectedLoan.id}`)
-    setIsPaymentDialogOpen(false)
-    setPaymentAmount(0)
+    if (paymentAmount <= 0) {
+      toast({
+        title: "Error",
+        description: "Payment amount must be greater than zero",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (paymentAmount > selectedLoan.remainingBalance) {
+      toast({
+        title: "Error",
+        description: `Payment amount (${paymentAmount}) exceeds remaining balance (${selectedLoan.remainingBalance})`,
+        variant: "destructive",
+      })
+      return
+    }
+
+    setIsLoading(true)
+    try {
+      console.log('Submitting payment:', { loanId: selectedLoan.id, amount: paymentAmount, paymentMethod })
+      const response = await fetch('/api/loans/payment', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          loanId: selectedLoan.id,
+          amount: paymentAmount,
+          paymentMethod: paymentMethod,
+        }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        console.error('Payment API error:', result)
+        throw new Error(result.error || 'Failed to process payment')
+      }
+
+      console.log('Payment API response:', result)
+
+      // Update the loans state with the new data
+      const updatedLoans = loans.map(loan => {
+        if (loan.id === selectedLoan.id) {
+          return {
+            ...loan,
+            remainingBalance: result.remainingBalance,
+            amountPaid: result.amountPaid,
+            status: result.loanApplication.status
+          }
+        }
+        return loan
+      })
+      setLoans(updatedLoans)
+
+      toast({
+        title: "Payment Successful",
+        description: `Your payment of ZMK ${paymentAmount.toFixed(2)} has been processed successfully. Remaining balance: ZMK ${result.remainingBalance.toFixed(2)}`,
+        variant: "default",
+        className: "bg-green-500 text-white",
+      })
+
+      setIsPaymentDialogOpen(false)
+      setPaymentAmount(0)
+      setSelectedLoan(null)
+
+    } catch (error) {
+      console.error('Payment error:', error)
+      toast({
+        title: "Payment Failed",
+        description: error instanceof Error ? error.message : "Failed to process payment. Please try again.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   const toggleAutoPay = (loanId) => {
     setIsAutoPayEnabled(!isAutoPayEnabled)
-    // Here you would typically make an API call to update the auto-pay settings
     console.log(`Auto-pay ${isAutoPayEnabled ? 'enabled' : 'disabled'} for loan ${loanId}`)
+    toast({
+      title: `Auto-pay ${isAutoPayEnabled ? 'Enabled' : 'Disabled'}`,
+      description: `Auto-pay has been ${isAutoPayEnabled ? 'enabled' : 'disabled'} for loan ${loanId}`,
+    })
   }
 
-
-
   return (
-   <>
-      
+    <>
       <TabsContent value="loans" className="space-y-6">
-            <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="text-2xl font-bold">Payment Schedule</CardTitle>
-        <CardDescription>Manage and track your upcoming loan payments</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Tabs defaultValue="table" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="table">Table View</TabsTrigger>
-            <TabsTrigger value="summary">Summary</TabsTrigger>
-          </TabsList>
-          <TabsContent value="table" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div className="flex flex-1 items-center space-x-2">
-                <Input
-                  placeholder="Filter loans..."
-                  value={(table.getColumn("loanName")?.getFilterValue() as string) ?? ""}
-                  onChange={(event) =>
-                    table.getColumn("loanName")?.setFilterValue(event.target.value)
-                  }
-                  className="max-w-sm"
-                
-                />
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="ml-auto">
-                      Columns <ChevronDown className="ml-2 h-4 w-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    {table
-                      .getAllColumns()
-                      .filter(
-                        (column) =>
-                          typeof column.accessorFn !== "undefined" && column.getCanHide()
-                      )
-                      .map((column) => {
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={column.id}
-                            className="capitalize"
-                            checked={column.getIsVisible()}
-                            onCheckedChange={(value) => column.toggleVisibility(!!value)}
-                          >
-                            {column.id}
-                          </DropdownMenuCheckboxItem>
-                        )
-                      })}
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-              <div className="flex items-center space-x-2">
-                <Button variant="outline" onClick={handleBulkPayment}>
-                  Pay Selected
-                </Button>
-                <Button variant="outline" onClick={() => setIsReminderDialogOpen(true)}>
-                  Set Reminders
-                </Button>
-              </div>
-            </div>
-            <DataTable columns={columns} data={paymentSchedule} />
-          </TabsContent>
-          <TabsContent value="summary" className="space-y-4">
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Total Due
-                  </CardTitle>
-                  <DollarSign className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold"> ZMK {totalDue.toFixed(2)}</div>
-                  <p className="text-xs text-muted-foreground">
-                    +2.1% from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Upcoming Payments
-                  </CardTitle>
-                  <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{upcomingCount}</div>
-                  <p className="text-xs text-muted-foreground">
-                    -3 from last month
-                  </p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">
-                    Payment Progress
-                  </CardTitle>
-                  <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">68%</div>
-                  <Progress value={68} className="mt-2" />
-                </CardContent>
-              </Card>
-            </div>
-            <Card>
-              <CardHeader>
-                <CardTitle>Payments by Loan</CardTitle>
+        <PaymentSchedule/>
+
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {loans.map((loan) => (
+            <Card key={loan.id} className="relative overflow-hidden">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">{loan.name}</CardTitle>
+                  {loan.trend}
+                </div>
+                <CardDescription>Loan ID: {loan.id}</CardDescription>
               </CardHeader>
               <CardContent>
-                <ResponsiveContainer width="100%" height={350}>
-                  <TooltipProvider>
-                  <BarChart data={paymentsByLoan}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis />
-                    <Tooltip />
-                    <Bar dataKey="total" fill="#8884d8" />
-                  </BarChart>
-                  </TooltipProvider>
-                </ResponsiveContainer>
+                <div className="mt-2 flex justify-between items-baseline">
+                  <div className="text-2xl font-bold"> ZMK {loan.amount.toFixed(2)}</div>
+                  <Badge variant={loan.status === 'Active' ? 'default' : 'secondary'}>
+                    {loan.status}
+                  </Badge>
+                </div>
+                <Progress 
+                  value={(loan.amount - loan.remainingBalance) / loan.amount * 100} 
+                  className="mt-4"
+                />
+                <div className="mt-2 text-sm text-muted-foreground">
+                ZMK {loan.remainingBalance.toFixed(2)} remaining
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <Label className="font-medium">Next Payment</Label>
+                    <div className="mt-1 flex items-center">
+                      <CalendarIcon className="mr-1 h-4 w-4 opacity-70" />{loan.nextPayment}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="font-medium">Interest Rate</Label>
+                    <div className="mt-1 flex items-center">
+                      <TrendingUp className="mr-1 h-4 w-4 opacity-70" />{loan.interestRate}%
+                    </div>
+                  </div>
+                </div>
               </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-      <CardFooter className="flex justify-between">
-        <Button variant="outline">
-          <Download className="mr-2 h-4 w-4" />
-          Download Schedule
-        </Button>
-        <Button variant="default">
-          <CreditCard className="mr-2 h-4 w-4" />
-          Set Up Auto-Pay
-        </Button>
-      </CardFooter>
-
-      <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Make a Payment</DialogTitle>
-            <DialogDescription>
-              Confirm the payment details for {selectedPayment?.loanName}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-amount" className="text-right">
-                Amount
-              </Label>
-              <Input
-                id="payment-amount"
-                type="text"
-                value={selectedPayment ? ` ZMK ${selectedPayment.amountDue.toFixed(2)}` : ""}
-                className="col-span-3"
-                readOnly
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-date" className="text-right">
-                Due Date
-              </Label>
-              <Input
-                id="payment-date"
-                type="text"
-                value={selectedPayment ? format(new Date(selectedPayment.dueDate), "MMM d, yyyy") : ""}
-                className="col-span-3"
-                readOnly
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-method" className="text-right">
-                Payment Method
-              </Label>
-              <Select defaultValue="bank">
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bank">Bank Transfer</SelectItem>
-                  <SelectItem value="card">Credit Card</SelectItem>
-                  <SelectItem value="mobile">Mobile Money</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox id="terms" />
-              <Label htmlFor="terms">I agree to the terms and conditions</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={confirmPayment}>Confirm Payment</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isBulkPaymentDialogOpen} onOpenChange={setIsBulkPaymentDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Bulk Payment</DialogTitle>
-            <DialogDescription>
-              Confirm the bulk payment for selected loans
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="bulk-payment-amount" className="text-right">
-                Total Amount
-              </Label>
-              <Input
-                id="bulk-payment-amount"
-                type="text"
-                value={` ZMK ${table.getFilteredSelectedRowModel().rows.reduce((sum, row) => sum + row.original.amountDue, 0).toFixed(2)}`}
-                className="col-span-3"
-                readOnly
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="bulk-payment-method" className="text-right">
-                Payment Method
-              </Label>
-              <Select defaultValue="bank">
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bank">Bank Transfer</SelectItem>
-                  <SelectItem value="card">Credit Card</SelectItem>
-                  <SelectItem value="mobile">Mobile Money</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center space-x-2">
-              <Checkbox id="bulk-terms" />
-              <Label htmlFor="bulk-terms">I agree to the terms and conditions</Label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsBulkPaymentDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={confirmBulkPayment}>Confirm Bulk Payment</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={isReminderDialogOpen} onOpenChange={setIsReminderDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Set Reminder</DialogTitle>
-            <DialogDescription>
-              Set a reminder for your upcoming payment
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="reminder-date" className="text-right">
-                Reminder Date
-              </Label>
-              <Input
-                id="reminder-date"
-                type="date"
-                className="col-span-3"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="reminder-method" className="text-right">
-                Reminder Method
-              </Label>
-              <Select defaultValue="email">
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select reminder method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="email">Email</SelectItem>
-                  <SelectItem value="sms">SMS</SelectItem>
-                  <SelectItem value="push">Push Notification</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsReminderDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={confirmSetReminder}>Set Reminder</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </Card>
-
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {loans.map((loan) => (
-          <Card key={loan.id} className="relative overflow-hidden">
-            <CardHeader className="pb-2">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-lg">{loan.name}</CardTitle>
-                {loan.trend}
+              <CardFooter className="flex justify-between pt-4">
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button variant="outline" size="sm" onClick={() => console.log(`View details for loan ${loan.id}`)}>
+                        <FileText className="mr-2 h-4 w-4" />
+                        Details
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>View full loan details and history</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button variant="default" size="sm" onClick={() => handleMakePayment(loan.id)}>
+                        <DollarSign className="mr-2 h-4 w-4" />
+                        Pay Now
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Make a payment on this loan</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              </CardFooter>
+              <div className="absolute top-2 right-2">
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Switch
+                        id={`autopay-${loan.id}`}
+                        checked={isAutoPayEnabled}
+                        onCheckedChange={() => toggleAutoPay(loan.id)}
+                      />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>{isAutoPayEnabled ? 'Disable' : 'Enable'} auto-pay for this loan</p>
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               </div>
-              <CardDescription>Loan ID: {loan.id}</CardDescription>
+            </Card>
+          ))}
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Loan Comparison</CardTitle>
+              <CardDescription>Compare your current loans</CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="mt-2 flex justify-between items-baseline">
-                <div className="text-2xl font-bold"> ZMK {loan.amount.toFixed(2)}</div>
-                <Badge variant={loan.status === 'Active' ? 'default' : 'secondary'}>
-                  {loan.status}
-                </Badge>
-              </div>
-              <Progress 
-                value={(loan.amount - loan.remainingBalance) / loan.amount * 100} 
-                className="mt-4"
-              />
-              <div className="mt-2 text-sm text-muted-foreground">
-              ZMK {loan.remainingBalance.toFixed(2)} remaining
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
-                <div>
-                  <Label className="font-medium">Next Payment</Label>
-                  <div className="mt-1 flex items-center">
-                    <CalendarIcon className="mr-1 h-4 w-4 opacity-70" />{loan.nextPayment}
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={loanComparison}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="name" />
+                  <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
+                  <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
+                  <RechartsTooltip />
+                  <Bar yAxisId="left" dataKey="amount" fill="#8884d8" name="Loan Amount" />
+                  <Bar yAxisId="right" dataKey="interestRate" fill="#82ca9d" name="Interest Rate (%)" />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Loan Distribution</CardTitle>
+              <CardDescription>Breakdown of your loans by amount</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <PieChart>
+                  <Pie
+                    data={loanDistribution}
+                    cx="50%"
+                    cy="50%"
+                    labelLine={false}
+                    outerRadius={80}
+                    fill="#8884d8"
+                    dataKey="value"
+                  >
+                    {loanDistribution.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <RechartsTooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="mt-4 grid grid-cols-2 gap-2">
+                {loanDistribution.map((entry, index) => (
+                  <div key={entry.name} className="flex items-center">
+                    <div className="w-3 h-3 mr-2" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
+                    <span className="text-sm">{entry.name}: ZMW {entry.value}</span>
                   </div>
-                </div>
-                <div>
-                  <Label className="font-medium">Interest Rate</Label>
-                  <div className="mt-1 flex items-center">
-                    <TrendingUp className="mr-1 h-4 w-4 opacity-70" />{loan.interestRate}%
-                  </div>
-                </div>
+                ))}
               </div>
             </CardContent>
-            <CardFooter className="flex justify-between pt-4">
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="sm" onClick={() => console.log(`View details for loan ${loan.id}`)}>
-                      <FileText className="mr-2 h-4 w-4" />
-                      Details
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>View full loan details and history</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button variant="default" size="sm" onClick={() => handleMakePayment(loan.id)}>
-                      <DollarSign className="mr-2 h-4 w-4" />
-                      Pay Now
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>Make a payment on this loan</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </CardFooter>
-            <div className="absolute top-2 right-2">
-              <TooltipProvider>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Switch
-                      id={`autopay-${loan.id}`}
-                      checked={isAutoPayEnabled}
-                      onCheckedChange={() => toggleAutoPay(loan.id)}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{isAutoPayEnabled ? 'Disable' : 'Enable'} auto-pay for this loan</p>
-                  </TooltipContent>
-                </Tooltip>
-              </TooltipProvider>
-            </div>
           </Card>
-        ))}
-      </div>
+        </div>
 
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Loan Comparison</CardTitle>
-            <CardDescription>Compare your current loans</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <BarChart data={loanComparison}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="name" />
-                <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
-                <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
-                <RechartsTooltip />
-                <Bar yAxisId="left" dataKey="amount" fill="#8884d8" name="Loan Amount" />
-                <Bar yAxisId="right" dataKey="interestRate" fill="#82ca9d" name="Interest Rate (%)" />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Loan Distribution</CardTitle>
-            <CardDescription>Breakdown of your loans by amount</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={loanDistribution}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {loanDistribution.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <RechartsTooltip />
-              </PieChart>
-            </ResponsiveContainer>
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              {loanDistribution.map((entry, index) => (
-                <div key={entry.name} className="flex items-center">
-                  <div className="w-3 h-3 mr-2" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
-                  <span className="text-sm">{entry.name}: ${entry.value}</span>
+        <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+          <DialogContent className="sm:max-w-[425px]">
+            <DialogHeader>
+              <DialogTitle>Make a Payment</DialogTitle>
+              <DialogDescription>
+                Enter the amount you want to pay for {selectedLoan?.name}
+              </DialogDescription>
+            </DialogHeader>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="payment-amount" className="text-right">
+                  Amount
+                </Label>
+                <Input
+                  id="payment-amount"
+                  type="number"
+                  value={paymentAmount}
+                  onChange={(e) => {
+                    const value = parseFloat(e.target.value)
+                    if (!isNaN(value) && value >= 0) {
+                      setPaymentAmount(value)
+                    }
+                  }}
+                  className="col-span-3"
+                  placeholder="Enter amount"
+                  min="0"
+                  step="0.01"
+                  required
+                />
+              </div>
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="payment-method" className="text-right">
+                  Payment Method
+                </Label>
+                <Select value={paymentMethod} onValueChange={setPaymentMethod}>
+                  <SelectTrigger className="col-span-3">
+                    <SelectValue placeholder="Select payment method" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="BANK_TRANSFER">Bank Transfer</SelectItem>
+                    <SelectItem value="CREDIT_CARD">Credit Card</SelectItem>
+                    <SelectItem value="MOBILE_MONEY">Mobile Money</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              {selectedLoan && (
+                <div className="col-span-4 space-y-2">
+                  <div className="flex justify-between text-sm">
+                    <span>Loan Amount:</span>
+                    <span>ZMK {selectedLoan.amount.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-sm">
+                    <span>Remaining Balance:</span>
+                    <span>ZMK {selectedLoan.remainingBalance.toFixed(2)}</span>
+                  </div>
+                  {paymentAmount > 0 && (
+                    <div className="flex justify-between text-sm font-medium">
+                      <span>New Balance After Payment:</span>
+                      <span>ZMK {Math.max(0, selectedLoan.remainingBalance - paymentAmount).toFixed(2)}</span>
+                    </div>
+                  )}
                 </div>
-              ))}
+              )}
             </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      
-
-      <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Make a Payment</DialogTitle>
-            <DialogDescription>
-              Enter the amount you want to pay for {selectedLoan?.name}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-amount" className="text-right">
-                Amount
-              </Label>
-              <Input
-                id="payment-amount"
-                type="number"
-                value={paymentAmount}
-                onChange={(e) => setPaymentAmount(Number(e.target.value))}
-                className="col-span-3"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-date" className="text-right">
-                Payment Date
-              </Label>
-              <Input
-                id="payment-date"
-                type="date"
-                defaultValue={new Date().toISOString().split('T')[0]}
-                className="col-span-3"
-              />
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-method" className="text-right">
-                Payment Method
-              </Label>
-              <Select defaultValue="bank">
-                
-                <SelectTrigger className="col-span-3">
-                  <SelectValue placeholder="Select payment method" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="bank">Bank Transfer</SelectItem>
-                  <SelectItem value="card">Credit Card</SelectItem>
-                  <SelectItem value="mobile">Mobile Money</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsPaymentDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={submitPayment}>Confirm Payment</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </TabsContent>  
-   </>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => {
+                setIsPaymentDialogOpen(false)
+                setPaymentAmount(0)
+                setSelectedLoan(null)
+              }}>
+                Cancel
+              </Button>
+              <Button 
+                onClick={submitPayment} 
+                disabled={isLoading || !paymentAmount || (selectedLoan && paymentAmount > selectedLoan.remainingBalance)}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  'Confirm Payment'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </TabsContent>
+    </>
   )
 }
+

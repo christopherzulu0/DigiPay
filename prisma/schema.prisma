@@ -1,9 +1,3 @@
-// datasource db {
-//   provider  = "postgresql"
-//   url       = env("POSTGRES_PRISMA_URL") // uses connection pooling
-//   directUrl = env("POSTGRES_URL_NON_POOLING") // uses a direct connection
-// }
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -11,20 +5,6 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-}
-
-enum UserRole {
-  MEMBER
-  ADMIN
-  KYC_APPROVER
-  LOAN_APPROVER
-  CONTRIBUTION_APPROVER
-}
-
-enum UserStatus {
-  APPROVED
-  REJECTED
-  PENDING
 }
 
 model User {
@@ -42,30 +22,33 @@ model User {
   joinedDate            DateTime             @default(now())
   status                UserStatus           @default(PENDING)
   role                  UserRole             @default(MEMBER)
-  kyc                   KYC[]
-  dependents            Dependent[]
-  mobileMoneyAccounts   MobileMoneyAccount[]
-  bankAccounts          BankAccount[]
-  loanApplications      LoanApplication[]
-  accountTransactions   AccountTransaction[]
-  creditRatings         CreditRating[]
-  loanManagement        LoanManagement[]
-  issues                Issue[]
-  approvedDisbursements LoanDisbursement[]   @relation("ApprovedBy")
-  contributions         Contribution[]
-  approvedContributions Contribution[]       @relation("ContributionApprovedBy")
-  approvedLoans         LoanManagement[]     @relation("LoanApprovedBy")
   password              String
-  passwordResets        PasswordReset[]
-  approvedApplications  LoanApplication[]    @relation("LoanApprovedBy")
-  notifications         Notification[]
+  accounts              Account[]
+  accountTransactions   AccountTransaction[]
+  bankAccounts          BankAccount[]
+  approvedContributions Contribution[]       @relation("ContributionApprovedBy")
+  contributions         Contribution[]
   contributionGoals     ContributionGoal[]
+  creditRatings         CreditRating?
   creditScoreHistory    CreditScoreHistory[]
+  dependents            Dependent[]
+  issues                Issue[]
+  kyc                   KYC?
+  approvedApplications  LoanApplication[]    @relation("LoanApprovedBy")
+  loanApplications      LoanApplication[]
+  approvedDisbursements LoanDisbursement[]   @relation("ApprovedBy")
+  approvedLoans         LoanManagement[]     @relation("LoanApprovedBy")
+  loanManagement        LoanManagement[]
+  mobileMoneyAccounts   MobileMoneyAccount[]
+  notifications         Notification[]
+  passwordResets        PasswordReset[]
+  sessions              Session[]
+  twoFactorEnabled      Boolean              @default(false)
+  twoFactorSecret       String?              // Stored encrypted
 }
 
 model KYC {
   id                      Int       @id @default(autoincrement())
-  user                    User      @relation(fields: [userId], references: [id])
   userId                  Int       @unique
   status                  String    @default("PENDING")
   idType                  String
@@ -82,11 +65,11 @@ model KYC {
   rejectedDate            DateTime?
   createdAt               DateTime  @default(now())
   updatedAt               DateTime  @updatedAt
+  user                    User      @relation(fields: [userId], references: [id])
 }
 
 model Dependent {
   id                           Int      @id @default(autoincrement())
-  user                         User     @relation(fields: [userId], references: [id])
   userId                       Int
   dependentMemberId            String   @unique
   firstName                    String
@@ -99,24 +82,25 @@ model Dependent {
   dob                          DateTime
   primaryContact               String?
   email                        String?  @unique
+  user                         User     @relation(fields: [userId], references: [id])
 }
 
 model MobileMoneyAccount {
   id            Int    @id @default(autoincrement())
-  user          User   @relation(fields: [userId], references: [id])
   userId        Int
   network       String
   accountNumber String @unique
+  user          User   @relation(fields: [userId], references: [id])
 }
 
 model BankAccount {
   id            Int    @id @default(autoincrement())
-  user          User   @relation(fields: [userId], references: [id])
   userId        Int
   accountName   String
   accountNumber String @unique
   bankName      String
   sortCode      String
+  user          User   @relation(fields: [userId], references: [id])
 }
 
 model LoanCategory {
@@ -127,48 +111,51 @@ model LoanCategory {
 
 model Loan {
   id               Int               @id @default(autoincrement())
-  category         LoanCategory      @relation(fields: [categoryId], references: [id])
   categoryId       Int
   name             String
   amount           Float
   duration         Int
   percentage       Float
   description      String?
+  category         LoanCategory      @relation(fields: [categoryId], references: [id])
   loanApplications LoanApplication[]
 }
 
 model LoanApplication {
-  id              Int       @id @default(autoincrement())
-  user            User      @relation(fields: [userId], references: [id])
+  id              Int                  @id @default(autoincrement())
   userId          Int
-  loan            Loan      @relation(fields: [loanId], references: [id])
   loanId          Int
   loanType        String
   amount          Float
   duration        Int
   purpose         String
-  status          String    @default("PENDING")
-  applicationDate DateTime  @default(now())
-  approvedBy      User?     @relation("LoanApprovedBy", fields: [approvedById], references: [id])
+  status          String               @default("PENDING")
+  applicationDate DateTime             @default(now())
   approvedById    Int?
   approvedAt      DateTime?
   notes           String?
-  creditRating    CreditRating? @relation(fields: [creditRatingId], references: [id])
   creditRatingId  Int?
-  disbursements   LoanDisbursement[]
+  amountPaid      Float                @default(0)
+  remainingBalance Float                @default(0)
+  lastPaymentDate DateTime?
   transactions    AccountTransaction[]
+  approvedBy      User?                @relation("LoanApprovedBy", fields: [approvedById], references: [id])
+  creditRating    CreditRating?        @relation(fields: [creditRatingId], references: [id])
+  loan            Loan                 @relation(fields: [loanId], references: [id])
+  user            User                 @relation(fields: [userId], references: [id])
+  disbursements   LoanDisbursement[]
 }
 
 model LoanDisbursement {
   id                Int             @id @default(autoincrement())
-  loanApplication   LoanApplication @relation(fields: [loanApplicationId], references: [id])
   loanApplicationId Int
   amountDisbursed   Float
   disbursementDate  DateTime        @default(now())
-  approvedBy        User            @relation("ApprovedBy", fields: [approvedById], references: [id])
   approvedById      Int
   otpSent           String?
   status            String
+  approvedBy        User            @relation("ApprovedBy", fields: [approvedById], references: [id])
+  loanApplication   LoanApplication @relation(fields: [loanApplicationId], references: [id])
 }
 
 model TransactionType {
@@ -179,119 +166,116 @@ model TransactionType {
 
 model AccountTransaction {
   id                Int              @id @default(autoincrement())
-  user              User             @relation(fields: [userId], references: [id])
   userId            Int
-  transactionType   TransactionType  @relation(fields: [transactionTypeId], references: [id])
   transactionTypeId Int
   amount            Float
   transactionDate   DateTime         @default(now())
   referenceNumber   String           @unique
-  contribution      Contribution?
-  loanApplication   LoanApplication? @relation(fields: [loanApplicationId], references: [id])
   loanApplicationId Int?
+  loanApplication   LoanApplication? @relation(fields: [loanApplicationId], references: [id])
+  transactionType   TransactionType  @relation(fields: [transactionTypeId], references: [id])
+  user              User             @relation(fields: [userId], references: [id])
+  contribution      Contribution?
 }
 
 model CreditRating {
-  id               Int               @id @default(autoincrement())
-  user             User              @relation(fields: [userId], references: [id])
-  userId           Int
-  score            Int
-  ratingLevel      String
-  contributionScore Boolean          @default(false)
-  incomeProof      Bytes?
-  salaryAmount     Float?
-  salaryDeductions Json?
-  rentalIncome     Float?
-  rentalAgreement  Bytes?
-  otherIncome      Float?
-  otherIncomeProof Bytes?
-  ratingDate       DateTime          @default(now())
-  lastUpdated      DateTime          @updatedAt
-  loanApplications LoanApplication[]
-
-  @@unique([userId])
+  id                Int               @id @default(autoincrement())
+  userId            Int               @unique
+  ratingLevel       String
+  incomeProof       Bytes?
+  salaryAmount      Float?
+  salaryDeductions  Json?
+  rentalIncome      Float?
+  rentalAgreement   Bytes?
+  otherIncome       Float?
+  otherIncomeProof  Bytes?
+  ratingDate        DateTime          @default(now())
+  lastUpdated       DateTime          @updatedAt
+  contributionScore Boolean           @default(false)
+  score             Int
+  user              User              @relation(fields: [userId], references: [id])
+  loanApplications  LoanApplication[]
 }
 
 model CreditScoreHistory {
-  id          Int      @id @default(autoincrement())
-  user        User     @relation(fields: [userId], references: [id])
-  userId      Int
-  score       Int
-  status      String
-  details     Json?
-  createdAt   DateTime @default(now())
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  score     Int
+  status    String
+  details   Json?
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model LoanManagement {
   id             Int       @id @default(autoincrement())
-  user           User      @relation(fields: [userId], references: [id])
   userId         Int
   amountApproved Float
   interestRate   Float
   tenure         Int
   status         String
-  approvedBy     User      @relation("LoanApprovedBy", fields: [approvedById], references: [id])
   approvedById   Int
   approvedAt     DateTime  @default(now())
   disbursedAt    DateTime?
   otpSent        String?
   otpVerified    Boolean   @default(false)
+  approvedBy     User      @relation("LoanApprovedBy", fields: [approvedById], references: [id])
+  user           User      @relation(fields: [userId], references: [id])
 }
 
 model Issue {
   id          Int      @id @default(autoincrement())
-  user        User     @relation(fields: [userId], references: [id])
   userId      Int
   issueType   String
   description String
   issueDate   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id])
 }
 
 model Contribution {
-  id                 Int                     @id @default(autoincrement())
-  user               User                    @relation(fields: [userId], references: [id])
+  id                 Int                      @id @default(autoincrement())
   userId             Int
   amount             Float
-  contributionDate   DateTime                @default(now())
+  contributionDate   DateTime                 @default(now())
   paymentMethod      String
-  status             String                  @default("PENDING")
-  approvedBy         User?                   @relation("ContributionApprovedBy", fields: [approvedById], references: [id])
+  status             String                   @default("PENDING")
   approvedById       Int?
   approvedAt         DateTime?
   notes              String?
-  accountTransaction AccountTransaction      @relation(fields: [transactionId], references: [id])
-  transactionId      Int                     @unique
-  goal               ContributionGoal?       @relation(fields: [goalId], references: [id])
+  transactionId      Int                      @unique
   goalId             Int?
-  allocations        ContributionAllocation[]
   remainingAmount    Float?
-  nextPaymentDate    DateTime?
   nextPaymentAmount  Float?
+  nextPaymentDate    DateTime?
+  approvedBy         User?                    @relation("ContributionApprovedBy", fields: [approvedById], references: [id])
+  goal               ContributionGoal?        @relation(fields: [goalId], references: [id])
+  accountTransaction AccountTransaction       @relation(fields: [transactionId], references: [id])
+  user               User                     @relation(fields: [userId], references: [id])
+  allocations        ContributionAllocation[]
 }
 
 model PasswordReset {
   id        Int      @id @default(autoincrement())
   token     String   @unique
   userId    Int
-  user      User     @relation(fields: [userId], references: [id])
   expiresAt DateTime
   createdAt DateTime @default(now())
   used      Boolean  @default(false)
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model Notification {
   id        Int      @id @default(autoincrement())
-  user      User     @relation(fields: [userId], references: [id])
   userId    Int
   type      String
   message   String
   status    String   @default("UNREAD")
   createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id])
 }
 
 model ContributionGoal {
   id            Int            @id @default(autoincrement())
-  user          User           @relation(fields: [userId], references: [id])
   userId        Int
   targetAmount  Float
   startDate     DateTime       @default(now())
@@ -301,14 +285,15 @@ model ContributionGoal {
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
   contributions Contribution[]
+  user          User           @relation(fields: [userId], references: [id])
 }
 
 model ContributionAllocation {
-  id              Int           @id @default(autoincrement())
-  contribution    Contribution  @relation(fields: [contributionId], references: [id])
-  contributionId  Int
-  month           DateTime
-  amount          Float
+  id             Int          @id @default(autoincrement())
+  contributionId Int
+  month          DateTime
+  amount         Float
+  contribution   Contribution @relation(fields: [contributionId], references: [id])
 }
 
 model GlobalSetting {
@@ -317,3 +302,50 @@ model GlobalSetting {
   value String
 }
 
+model Account {
+  id                String  @id @default(cuid())
+  userId            Int
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       Int
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+enum UserRole {
+  MEMBER
+  ADMIN
+  KYC_APPROVER
+  LOAN_APPROVER
+  CONTRIBUTION_APPROVER
+}
+
+enum UserStatus {
+  APPROVED
+  REJECTED
+  PENDING
+}
