@@ -15,7 +15,7 @@ import { AlertCircleIcon, AlertTriangleIcon, CheckCircleIcon, CheckIcon, EyeIcon
 import React,{useState, useEffect} from 'react'
 import { DateRange } from 'react-day-picker'
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer } from 'recharts'
-import { Loader2, User, Briefcase, CreditCard,Mail, Hash , DollarSign} from 'lucide-react'
+import { Loader2, User, Briefcase, CreditCard, Mail, Hash, DollarSign } from 'lucide-react'
 import { Alert,  AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -98,14 +98,14 @@ export default function Kyc() {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [kycStatusData, setKycStatusData] = useState([])
 
-  const renderInfoItem = (icon: React.ReactNode, label: string, value: string) => (
+  const renderInfoItem = (icon: React.ReactNode, label: string, value: string | undefined) => (
     <div className="flex items-center space-x-3">
       <div className="flex-shrink-0 w-10 h-10 bg-gray-100 rounded-full flex items-center justify-center">
         {icon}
       </div>
       <div>
         <p className="text-sm font-medium text-gray-500">{label}</p>
-        <p className="text-sm font-semibold">{value}</p>
+        <p className="text-sm font-semibold">{value || 'N/A'}</p>
       </div>
     </div>
   )
@@ -380,7 +380,7 @@ export default function Kyc() {
                         paddingAngle={5}
                         dataKey="value"
                         label={({ name, value, percent }) => {
-                          const label = name.charAt(0) + name.slice(1).toLowerCase()
+                          const label = (name && typeof name === 'string') ? (name.charAt(0) + name.slice(1).toLowerCase()) : '';
                           return `${label}: ${value} (${(percent * 100).toFixed(0)}%)`
                         }}
                       >
@@ -399,7 +399,7 @@ export default function Kyc() {
                       </Pie>
                       <Tooltip 
                         formatter={(value, name) => {
-                          const label = name.charAt(0) + name.slice(1).toLowerCase()
+                          const label = (name && typeof name === 'string') ? (name.charAt(0) + name.slice(1).toLowerCase()) : '';
                           const percentage = ((value as number) / kycVerifications.length * 100).toFixed(1)
                           return [`${value} verifications (${percentage}%)`, label]
                         }}
@@ -412,7 +412,7 @@ export default function Kyc() {
                         }}
                       />
                       <Legend 
-                        formatter={(value) => value.charAt(0) + value.slice(1).toLowerCase()}
+                        formatter={(value) => (value && typeof value === 'string') ? (value.charAt(0) + value.slice(1).toLowerCase()) : ''}
                         iconType="circle"
                         layout="horizontal"
                         verticalAlign="bottom"
@@ -642,12 +642,12 @@ export default function Kyc() {
             {selectedKyc && (
               <div className="flex items-center space-x-4">
                 <Avatar className="w-16 h-16">
-                  <AvatarImage src={`https://api.dicebear.com/6.x/initials/svg?seed=${selectedKyc.user.firstName} ${selectedKyc.user.lastName}`} />
-                  <AvatarFallback>{selectedKyc.user.firstName[0]}{selectedKyc.user.lastName[0]}</AvatarFallback>
+                  <AvatarImage src={`https://api.dicebear.com/6.x/initials/svg?seed=${selectedKyc.user?.firstName || ''} ${selectedKyc.user?.lastName || ''}`} />
+                  <AvatarFallback>{selectedKyc.user?.firstName?.[0] || ''}{selectedKyc.user?.lastName?.[0] || ''}</AvatarFallback>
                 </Avatar>
                 <div>
-                  <h2 className="text-xl font-semibold">{selectedKyc.user.firstName} {selectedKyc.user.lastName}</h2>
-                  <p className="text-sm text-gray-500">Member ID: {selectedKyc.user.memberId}</p>
+                  <h2 className="text-xl font-semibold">{selectedKyc.user?.firstName || ''} {selectedKyc.user?.lastName || ''}</h2>
+                  <p className="text-sm text-gray-500">Member ID: {selectedKyc.user?.memberId || 'N/A'}</p>
                 </div>
               </div>
             )}
@@ -666,8 +666,8 @@ export default function Kyc() {
                     <Card>
                       <CardContent className="pt-6">
                         <div className="grid grid-cols-2 gap-6">
-                          {renderInfoItem(<Mail className="w-5 h-5 text-blue-500" />, "Email", selectedKyc.user.email)}
-                          {renderInfoItem(<Hash className="w-5 h-5 text-green-500" />, "Member ID", selectedKyc.user.memberId)}
+                          {renderInfoItem(<Mail className="w-5 h-5 text-blue-500" />, "Email", selectedKyc.user?.email)}
+                          {renderInfoItem(<Hash className="w-5 h-5 text-green-500" />, "Member ID", selectedKyc.user?.memberId)}
                           {renderInfoItem(<CreditCard className="w-5 h-5 text-purple-500" />, "ID Type", selectedKyc.idType)}
                           {renderInfoItem(<Hash className="w-5 h-5 text-orange-500" />, "ID Number", selectedKyc.idNumber)}
                         </div>
@@ -797,3 +797,4 @@ export default function Kyc() {
     </>
   )
 }
+

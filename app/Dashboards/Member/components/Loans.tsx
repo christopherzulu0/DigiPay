@@ -259,10 +259,7 @@ export default function Loans() {
     setIsReminderDialogOpen(false)
   }
 
-  const handleMakePayment = (loanId) => {
-    setSelectedLoan(loans.find(loan => loan.id === loanId))
-    setIsPaymentDialogOpen(true)
-  }
+
 
   const handleBulkPayment = () => {
     const selectedPayments = table.getFilteredSelectedRowModel().rows
@@ -514,6 +511,11 @@ export default function Loans() {
     handleSetReminder(selectedPayment)
   }
 
+  const handleMakePayment = (loanId: number) => {
+    setSelectedLoan(loans.find(loan => loan.id === loanId) || null)
+    setIsPaymentDialogOpen(true)
+  }
+ 
   const submitPayment = async () => {
     if (!selectedLoan || !paymentAmount) {
       toast({
@@ -567,7 +569,7 @@ export default function Loans() {
       console.log('Payment API response:', result)
 
       // Update the loans state with the new data
-      const updatedLoans = loans.map(loan => {
+      setLoans(prevLoans => prevLoans.map(loan => {
         if (loan.id === selectedLoan.id) {
           return {
             ...loan,
@@ -577,8 +579,7 @@ export default function Loans() {
           }
         }
         return loan
-      })
-      setLoans(updatedLoans)
+      }))
 
       toast({
         title: "Payment Successful",
@@ -602,6 +603,7 @@ export default function Loans() {
       setIsLoading(false)
     }
   }
+  
 
   const toggleAutoPay = (loanId) => {
     setIsAutoPayEnabled(!isAutoPayEnabled)
@@ -813,7 +815,7 @@ export default function Loans() {
                     <span>ZMK {selectedLoan.amount.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-sm">
-                    <span>Remaining Balance:</span>
+                    <span>Current Remaining Balance:</span>
                     <span>ZMK {selectedLoan.remainingBalance.toFixed(2)}</span>
                   </div>
                   {paymentAmount > 0 && (

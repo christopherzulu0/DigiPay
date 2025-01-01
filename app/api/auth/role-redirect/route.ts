@@ -18,10 +18,10 @@ export async function GET() {
         redirectUrl = '/Dashboards/Admin'
         break
       case 'KYC_APPROVER':
-        redirectUrl = '/Dashboards/KycApprover'
+        redirectUrl = '/Dashboards/Admin'
         break
       case 'LOAN_APPROVER':
-        redirectUrl = '/Dashboards/LoanApprover'
+        redirectUrl = '/Dashboards/Admin'
         break
       case 'MEMBER':
         redirectUrl = '/Dashboards/Member'

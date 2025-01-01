@@ -1,3 +1,4 @@
+
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '../../auth/[...nextauth]/route'
@@ -11,6 +12,8 @@ export async function POST(req: Request) {
     }
 
     const { loanId, amount, paymentMethod } = await req.json()
+
+    console.log('Received payment request:', { loanId, amount, paymentMethod })
 
     // Validate input
     if (!loanId || !amount || !paymentMethod) {
@@ -44,6 +47,8 @@ export async function POST(req: Request) {
     if (!loanApplication) {
       return NextResponse.json({ error: 'Loan not found or not approved' }, { status: 404 })
     }
+
+    console.log('Loan application found:', loanApplication)
 
     // Get current remaining balance
     const currentRemainingBalance = loanApplication.remainingBalance
@@ -107,9 +112,12 @@ export async function POST(req: Request) {
         transaction, 
         updatedLoan,
         remainingBalance: newRemainingBalance,
+        amountPaid: newAmountPaid,
         totalAmount: loanApplication.amount * (1 + (loanApplication.loan.percentage / 100))
       }
     })
+
+    console.log('Payment processed:', result)
 
     return NextResponse.json({
       success: true,
@@ -117,8 +125,8 @@ export async function POST(req: Request) {
       transaction: result.transaction,
       loanApplication: result.updatedLoan,
       remainingBalance: result.remainingBalance,
-      totalAmount: result.totalAmount,
-      amountPaid: result.updatedLoan.amountPaid
+      amountPaid: result.amountPaid,
+      totalAmount: result.totalAmount
     })
 
   } catch (error) {
@@ -128,4 +136,5 @@ export async function POST(req: Request) {
       { status: 500 }
     )
   }
-} 
+}
+

@@ -87,6 +87,7 @@ import Reports from './Components/Reports'
 import Kyc from './Components/Kyc'
 import Dependents from './Components/Dependants'
 import Contributions from './Components/Contribution'
+import Sidebar from './Components/Sidebar'
 
 // Mock data for loan applications
 const loanApplications = [
@@ -375,60 +376,7 @@ export default function Component() {
   return (
     <TooltipProvider>
       <div className={`flex h-screen bg-background ${isDarkMode ? 'dark' : ''}`}>
-        <AnimatePresence>
-          {isSidebarOpen && (
-            <motion.aside
-              initial={{ x: -300 }}
-              animate={{ x: 0 }}
-              exit={{ x: -300 }}
-              className="w-64 border-r bg-card"
-            >
-             <div className="p-4">
-                <h2 className="text-2xl font-bold mb-4">Super Admin</h2>
-                <nav>
-                  <ul className="space-y-2">
-                    <li>
-                      <Link href="#" className="flex items-center p-2 rounded-lg hover:bg-accent" onClick={() => setActiveTab('overview')}>
-                        <UsersIcon className="mr-2 h-4 w-4" />
-                        Dashboard
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="#" className="flex items-center p-2 rounded-lg hover:bg-accent" onClick={() => setActiveTab('loans')}>
-                        <CreditCardIcon className="mr-2 h-4 w-4" />
-                        Loans
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="#" className="flex items-center p-2 rounded-lg hover:bg-accent" onClick={() => setActiveTab('users')}>
-                        <UsersIcon className="mr-2 h-4 w-4" />
-                        Users
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="#" className="flex items-center p-2  rounded-lg hover:bg-accent" onClick={() => setActiveTab('analytics')}>
-                        <ActivityIcon className="mr-2 h-4 w-4" />
-                        Analytics
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="#" className="flex items-center p-2 rounded-lg hover:bg-accent" onClick={() => setActiveTab('settings')}>
-                        <SettingsIcon className="mr-2 h-4 w-4" />
-                        Settings
-                      </Link>
-                    </li>
-                    <li>
-                      <Link href="#" className="flex items-center p-2 rounded-lg hover:bg-accent" onClick={() => setActiveTab('reports')}>
-                        <FileTextIcon className="mr-2 h-4 w-4" />
-                        Reports
-                      </Link>
-                    </li>
-                  </ul>
-                </nav>
-              </div>
-            </motion.aside>
-          )}
-        </AnimatePresence>
+        <Sidebar/>
         <div className="flex-1 flex flex-col overflow-hidden">
           <header className="border-b bg-card">
             <div className="flex h-16 items-center px-4">
