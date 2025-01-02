@@ -467,7 +467,6 @@ const fetchUserData = async (email: string): Promise<User> => {
 const fetchAccountTransactions = async (email: string): Promise<Transaction[]> => {
   if (!email) throw new Error('Email is required');
   const { data } = await axios.get(`/api/account-transactions`);
-  console.log('Account transactions response:', data); // Debug log
   return data;
 }
 

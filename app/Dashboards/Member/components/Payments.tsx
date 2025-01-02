@@ -53,7 +53,7 @@ export default function Payments() {
   const [filterLoan, setFilterLoan] = useState('all')
   const [dateRange, setDateRange] = useState({ from: subDays(new Date(), 30), to: new Date() })
   const [searchTerm, setSearchTerm] = useState('')
-  const [amountRange, setAmountRange] = useState([0, 1000])
+  const [amountRange, setAmountRange] = useState([0, 10000000])
   const [showPaidOnly, setShowPaidOnly] = useState(false)
   const [refreshInterval, setRefreshInterval] = useState(null)
   const [scheduledPayments, setScheduledPayments] = useState([])
@@ -302,39 +302,7 @@ export default function Payments() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle>Scheduled Payments</CardTitle>
-          <Button onClick={() => setShowScheduleDialog(true)}>
-            <PlusCircle className="mr-2 h-4 w-4" />
-            Schedule Payment
-          </Button>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Amount</TableHead>
-                <TableHead>Loan</TableHead>
-                <TableHead>Frequency</TableHead>
-                <TableHead>Start Date</TableHead>
-                <TableHead>End Date</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {scheduledPayments.map((payment) => (
-                <TableRow key={payment.id}>
-                  <TableCell> ZMK {payment.amount.toFixed(2)}</TableCell>
-                  <TableCell>{payment.loanId === '1' ? 'Personal Loan' : 'Business Loan'}</TableCell>
-                  <TableCell>{payment.frequency}</TableCell>
-                  <TableCell>{format(payment.startDate, 'PP')}</TableCell>
-                  <TableCell>{format(payment.endDate, 'PP')}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+    
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">

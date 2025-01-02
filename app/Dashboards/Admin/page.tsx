@@ -88,6 +88,7 @@ import Kyc from './Components/Kyc'
 import Dependents from './Components/Dependants'
 import Contributions from './Components/Contribution'
 import Sidebar from './Components/Sidebar'
+import { useSession } from 'next-auth/react'
 
 // Mock data for loan applications
 const loanApplications = [
@@ -225,6 +226,9 @@ const riskDistribution = [
 
 
 export default function Component() {
+  const {data: session} = useSession()
+  const roles = session?.user?.role;
+
   const [selectedLoan, setSelectedLoan] = useState(null)
   const [isLoanDetailsOpen, setIsLoanDetailsOpen] = useState(false)
   const [sortColumn, setSortColumn] = useState('date')
@@ -373,6 +377,8 @@ export default function Component() {
     (!kycDateRange?.to || new Date(verification.submittedDate) <= kycDateRange.to)
   )
   
+
+  
   return (
     <TooltipProvider>
       <div className={`flex h-screen bg-background ${isDarkMode ? 'dark' : ''}`}>
@@ -468,6 +474,8 @@ export default function Component() {
           <main className="flex-1 overflow-y-auto p-4">
             <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
               <TabsList>
+                {roles === 'ADMIN' &&(
+                  <>
                 <TabsTrigger value="overview">Overview</TabsTrigger>
                 <TabsTrigger value="loans">Loans</TabsTrigger>
                 <TabsTrigger value="users">Users</TabsTrigger>
@@ -478,8 +486,31 @@ export default function Component() {
                 <TabsTrigger value="kyc" className="rounded-md transition-all">KYC</TabsTrigger>
                 <TabsTrigger value="dependants">Dependants</TabsTrigger>
                 <TabsTrigger value="contributions">Contributions</TabsTrigger>
+                </>
+              )}
+
+                  {roles === 'KYC_APPROVER' &&(
+                  <>
+               
+                <TabsTrigger value="reports">Reports</TabsTrigger>
+               
+                <TabsTrigger value="kyc" className="rounded-md transition-all">KYC</TabsTrigger>
+                <TabsTrigger value="dependants">Dependants</TabsTrigger>
+                
+                </>
+              )}
+
+
+{roles === 'LOAN_APPROVER' &&(
+                  <>
+                <TabsTrigger value="loans">Loans</TabsTrigger>
+                <TabsTrigger value="disbursement">Disbursement</TabsTrigger>
+                </>
+              )}
               </TabsList>
-             <Overview/>
+              {roles === "ADMIN" && (
+                <>
+                <Overview/>
               <Loans/>
               <Users/>
               <Analytics/>
@@ -489,6 +520,26 @@ export default function Component() {
              <LoanDisbursement/>
              <Dependents/>
              <Contributions/>
+                </>
+              )}
+             
+             {roles === 'KYC_APPROVER' &&(
+                  <>
+                  <Overview/>
+                 <Reports/>
+                 <Kyc/>
+                 <Dependents/>
+                 </>
+                  )}
+
+
+{roles === 'LOAN_APPROVER' &&(
+                  <>
+                   <Overview/>
+                   <Loans/>
+                   <LoanDisbursement/>
+                </>
+              )}
             </Tabs>
           </main>
         </div>

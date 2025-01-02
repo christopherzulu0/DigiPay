@@ -39,6 +39,7 @@ interface Loan {
   name: string;
   amount: number;
   remainingBalance: number;
+  amountPaid: number;
   nextPayment: string;
   status: string;
   interestRate: number;
@@ -323,18 +324,19 @@ export default function PaymentSchedule() {
         const data = await response.json()
         console.log('Raw API Response:', data)
         
-        // Filter for approved loans only
-        const approvedLoans = data.filter((loan: any) => loan.status === 'APPROVED')
-        console.log('Approved Loans:', approvedLoans)
+        // Filter for approved and partially paid loans
+        const activeLoans = data.filter((loan: any) => loan.status === 'APPROVED' || loan.status === 'PARTIALLY_PAID')
+        console.log('Active Loans:', activeLoans)
         
         // Transform each loan into a standardized format
-        const transformedLoans = approvedLoans.map((loan: any) => ({
+        const transformedLoans = activeLoans.map((loan: any) => ({
           id: loan.id,
           categoryId: loan.loanId || 0,
           name: loan.loanType || loan.loan?.name || 'Unknown Loan',
           amount: parseFloat(loan.amount) || 0,
-          remainingBalance: parseFloat(loan.amount) || 0,
-          nextPayment: loan.applicationDate || new Date().toISOString(),
+          remainingBalance: parseFloat(loan.remainingBalance) || parseFloat(loan.amount) || 0,
+          amountPaid: parseFloat(loan.amountPaid) || 0,
+          nextPayment: loan.lastPaymentDate || loan.applicationDate || new Date().toISOString(),
           status: loan.status,
           interestRate: loan.loan?.percentage || 0,
           duration: parseInt(loan.duration) || 12 // Default to 12 months if not specified
@@ -345,44 +347,26 @@ export default function PaymentSchedule() {
         const schedule = transformedLoans.flatMap((loan: Loan) => {
           const startDate = new Date(loan.nextPayment)
           
-          // Calculate fixed installment amounts
-          const installments: number[] = []
-          const baseAmount = Math.floor(loan.amount / 2) // Base amount for first two payments
+          // Calculate total amount including interest
+          const totalAmount = loan.amount * (1 + (loan.interestRate / 100) * (loan.duration / 12))
+          const monthlyPayment = totalAmount / loan.duration
+          const remainingPayments = Math.ceil(loan.remainingBalance / monthlyPayment)
           
-          for (let i = 0; i < loan.duration; i++) {
-            if (i < loan.duration - 1) {
-              installments.push(baseAmount)
-            } else {
-              // Last payment is the remaining amount
-              installments.push(loan.amount - (baseAmount * (loan.duration - 1)))
-            }
-          }
-          
-          // Calculate interest
-          const totalInterest = (loan.amount * (loan.interestRate / 100) * (loan.duration / 12))
-          const interestPerPayment = totalInterest / loan.duration
-          
-          let remainingBalance = loan.amount + totalInterest
-          
-          return Array.from({ length: loan.duration }, (_, i) => {
+          return Array.from({ length: remainingPayments }, (_, i) => {
             const dueDate = new Date(startDate)
             dueDate.setMonth(startDate.getMonth() + i)
             
-            const principalPayment = installments[i]
-            const interestPayment = interestPerPayment
-            const monthlyPayment = principalPayment + interestPayment
-            
-            // Update remaining balance
-            remainingBalance -= monthlyPayment
+            const principalPayment = monthlyPayment * (loan.amount / totalAmount)
+            const interestPayment = monthlyPayment - principalPayment
             
             return {
               id: `${loan.id}-${i}`,
               loanName: loan.name,
               dueDate: dueDate.toISOString().split('T')[0],
-              amountDue: Number(monthlyPayment.toFixed(2)),
-              principalAmount: Number(principalPayment.toFixed(2)),
-              interestAmount: Number(interestPayment.toFixed(2)),
-              remainingBalance: Number(Math.max(0, remainingBalance).toFixed(2)),
+              amountDue: i === remainingPayments - 1 ? loan.remainingBalance : monthlyPayment,
+              principalAmount: principalPayment,
+              interestAmount: interestPayment,
+              remainingBalance: Math.max(0, loan.remainingBalance - (i + 1) * monthlyPayment),
               status: i === 0 ? 'Upcoming' : 'Scheduled',
               loanId: loan.id
             }
@@ -405,7 +389,7 @@ export default function PaymentSchedule() {
 
   // useMemo hooks
   const totalDue = useMemo(() => 
-    paymentSchedule.reduce((sum, payment) => sum + payment.amountDue, 0), 
+    paymentSchedule.reduce((sum, payment) => sum + (payment.status !== 'Paid' ? payment.amountDue : 0), 0), 
     [paymentSchedule]
   )
 
@@ -897,6 +881,7 @@ export default function PaymentSchedule() {
               <div className="col-span-3 space-y-2">
                 <div className="flex items-center space-x-2">
                   <Checkbox id="reminder-email" defaultChecked />
+<Checkbox id="reminder-email" defaultChecked />
                   <Label htmlFor="reminder-email">Email notification (1 day before)</Label>
                 </div>
                 <div className="flex items-center space-x-2">
@@ -920,3 +905,4 @@ export default function PaymentSchedule() {
     </Card>
   )
 }
+

@@ -22,6 +22,15 @@ export async function POST(request: Request) {
 
     const body = await request.json();
 
+    // Fetch the loan details
+    const loan = await prisma.loan.findUnique({
+      where: { id: body.loanId }
+    });
+
+    if (!loan) {
+      return NextResponse.json({ error: 'Loan not found' }, { status: 404 });
+    }
+
     // Create a credit rating first
     const creditRating = await prisma.creditRating.create({
       data: {
@@ -36,14 +45,17 @@ export async function POST(request: Request) {
       }
     });
 
+    // Calculate the total amount including interest
+    const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration / 12));
+
     // Then create the loan application
     const loanApplication = await prisma.loanApplication.create({
       data: {
         userId: user.id,
         loanId: body.loanId,
-        amountRequested: body.amountRequested,
-        repaymentPeriod: body.repaymentPeriod,
-        incomeProof: body.incomeProof || '',
+        amount: body.amount,
+        duration: body.duration,
+        remainingBalance: totalAmount, // Use the calculated total amount
         creditRatingId: creditRating.id,
         status: 'Pending',
         applicationDate: new Date(),
@@ -102,3 +114,4 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: 'Error fetching loan applications' }, { status: 500 });
   }
 }
+

@@ -388,7 +388,7 @@ export default function Loans() {
           amount: loan.amount || 0,
           remainingBalance: loan.remainingBalance || loan.amount,
           amountPaid: loan.amountPaid || 0,
-          nextPayment: loan.applicationDate ? new Date(loan.applicationDate).toISOString().split('T')[0] : '',
+          nextPayment: loan.lastPaymentDate ? new Date(loan.lastPaymentDate).toISOString().split('T')[0] : '',
           status: loan.status,
           interestRate: loan.loan?.percentage || 0,
           duration: loan.duration || 0
@@ -396,16 +396,21 @@ export default function Loans() {
         
         setLoans(transformedLoans)
         
-        const schedule = transformedLoans.flatMap((loan) => 
-          Array.from({ length: loan.duration }, (_, i) => ({
+        // Update this part to generate the payment schedule
+        const schedule = transformedLoans.flatMap((loan) => {
+          const totalAmount = loan.amount * (1 + (loan.interestRate / 100) * (loan.duration / 12))
+          const monthlyPayment = totalAmount / loan.duration
+          const remainingPayments = Math.ceil(loan.remainingBalance / monthlyPayment)
+          
+          return Array.from({ length: remainingPayments }, (_, i) => ({
             id: `${loan.id}-${i}`,
             loanName: loan.name,
             dueDate: new Date(new Date().setMonth(new Date().getMonth() + i + 1)).toISOString().split('T')[0],
-            amountDue: loan.amount / loan.duration,
+            amountDue: i === remainingPayments - 1 ? loan.remainingBalance : monthlyPayment,
             status: i === 0 ? 'Upcoming' : 'Scheduled',
             loanId: loan.id
           }))
-        )
+        })
         
         setPaymentSchedule(schedule)
       } catch (err) {
@@ -580,6 +585,27 @@ export default function Loans() {
         }
         return loan
       }))
+
+      // Recalculate the payment schedule
+      const updatedSchedule = loans.flatMap((loan) => {
+        if (loan.id === selectedLoan.id) {
+          const totalAmount = loan.amount * (1 + (loan.interestRate / 100) * (loan.duration / 12))
+          const monthlyPayment = totalAmount / loan.duration
+          const remainingPayments = Math.ceil(result.remainingBalance / monthlyPayment)
+          
+          return Array.from({ length: remainingPayments }, (_, i) => ({
+            id: `${loan.id}-${i}`,
+            loanName: loan.name,
+            dueDate: new Date(new Date().setMonth(new Date().getMonth() + i + 1)).toISOString().split('T')[0],
+            amountDue: i === remainingPayments - 1 ? result.remainingBalance : monthlyPayment,
+            status: i === 0 ? 'Upcoming' : 'Scheduled',
+            loanId: loan.id
+          }))
+        }
+        return []
+      })
+
+      setPaymentSchedule(updatedSchedule)
 
       toast({
         title: "Payment Successful",
@@ -855,4 +881,3 @@ export default function Loans() {
     </>
   )
 }
-
