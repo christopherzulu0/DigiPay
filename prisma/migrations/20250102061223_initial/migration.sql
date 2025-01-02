@@ -21,6 +21,8 @@ CREATE TABLE "User" (
     "status" "UserStatus" NOT NULL DEFAULT 'PENDING',
     "role" "UserRole" NOT NULL DEFAULT 'MEMBER',
     "password" TEXT NOT NULL,
+    "twoFactorEnabled" BOOLEAN NOT NULL DEFAULT false,
+    "twoFactorSecret" TEXT,
 
     CONSTRAINT "User_pkey" PRIMARY KEY ("id")
 );
@@ -125,6 +127,9 @@ CREATE TABLE "LoanApplication" (
     "approvedAt" TIMESTAMP(3),
     "notes" TEXT,
     "creditRatingId" INTEGER,
+    "amountPaid" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "remainingBalance" DOUBLE PRECISION NOT NULL DEFAULT 0,
+    "lastPaymentDate" TIMESTAMP(3),
 
     CONSTRAINT "LoanApplication_pkey" PRIMARY KEY ("id")
 );

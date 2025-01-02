@@ -78,7 +78,7 @@ export async function POST(req: Request) {
         data: {
           userId: user.id,
           transactionTypeId: transactionType.id,
-          amount: -amount, // Negative amount for payment
+          amount: amount, // Negative amount for payment
           referenceNumber,
           loanApplicationId: loanId
         }
@@ -136,4 +136,3 @@ export async function POST(req: Request) {
     )
   }
 }
-

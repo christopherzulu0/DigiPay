@@ -77,7 +77,27 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
+
     const body = await request.json();
+    
+ // Fetch the loan details
+ const loan = await prisma.loan.findUnique({
+  where: { id: body.loanId }
+});
+console.log('Loan details:', loan); // Log the loan details
+
+if (!loan) {
+  return NextResponse.json({ error: 'Loan not found' }, { status: 404 });
+}
+
+
+
+
+   
+
+    // Calculate the total amount including interest
+const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration / 12));
+
     const loanApplication = await prisma.loanApplication.create({
       data: {
         userId: parseInt(session.user.id),
@@ -85,6 +105,7 @@ export async function POST(request: Request) {
         loanType: body.loanType,
         amount: body.amount,
         duration: body.duration,
+        remainingBalance: totalAmount,
         purpose: body.purpose,
         status: 'PENDING',
       },

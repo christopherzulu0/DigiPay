@@ -27,20 +27,12 @@ import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tool
 import { CalendarIcon, DollarSignIcon, CreditCardIcon, ArrowUpDown, Download, RefreshCw, PlusCircle } from 'lucide-react'
 import { format, subDays, isWithinInterval, parseISO, addMonths } from "date-fns"
 
-// Simulated API call
-const fetchPaymentData = () => {
-  return new Promise((resolve) => {
-    setTimeout(() => {
-      resolve([
-        { id: 1, date: "2024-02-15", amount: 500, status: "Paid", loanId: 1, loanName: "Personal Loan" },
-        { id: 2, date: "2024-01-15", amount: 500, status: "Paid", loanId: 1, loanName: "Personal Loan" },
-        { id: 3, date: "2023-12-15", amount: 500, status: "Paid", loanId: 1, loanName: "Personal Loan" },
-        { id: 4, date: "2024-02-20", amount: 750, status: "Paid", loanId: 2, loanName: "Business Loan" },
-        { id: 5, date: "2024-01-20", amount: 750, status: "Paid", loanId: 2, loanName: "Business Loan" },
-        { id: 6, date: "2023-12-20", amount: 750, status: "Paid", loanId: 2, loanName: "Business Loan" },
-      ])
-    }, 1000)
-  })
+const fetchPaymentData = async () => {
+  const response = await fetch('/api/payments')
+  if (!response.ok) {
+    throw new Error('Failed to fetch payment data')
+  }
+  return response.json()
 }
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884D8']
@@ -96,7 +88,9 @@ export default function Payments() {
       clearInterval(refreshInterval)
       setRefreshInterval(null)
     } else {
-      const interval = setInterval(fetchData, 5000) // Refresh every 5 seconds
+      const interval = setInterval(() => {
+        fetchData()
+      }, 5000) // Refresh every 5 seconds
       setRefreshInterval(interval)
     }
   }
@@ -248,7 +242,8 @@ export default function Payments() {
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{paymentHistory.length > 0 ? paymentHistory[0].date : 'N/A'}</div>
+            <div className="text-2xl font-bold">{paymentHistory.length > 0 ?  format(new Date(paymentHistory[0].date), 'MMM dd, yyyy') : 'N/A'}</div>
+            {/* {transaction.transactionDate ? format(new Date(transaction.transactionDate), 'MMM dd, yyyy') : 'N/A'} */}
             <p className="text-xs text-muted-foreground">
               {paymentHistory.length > 0 ? ` ZMK ${paymentHistory[0].amount.toFixed(2)}` : 'N/A'}
             </p>
@@ -606,3 +601,4 @@ export default function Payments() {
     </TabsContent>
   )
 }
+

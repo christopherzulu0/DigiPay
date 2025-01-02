@@ -170,6 +170,7 @@ export default function PaymentSchedule() {
   const [paymentSchedule, setPaymentSchedule] = useState<Payment[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [isAddingToCalendar, setIsAddingToCalendar] = useState(false); // Added state for loading indicator
 
   // Event handlers
   const handlePayment = (payment: Payment) => {
@@ -268,12 +269,12 @@ export default function PaymentSchedule() {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuLabel>Actions</DropdownMenuLabel>
-              <DropdownMenuItem onClick={() => handlePayment(payment)}>
+              {/* <DropdownMenuItem onClick={() => handlePayment(payment)}>
                 Make Payment
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => console.log("View details", payment)}>
                 View Details
-              </DropdownMenuItem>
+              </DropdownMenuItem> */}
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => handleSetReminder(payment)}>
                 Set Reminder
@@ -433,6 +434,8 @@ export default function PaymentSchedule() {
   const confirmSetReminder = async () => {
     if (!selectedPayment) return;
 
+    setIsAddingToCalendar(true); // Set loading state to true
+
     try {
       console.log('Starting reminder setup...');
       console.log('Selected payment:', selectedPayment);
@@ -540,6 +543,8 @@ export default function PaymentSchedule() {
           duration: 5000,
         });
       }
+    } finally {
+      setIsAddingToCalendar(false); // Set loading state to false
     }
 
     setIsReminderDialogOpen(false);
@@ -852,56 +857,64 @@ export default function PaymentSchedule() {
       </Dialog>
 
       <Dialog open={isReminderDialogOpen} onOpenChange={setIsReminderDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Set Payment Reminder</DialogTitle>
-            <DialogDescription>
-              Add a reminder to your Google Calendar for the upcoming payment
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="payment-details" className="text-right">
-                Payment Details
-              </Label>
-              <div className="col-span-3">
-                <p className="font-medium">{selectedPayment?.loanName}</p>
-                <p className="text-sm text-muted-foreground">
-                  Due: {selectedPayment ? format(new Date(selectedPayment.dueDate), "MMM d, yyyy") : ""}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  Amount: ZMK {selectedPayment?.amountDue.toFixed(2)}
-                </p>
-              </div>
-            </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="reminder-type" className="text-right">
-                Reminder Type
-              </Label>
-              <div className="col-span-3 space-y-2">
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="reminder-email" defaultChecked />
-<Checkbox id="reminder-email" defaultChecked />
-                  <Label htmlFor="reminder-email">Email notification (1 day before)</Label>
-                </div>
-                <div className="flex items-center space-x-2">
-                  <Checkbox id="reminder-popup" defaultChecked />
-                  <Label htmlFor="reminder-popup">Calendar popup (1 hour before)</Label>
-                </div>
-              </div>
-            </div>
+  <DialogContent className="sm:max-w-[425px]">
+    <DialogHeader>
+      <DialogTitle>Set Payment Reminder</DialogTitle>
+      <DialogDescription>
+        Add a reminder to your Google Calendar for the upcoming payment
+      </DialogDescription>
+    </DialogHeader>
+    <div className="grid gap-4 py-4">
+      <div className="grid grid-cols-4 items-center gap-4">
+        <Label htmlFor="payment-details" className="text-right">
+          Payment Details
+        </Label>
+        <div className="col-span-3">
+          <p className="font-medium">{selectedPayment?.loanName}</p>
+          <p className="text-sm text-muted-foreground">
+            Due: {selectedPayment ? format(new Date(selectedPayment.dueDate), "MMM d, yyyy") : ""}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Amount: ZMK {selectedPayment?.amountDue.toFixed(2)}
+          </p>
+        </div>
+      </div>
+      <div className="grid grid-cols-4 items-center gap-4">
+        <Label htmlFor="reminder-type" className="text-right">
+          Reminder Type
+        </Label>
+        <div className="col-span-3 space-y-2">
+          <div className="flex items-center space-x-2">
+            <Checkbox id="reminder-email" defaultChecked />
+            <Label htmlFor="reminder-email">Email notification (1 day before)</Label>
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsReminderDialogOpen(false)}>
-              Cancel
-            </Button>
-            <Button onClick={confirmSetReminder} className="gap-2">
-              <CalendarIcon className="h-4 w-4" />
-              Add to Google Calendar
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          <div className="flex items-center space-x-2">
+            <Checkbox id="reminder-popup" defaultChecked />
+            <Label htmlFor="reminder-popup">Calendar popup (1 hour before)</Label>
+          </div>
+        </div>
+      </div>
+    </div>
+    <DialogFooter>
+      <Button variant="outline" onClick={() => setIsReminderDialogOpen(false)} disabled={isAddingToCalendar}>
+        Cancel
+      </Button>
+      <Button onClick={confirmSetReminder} className="gap-2" disabled={isAddingToCalendar}>
+        {isAddingToCalendar ? (
+          <>
+            <AlertCircle className="h-4 w-4 animate-spin" />
+            Adding to Calendar...
+          </>
+        ) : (
+          <>
+            <CalendarIcon className="h-4 w-4" />
+            Add to Google Calendar
+          </>
+        )}
+      </Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
     </Card>
   )
 }
