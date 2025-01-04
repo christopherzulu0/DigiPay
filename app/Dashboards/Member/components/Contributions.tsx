@@ -590,86 +590,83 @@ function Contributed() {
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Contribution History</CardTitle>
-            <CardDescription>View your past contributions and their status</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="relative overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Method</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Month Allocated</TableHead>
-                    <TableHead>Total Allocated</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {contributions?.map((contribution) => (
-                    <TableRow key={contribution.id}>
-                      <TableCell>
-                        {format(new Date(contribution.contributionDate), 'MMM dd, yyyy')}
-                      </TableCell>
-                      <TableCell>{contribution.accountTransaction.referenceNumber}</TableCell>
-                      <TableCell>ZMW {(contribution.amount || 0).toFixed(2)}</TableCell>
-                      <TableCell>{contribution.paymentMethod}</TableCell>
-                      <TableCell>{contribution.category}</TableCell>
-                      <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          contribution.status === 'Approved' 
-                            ? 'bg-green-100 text-green-800'
-                            : contribution.status === 'PENDING'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}>
-                          {contribution.status}
-                        </span>
-                      </TableCell>
-                      <TableCell>
-                        {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
-                          <div className="space-y-1">
-                            {contribution.allocations.map((alloc) => (
-                              <div key={alloc.id} className="text-sm flex justify-between">
-                                <span>{alloc.month}</span>
-                              </div>
-                            ))}
-                            
-                          </div>
-                        ) : (
-                          <span className="text-muted-foreground">Not allocated</span>
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
-                         <>
-                         {contribution.remainingAmount > 0 && (
-                              <div className="text-sm flex justify-between text-muted-foreground">
-                    
-                                <span className="font-medium">ZMW {contribution.remainingAmount.toFixed(2)}</span>
-                              </div>
-                            )}
-                         </>
-                        ) : (
-                          <span className="text-muted-foreground">N/A</span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-          <CardFooter className="justify-between">
-            <div className="text-sm text-muted-foreground">
-              Total Approved: <span className="font-medium">ZMW {(totalContributions || 0).toFixed(2)}</span>
-            </div>
-          </CardFooter>
-        </Card>
+  <CardHeader>
+    <CardTitle>Contribution History</CardTitle>
+    <CardDescription>View your past contributions and their status</CardDescription>
+  </CardHeader>
+  <CardContent>
+    <div className="relative overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Date</TableHead>
+            <TableHead>Reference</TableHead>
+            <TableHead>Amount</TableHead>
+            <TableHead>Method</TableHead>
+            <TableHead>Category</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Month Allocated</TableHead>
+            <TableHead>Total Allocated</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {contributions?.map((contribution) => (
+            <TableRow key={contribution.id}>
+              <TableCell>
+                {format(new Date(contribution.contributionDate), 'MMM dd, yyyy')}
+              </TableCell>
+              <TableCell>{contribution.accountTransaction.referenceNumber}</TableCell>
+              <TableCell>ZMW {(contribution.amount || 0).toFixed(2)}</TableCell>
+              <TableCell>{contribution.paymentMethod}</TableCell>
+              <TableCell>{contribution.category}</TableCell>
+              <TableCell>
+                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                  contribution.status === 'Approved' 
+                    ? 'bg-green-100 text-green-800'
+                    : contribution.status === 'PENDING'
+                    ? 'bg-yellow-100 text-yellow-800'
+                    : 'bg-red-100 text-red-800'
+                }`}>
+                  {contribution.status}
+                </span>
+              </TableCell>
+              <TableCell>
+                {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
+                  <div className="space-y-1">
+                    {/* Display only the first allocated month */}
+                    <div className="text-sm">
+                      <span>{contribution.allocations[0].month}</span>
+                    </div>
+                  </div>
+                ) : (
+                  <span className="text-muted-foreground">Not allocated</span>
+                )}
+              </TableCell>
+              <TableCell>
+                {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
+                  <>
+                    {contribution.remainingAmount > 0 && (
+                      <div className="text-sm flex justify-between text-muted-foreground">
+                        <span className="font-medium">ZMW {contribution.remainingAmount.toFixed(2)}</span>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-muted-foreground">N/A</span>
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  </CardContent>
+  <CardFooter className="justify-between">
+    <div className="text-sm text-muted-foreground">
+      Total Approved: <span className="font-medium">ZMW {(totalContributions || 0).toFixed(2)}</span>
+    </div>
+  </CardFooter>
+</Card>
 
         <Card>
           <CardHeader>
