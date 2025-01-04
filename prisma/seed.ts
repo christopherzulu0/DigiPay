@@ -41,7 +41,7 @@ async function main() {
       data: [
         {
           categoryId: personalCategory.id,
-          name: 'Personal Loan - Basic',
+          name: 'Personal Loan ',
           amount: 5000,
           duration: 12,
           percentage: 5.5,
@@ -49,7 +49,7 @@ async function main() {
         },
         {
           categoryId: personalCategory.id,
-          name: 'Personal Loan - Premium',
+          name: 'Education Loan',
           amount: 15000,
           duration: 24,
           percentage: 6.5,
@@ -57,7 +57,7 @@ async function main() {
         },
         {
           categoryId: businessCategory.id,
-          name: 'Business Startup Loan',
+          name: 'Business Loan',
           amount: 25000,
           duration: 36,
           percentage: 7.5,
