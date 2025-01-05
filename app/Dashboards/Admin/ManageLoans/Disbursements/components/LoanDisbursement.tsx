@@ -540,9 +540,9 @@ export default function LoanDisbursement() {
 
   return (
     <>
-     <TabsContent value="disbursement">
+    
                 {renderDisbursementTab()}
-              </TabsContent>
+             
     </>
   )
 }

@@ -247,7 +247,7 @@ export default function Kyc() {
 
   return (
     <>
-      <TabsContent value="kyc" className="space-y-6">
+      
         <div className="flex justify-between items-center">
           <h2 className="text-3xl font-bold">Know Your Customer (KYC)</h2>
           <DateRangePicker date={kycDateRange} setDate={setKycDateRange} />
@@ -586,7 +586,7 @@ export default function Kyc() {
             </div>
           </CardContent>
         </Card>
-      </TabsContent>
+      
 
       <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">

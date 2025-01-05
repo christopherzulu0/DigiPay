@@ -10,6 +10,7 @@ import { TabsContent } from '@/components/ui/tabs'
 import { format, subDays } from 'date-fns'
 import { DownloadIcon, PlusIcon, RefreshCcwIcon } from 'lucide-react'
 import React,{useState} from 'react'
+import { DateRange } from 'react-day-picker'
 import { Label } from 'recharts'
 
 export default function Reports() {
@@ -30,7 +31,7 @@ export default function Reports() {
   }
   return (
     <>
-    <TabsContent value="reports" className="space-y-4">
+ 
                 <div className="flex justify-between items-center">
                   <h2 className="text-3xl font-bold">Reports</h2>
                   <Button onClick={handleGenerateReport} disabled={isGeneratingReport}>
@@ -54,7 +55,7 @@ export default function Reports() {
                   <CardContent>
                     <div className="space-y-4">
                       <div className="space-y-2">
-                        <Label htmlFor="reportType">Report Type</Label>
+                        <Label >Report Type</Label>
                         <Select value={selectedReportType} onValueChange={setSelectedReportType}>
                           <SelectTrigger id="reportType">
                             <SelectValue placeholder="Select report type" />
@@ -127,7 +128,7 @@ export default function Reports() {
                     </Table>
                   </CardContent>
                 </Card>
-              </TabsContent>
+            
     </>
   )
 }

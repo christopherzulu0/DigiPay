@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ActivityIcon, CreditCardIcon, FileTextIcon, SettingsIcon, UsersIcon, SearchIcon, ChevronLeftIcon, ChevronRightIcon, UserIcon, LogOutIcon, SunIcon, MoonIcon, LaptopIcon, BellIcon, MessageSquareIcon, HelpCircleIcon, GlobeIcon } from 'lucide-react'
 import Link from 'next/link'
@@ -87,7 +87,6 @@ export default function Sidebar() {
   const [notifications, setNotifications] = useState(true)
   const pathname = usePathname()
 
-
   const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen)
 
   const toggleSubmenu = (title: string) => {
@@ -135,7 +134,7 @@ export default function Sidebar() {
                     <Button
                       variant="ghost"
                       className={cn(
-                        "w-full justify-between text-left",
+                        "w-full justify-between text-left hover:bg-accent/50 transition-colors",
                         isActive && "bg-accent text-accent-foreground",
                         depth > 0 && "ml-4"
                       )}
@@ -161,7 +160,7 @@ export default function Sidebar() {
                 <Link 
                   href={item.href} 
                   className={cn(
-                    "flex items-center justify-between p-2 rounded-lg hover:bg-accent hover:text-accent-foreground",
+                    "flex items-center justify-between p-2 rounded-lg hover:bg-accent/50 transition-colors",
                     isActive && "bg-accent text-accent-foreground",
                     depth > 0 && "ml-4"
                   )}
@@ -265,18 +264,6 @@ export default function Sidebar() {
                   <LaptopIcon className="mr-2 h-4 w-4" />
                   <span>System</span>
                 </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="purple">
-                  <span className="mr-2 h-4 w-4 rounded-full bg-purple-500" />
-                  <span>Purple</span>
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="green">
-                  <span className="mr-2 h-4 w-4 rounded-full bg-green-500" />
-                  <span>Green</span>
-                </DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="blue">
-                  <span className="mr-2 h-4 w-4 rounded-full bg-blue-500" />
-                  <span>Blue</span>
-                </DropdownMenuRadioItem>
               </DropdownMenuRadioGroup>
               <DropdownMenuSeparator />
               <DropdownMenuItem>
@@ -303,4 +290,3 @@ export default function Sidebar() {
     </AnimatePresence>
   )
 }
-

@@ -232,9 +232,9 @@ export default function Loans() {
 
 
   return (
-    <TabsContent value="loans" className="space-y-6">
+   <>
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-3xl font-bold">Loan Management</h2>
+     
         <div className="flex flex-wrap gap-2">
           <Dialog>
             {/* <DialogTrigger asChild>
@@ -295,8 +295,6 @@ export default function Loans() {
         </div>
       </div>
 
-
-      
 
       <Card>
         <CardHeader>
@@ -793,6 +791,6 @@ export default function Loans() {
           </CardContent>
         </Card>
       )}
-    </TabsContent>
+    </>
   )
 }

@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge"
 import { Slider } from "@/components/ui/slider"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { toast } from '@/hooks/use-toast'
-import { allocateContribution } from '../../Member/utils/contributionAllocation'
+import { allocateContribution } from '../../../Member/utils/contributionAllocation'
 
 
 interface User {
@@ -578,10 +578,10 @@ export default function EnhancedAdminContributionSection() {
   }
 
   return (
-    <TabsContent value="contributions" className="space-y-4">
+   <>
       <div className="container mx-auto p-4 space-y-8">
         <div className="flex justify-between items-center">
-          <h1 className="text-3xl font-bold">Contribution Management</h1>
+         
           <div className="flex space-x-2">
             <Button onClick={handleExport}><Download className="mr-2 h-4 w-4" />Export</Button>
             <Button onClick={handleBatchUpload}><Upload className="mr-2 h-4 w-4" />Batch Upload</Button>
@@ -993,7 +993,7 @@ export default function EnhancedAdminContributionSection() {
           </DialogContent>
         </Dialog>
       </div>
-    </TabsContent>
+      </>
   )
 }
 

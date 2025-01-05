@@ -93,9 +93,9 @@ const config: NextAuthOptions = {
   ],
   callbacks: {
     async signIn({ user, account, profile, email, credentials }) {
-      console.log('SignIn callback - user:', JSON.stringify(user, null, 2));
-      console.log('SignIn callback - account:', JSON.stringify(account, null, 2));
-      console.log('SignIn callback - profile:', JSON.stringify(profile, null, 2));
+      // console.log('SignIn callback - user:', JSON.stringify(user, null, 2));
+      // console.log('SignIn callback - account:', JSON.stringify(account, null, 2));
+      // console.log('SignIn callback - profile:', JSON.stringify(profile, null, 2));
 
       try {
         if (account?.provider === 'google' && profile) {
@@ -117,15 +117,15 @@ const config: NextAuthOptions = {
                 firstName: googleProfile.given_name || '',
                 lastName: googleProfile.family_name || '',
                 memberId: `M${Date.now()}`,
-                nrcPassportNumber: `TEMP${Date.now()}`,
+                nrcPassportNumber: '',
                 nrcPassportImage: '',
                 residentialAddress: '',
                 gender: '',
-                dob: new Date(),
+                dob: '',
                 primaryContact: '',
                 password: '',
                 role: 'MEMBER',
-                status: 'APPROVED'
+                status: 'PENDING'
               }
             });
           }
@@ -175,9 +175,9 @@ const config: NextAuthOptions = {
       return true;
     },
     async jwt({ token, user, account }) {
-      console.log('JWT callback - token:', JSON.stringify(token, null, 2));
-      console.log('JWT callback - user:', JSON.stringify(user, null, 2));
-      console.log('JWT callback - account:', JSON.stringify(account, null, 2));
+      // console.log('JWT callback - token:', JSON.stringify(token, null, 2));
+      // console.log('JWT callback - user:', JSON.stringify(user, null, 2));
+      // console.log('JWT callback - account:', JSON.stringify(account, null, 2));
 
       if (account?.provider === 'google') {
         token.accessToken = account.access_token;
@@ -204,8 +204,8 @@ const config: NextAuthOptions = {
       return token;
     },
     async session({ session, token }) {
-      console.log('Session callback - session:', JSON.stringify(session, null, 2));
-      console.log('Session callback - token:', JSON.stringify(token, null, 2));
+      // console.log('Session callback - session:', JSON.stringify(session, null, 2));
+      // console.log('Session callback - token:', JSON.stringify(token, null, 2));
 
       if (token && typeof token.id === 'number') {
         session.user = {

@@ -306,10 +306,8 @@ export default function Users() {
 
   return (
     <>
-      <TabsContent value="users" className="space-y-4">
-        <div className="flex justify-between items-center">
-          <h2 className="text-3xl font-bold">User Management</h2>
-        </div>
+     
+       
 
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
      
@@ -924,7 +922,7 @@ export default function Users() {
             </CardContent>
           </Card>
         )}
-      </TabsContent>
+    
     </>
   )
 }

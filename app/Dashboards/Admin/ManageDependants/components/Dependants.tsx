@@ -368,10 +368,10 @@ export default function Dependents() {
   return (
 
     <>
-    <TabsContent value="dependants" className="space-y-4">
+   
     <div className="p-4 space-y-4">
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold">Advanced Dependents Management</h2>
+      
         <Select 
           value={selectedUserId?.toString() || ''} 
           onValueChange={(value) => setSelectedUserId(Number(value))}
@@ -836,7 +836,7 @@ export default function Dependents() {
         </Dialog>
       )}
     </div>
-    </TabsContent>
+    
     </>
    
   )

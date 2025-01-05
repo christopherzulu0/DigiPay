@@ -51,7 +51,7 @@ export default function Analytics() {
 
 
   return (
-    <TabsContent value="analytics" className="space-y-4">
+<>
                 <div className="flex justify-between items-center">
                   <h2 className="text-3xl font-bold">Analytics</h2>
                   <DateRangePicker date={analyticsDateRange} setDate={setAnalyticsDateRange} />
@@ -158,6 +158,7 @@ export default function Analytics() {
                     </ResponsiveContainer>
                   </CardContent>
                 </Card>
-              </TabsContent>
+                </>
+             
   )
 }

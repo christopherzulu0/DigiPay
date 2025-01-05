@@ -129,9 +129,10 @@ export default function Overview() {
     : loanTypeData.filter(item => item.name === loanTypeFilter)
 
   return (
-    <TabsContent value="overview" className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <h2 className="text-3xl font-bold tracking-tight">Dashboard Overview</h2>
+    // <TabsContent value="overview" className="space-y-6">
+<>
+<div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        {/* <h2 className="text-3xl font-bold tracking-tight">Dashboard Overview</h2> */}
         <div className="flex flex-wrap gap-2 items-center">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -449,6 +450,7 @@ export default function Overview() {
           </CardContent>
         </Card>
       </div>
-    </TabsContent>
+</>
+    // </TabsContent>
   )
 }
