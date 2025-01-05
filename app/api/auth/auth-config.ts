@@ -121,7 +121,7 @@ const config: NextAuthOptions = {
                 nrcPassportImage: '',
                 residentialAddress: '',
                 gender: '',
-                dob: `Date.now()`,
+                dob: new Date(),
                 primaryContact: '',
                 password: '',
                 role: 'MEMBER',
