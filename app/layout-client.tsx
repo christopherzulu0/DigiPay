@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from 'react-query'
 import { SessionProvider } from 'next-auth/react'
 import { ReactNode, useState, useEffect } from 'react'
+import { ClerkProvider } from '@clerk/nextjs'
 
 export default function ClientLayout({
   children,
@@ -23,11 +24,11 @@ export default function ClientLayout({
   }
 
   return (
-    <SessionProvider session={session}>
+    <ClerkProvider>
       <QueryClientProvider client={queryClient}>
         {children}
       </QueryClientProvider>
-    </SessionProvider>
+      </ClerkProvider>
   )
 }
 

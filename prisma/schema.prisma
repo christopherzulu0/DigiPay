@@ -1,3 +1,9 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -23,6 +29,7 @@ model User {
   status                UserStatus           @default(PENDING)
   role                  UserRole             @default(MEMBER)
   password              String
+  clerkUserId           String?              @unique // Add this field
   accounts              Account[]
   accountTransactions   AccountTransaction[]
   bankAccounts          BankAccount[]
@@ -46,6 +53,7 @@ model User {
   twoFactorEnabled      Boolean              @default(false)
   twoFactorSecret       String?              // Stored encrypted
 }
+
 
 model KYC {
   id                      Int       @id @default(autoincrement())
