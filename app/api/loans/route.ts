@@ -1,13 +1,15 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
 import { getServerSession } from "next-auth/next";
-import authConfig from '@/app/api/auth/auth-config';
+import { getCurrentUser } from '@/lib/auth';
+
 
 // READ: Get all loans or user-specific loans
 export async function GET() {
   try {
-    const session = await getServerSession(authConfig);
-    if (!session?.user?.id) {
+    const id = getCurrentUser();
+    
+    if (!id) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
@@ -19,6 +21,7 @@ export async function GET() {
             firstName: true,
             lastName: true,
             email: true,
+            clerkUserId:true,
             kyc: {
               select: {
                 id: true,
@@ -71,9 +74,9 @@ export async function GET() {
 // CREATE: Create a new loan application
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(authConfig);
+     const user = getCurrentUser()
     
-    if (!session?.user) {
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -100,7 +103,7 @@ const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration 
 
     const loanApplication = await prisma.loanApplication.create({
       data: {
-        userId: parseInt(session.user.id),
+        userId: id,
         loanId: body.loanId,
         loanType: body.loanType,
         amount: body.amount,
@@ -137,7 +140,7 @@ const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration 
     // Create notification for loan approvers
     await prisma.notification.create({
       data: {
-        userId: parseInt(session.user.id),
+        userId: id,
         type: 'LOAN_APPLICATION',
         message: `New loan application received from ${session.user.name}`,
         status: 'UNREAD'

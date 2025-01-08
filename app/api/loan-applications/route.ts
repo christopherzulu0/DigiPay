@@ -1,21 +1,14 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
-import authConfig from '@/app/api/auth/auth-config';
+import { getCurrentUser } from '@/lib/auth';
+
 
 // CREATE: Create a new loan application
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(authConfig);
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    // Get the user ID from the session email
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    });
-
+    const user = getCurrentUser();
+  
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
@@ -76,16 +69,13 @@ export async function POST(request: Request) {
 // READ: Get loan applications for the current user
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession(authConfig);
+    const user = getCurrentUser;
     
-    if (!session?.user?.email) {
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // First get the user ID
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    });
+    
 
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
@@ -93,11 +83,12 @@ export async function GET(request: Request) {
 
     // Then get their loan applications
     const loanApplications = await prisma.loanApplication.findMany({
-      where: { userId: user.id },
+      where: { userId: user },
       include: {
         loan: true,
         user: {
           select: {
+            clerkUserId:true,
             email: true,
             firstName: true,
             lastName: true

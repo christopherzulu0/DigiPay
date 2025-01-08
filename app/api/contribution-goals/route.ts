@@ -1,24 +1,21 @@
 import { NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import { prisma } from '@/lib/prisma';
+import { getCurrentUser } from '@/lib/auth';
 
 // GET: Fetch user's contribution goals
 export async function GET(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+   const userid = getCurrentUser();
 
-    if (!token?.id) {
+    if (!userid) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
 
     const goals = await prisma.contributionGoal.findMany({
       where: {
-        userId: userId,
+        userId: userid,
       },
       include: {
         contributions: {

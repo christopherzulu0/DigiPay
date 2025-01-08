@@ -1,22 +1,21 @@
-'use client'
+'use client';
 
-import React, { useEffect, useState } from 'react'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
-import { Briefcase, CreditCard, DollarSign, HelpCircle, Home, Moon, Plus, Settings, Sun, User, Users, Bell, LogOut, ChevronRight, ChevronLeft, Search, Calendar, MessageCircle, Star, Globe, Loader2, HandCoins, UserPen, Link, NotebookTabs } from 'lucide-react'
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
-import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
-import { Progress } from "@/components/ui/progress"
-import { Input } from "@/components/ui/input"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Calendar as CalendarComponent } from "@/components/ui/calendar"
-import { Card, CardContent } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { useSession, signOut } from "next-auth/react"
+import React, { useEffect, useState } from 'react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
+import { Briefcase, CreditCard, DollarSign, HelpCircle, Home, Moon, Plus, Settings, Sun, User, Users, Bell, LogOut, ChevronRight, ChevronLeft, Search, Calendar, MessageCircle, Star, Globe, Loader2, HandCoins, UserPen, Link, NotebookTabs } from 'lucide-react';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import { Progress } from '@/components/ui/progress';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar as CalendarComponent } from '@/components/ui/calendar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useUser, useClerk } from '@clerk/nextjs'; // Replace NextAuth with Clerk
 
 interface SidebarProps {
   activeTab: string;
@@ -24,66 +23,65 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
-  const { data: session } = useSession()
-  const [userDetails, setUserDetails] = useState<any>(null)
-  const [darkMode, setDarkMode] = useState(false)
-  const [isCollapsed, setIsCollapsed] = useState(false)
-  const [notifications, setNotifications] = useState(3)
-  const [creditScore, setCreditScore] = useState(720)
-  const [searchTerm, setSearchTerm] = useState("")
-  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date())
-  const [language, setLanguage] = useState("en")
-  const [isLoading, setIsLoading] = useState(false)
+  const { user } = useUser(); // Replace useSession with useUser
+  const { signOut } = useClerk(); // Replace signOut from NextAuth with Clerk's signOut
+  const [userDetails, setUserDetails] = useState<any>(null);
+  const [darkMode, setDarkMode] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [notifications, setNotifications] = useState(3);
+  const [creditScore, setCreditScore] = useState(720);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
+  const [language, setLanguage] = useState('en');
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const fetchUserDetails = async () => {
-      if (session?.user?.id) {
+      if (user?.id) {
         try {
-          const response = await fetch(`/api/users/${session.user.id}`)
-          const data = await response.json()
-          setUserDetails(data)
+          const response = await fetch(`/api/users/${user.id}`);
+          const data = await response.json();
+          setUserDetails(data);
         } catch (error) {
-          console.error('Error fetching user details:', error)
+          console.error('Error fetching user details:', error);
         }
       }
-    }
+    };
 
-    fetchUserDetails()
-  }, [session])
+    fetchUserDetails();
+  }, [user]);
 
   useEffect(() => {
     if (darkMode) {
-      document.documentElement.classList.add('dark')
+      document.documentElement.classList.add('dark');
     } else {
-      document.documentElement.classList.remove('dark')
+      document.documentElement.classList.remove('dark');
     }
-  }, [darkMode])
+  }, [darkMode]);
 
   const sidebarItems = [
-    { name: "Overview", icon: Home, tab: "overview" },
-    { name: "My Loans", icon: CreditCard, tab: "loans" },
-    { name: "Payments", icon: DollarSign, tab: "payments" },
-    { name: "Apply for Loan", icon: Plus, tab: "apply" },
-    { name: "Profile", icon: UserPen, tab: "profile" },
-    { name: "Contributions", icon: HandCoins, tab: "contributions" },
-    { name: "Kyc", icon: NotebookTabs, tab: "kyc" },
-    { name: "Dependents", icon: Users, tab: "dependents" },
-    { name: "Linked Accounts", icon: Link, tab: "accounts" },
-    { name: "Credit Rating", icon: CreditCard, tab: "credit" },
-  ]
+    { name: 'Overview', icon: Home, tab: 'overview' },
+    { name: 'My Loans', icon: CreditCard, tab: 'loans' },
+    { name: 'Payments', icon: DollarSign, tab: 'payments' },
+    { name: 'Apply for Loan', icon: Plus, tab: 'apply' },
+    { name: 'Profile', icon: UserPen, tab: 'profile' },
+    { name: 'Contributions', icon: HandCoins, tab: 'contributions' },
+    { name: 'Kyc', icon: NotebookTabs, tab: 'kyc' },
+    { name: 'Dependents', icon: Users, tab: 'dependents' },
+    { name: 'Linked Accounts', icon: Link, tab: 'accounts' },
+    { name: 'Credit Rating', icon: CreditCard, tab: 'credit' },
+  ];
 
   const quickActions = [
-    { name: "Make a Payment", icon: DollarSign, action: () => console.log("Make a Payment") },
-    { name: "Check Loan Status", icon: CreditCard, action: () => console.log("Check Loan Status") },
-  ]
+    { name: 'Make a Payment', icon: DollarSign, action: () => console.log('Make a Payment') },
+    { name: 'Check Loan Status', icon: CreditCard, action: () => console.log('Check Loan Status') },
+  ];
 
   const handleSignOut = async () => {
     try {
       setIsLoading(true);
-      await signOut({ 
-        redirect: true,
-        callbackUrl: '/auth/signin'
-      });
+      await signOut(); // Use Clerk's signOut function
+      window.location.href = '/sign-in'; // Redirect to sign-in page
     } catch (error) {
       console.error('Error signing out:', error);
     } finally {
@@ -97,14 +95,14 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
         <Popover>
           <PopoverTrigger asChild>
             <Avatar className="cursor-pointer">
-              {session?.user ? (
+              {user ? (
                 <>
-                  <AvatarImage 
-                    src={userDetails?.nrcPassportImage || `https://ui-avatars.com/api/?name=${session.user.name}`} 
-                    alt={session.user.name || 'User'} 
+                  <AvatarImage
+                    src={userDetails?.nrcPassportImage || user.imageUrl || `https://ui-avatars.com/api/?name=${user.fullName}`}
+                    alt={user.fullName || 'User'}
                   />
                   <AvatarFallback>
-                    {session.user.name?.split(' ').map(n => n[0]).join('') || '??'}
+                    {user.fullName?.split(' ').map((n) => n[0]).join('') || '??'}
                   </AvatarFallback>
                 </>
               ) : (
@@ -118,10 +116,10 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
             <div className="grid gap-4">
               <div className="space-y-2">
                 <h4 className="font-medium leading-none">
-                  {session?.user?.name || 'Loading...'}
+                  {user?.fullName || 'Loading...'}
                 </h4>
                 <p className="text-sm text-muted-foreground">
-                  {session?.user?.email || 'Loading...'}
+                  {user?.primaryEmailAddress?.emailAddress || 'Loading...'}
                 </p>
               </div>
               {userDetails && (
@@ -132,9 +130,9 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">Status:</span>
-                    <Badge 
+                    <Badge
                       variant={
-                        userDetails.status === 'APPROVED' ? 'success' : 
+                        userDetails.status === 'APPROVED' ? 'success' :
                         userDetails.status === 'PENDING' ? 'warning' : 'destructive'
                       }
                     >
@@ -155,15 +153,15 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
               )}
               <Separator />
               <div className="flex justify-between">
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   size="sm"
-                  onClick={() => setActiveTab("profile")}
+                  onClick={() => setActiveTab('profile')}
                 >
                   View Profile
                 </Button>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   size="sm"
                   onClick={handleSignOut}
                   disabled={isLoading}
@@ -183,14 +181,14 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
             </div>
           </PopoverContent>
         </Popover>
-        {!isCollapsed && session?.user && (
+        {!isCollapsed && user && (
           <div>
-            <h2 className="font-semibold dark:text-white">{session.user.name}</h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400">{session.user.email}</p>
+            <h2 className="font-semibold dark:text-white">{user.fullName}</h2>
+            <p className="text-sm text-gray-500 dark:text-gray-400">{user.primaryEmailAddress?.emailAddress}</p>
           </div>
         )}
       </div>
-      
+
       {!isCollapsed && (
         <div className="mb-4">
           <Input
@@ -210,7 +208,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
-                    variant={activeTab === item.tab ? "secondary" : "ghost"}
+                    variant={activeTab === item.tab ? 'secondary' : 'ghost'}
                     className={`w-full justify-start ${isCollapsed ? 'px-2' : ''}`}
                     onClick={() => setActiveTab(item.tab)}
                   >
@@ -250,7 +248,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
                   <PopoverTrigger asChild>
                     <Button variant="outline" className="w-full justify-start mt-2">
                       <Calendar className="mr-2 h-4 w-4" />
-                      {selectedDate ? selectedDate.toDateString() : "Select a date"}
+                      {selectedDate ? selectedDate.toDateString() : 'Select a date'}
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent className="w-auto p-0">
@@ -273,7 +271,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Button variant="ghost" size="sm" onClick={() => setActiveTab("notifications")}>
+                <Button variant="ghost" size="sm" onClick={() => setActiveTab('notifications')}>
                   <Bell className="h-4 w-4" />
                   {!isCollapsed && (
                     <>
@@ -292,7 +290,6 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
               </TooltipContent>
             </Tooltip>
           </TooltipProvider>
-         
         </div>
         <div className={`mt-4 flex items-center ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
           {!isCollapsed && (
@@ -329,5 +326,5 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
         </div>
       </div>
     </aside>
-  )
+  );
 }

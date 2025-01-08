@@ -1,20 +1,28 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { getToken } from 'next-auth/jwt';
+import { getCurrentUser } from '@/lib/auth';
+;
 
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions);
+    const userid = getCurrentUser();
     
-    if (!session?.user?.id) {
+    if (!userid) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    // Get the database user
+    const dbUser = await prisma.user.findFirst({
+      where: { clerkUserId: userid }
+    });
+
+    if (!dbUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const contributions = await prisma.contribution.findMany({
       where: {
-        userId: parseInt(session.user.id)
+        userId: dbUser.id
       },
       include: {
         accountTransaction: {
@@ -28,7 +36,7 @@ export async function GET() {
             lastName: true
           }
         },
-        allocations: true, // Include the allocations
+        allocations: true,
         goal: true
       },
       orderBy: {
@@ -53,10 +61,19 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession(authOptions);
+    const userid = getCurrentUser();
     
-    if (!session?.user?.id) {
+    if (!userid) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    // Get the database user
+    const dbUser = await prisma.user.findFirst({
+      where: { clerkUserId: userid }
+    });
+
+    if (!dbUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const body = await request.json();
@@ -83,7 +100,7 @@ export async function POST(request: Request) {
       // Create the transaction
       const transaction = await tx.accountTransaction.create({
         data: {
-          userId: parseInt(session.user.id),
+          userId: dbUser.id,
           amount: parsedAmount,
           transactionTypeId: transactionType.id,
           referenceNumber
@@ -93,7 +110,7 @@ export async function POST(request: Request) {
       // Create the contribution
       return tx.contribution.create({
         data: {
-          userId: parseInt(session.user.id),
+          userId: dbUser.id,
           amount: parsedAmount,
           paymentMethod,
           goalId: goalId ? parseInt(goalId) : undefined,
@@ -132,16 +149,26 @@ export async function POST(request: Request) {
   }
 }
 
-
 export async function PUT(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
+    const  userid = getCurrentUser();
+    
+    if (!userid) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    // Get the database user
+    const dbUser = await prisma.user.findFirst({
+      where: { clerkUserId: userid }
     });
 
-    if (!token?.id || token.role !== 'ADMIN') {
-      return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+    if (!dbUser) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    // Check if user is admin
+    if (dbUser.role !== 'ADMIN') {
+      return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
     const body = await request.json();
@@ -160,7 +187,7 @@ export async function PUT(request: Request) {
         nextPaymentAmount: nextPaymentAmount ? parseFloat(nextPaymentAmount) : undefined,
         tags: tags || undefined,
         ...(status === 'APPROVED' ? {
-          approvedById: parseInt(token.id),
+          approvedById: dbUser.id,
           approvedAt: new Date()
         } : {})
       },
@@ -200,4 +227,3 @@ export async function PUT(request: Request) {
     );
   }
 }
-

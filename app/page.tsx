@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { UserButton } from "@clerk/nextjs";
 
+// Function to fetch user data from the database
 async function getUserData(clerkUserId: string) {
   const user = await prisma.user.findUnique({
     where: {
@@ -22,17 +23,42 @@ async function getUserData(clerkUserId: string) {
 }
 
 export default async function Home() {
+  // Get the session using Clerk's auth function
   const session = auth();
+
+  // Redirect to sign-in if the user is not authenticated
   if (!session || !(await session).userId) {
     redirect("/sign-in");
   }
-  
+
+  // Fetch the user's data using their Clerk user ID
   const user = await getUserData((await session).userId);
-  
+
+  // Redirect to complete-profile if the user doesn't exist
   if (!user) {
     redirect("/complete-profile");
   }
 
+  // Redirect based on the user's role
+  switch (user.role) {
+    case "ADMIN":
+      redirect("/Dashboards/Admin");
+      break;
+    case "KYC_APPROVER":
+      redirect("/Dashboards/Admin");
+      break;
+    case "LOAN_APPROVER":
+      redirect("/Dashboards/Admin");
+      break;
+    case "MEMBER":
+      redirect("/Dashboards/Member");
+      break;
+    default:
+      // Redirect to a default page if the role is not recognized
+      redirect("/Dashboards/Member");
+  }
+
+  // If no redirection happens, render the default dashboard
   return (
     <div className="min-h-screen bg-gray-100">
       <nav className="bg-white shadow-sm">
@@ -43,7 +69,7 @@ export default async function Home() {
             </div>
             <div className="flex items-center space-x-4">
               <span className="text-gray-700">{user.email}</span>
-              <UserButton afterSignOutUrl="/"/>
+              <UserButton afterSignOutUrl="/" />
             </div>
           </div>
         </div>
@@ -77,22 +103,20 @@ export default async function Home() {
                       Status
                     </dt>
                     <dd className="mt-1">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        user.status === 'ACTIVE' 
-                          ? 'bg-green-100 text-green-800'
-                          : 'bg-yellow-100 text-yellow-800'
-                      }`}>
+                      <span
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                          user.status === "ACTIVE"
+                            ? "bg-green-100 text-green-800"
+                            : "bg-yellow-100 text-yellow-800"
+                        }`}
+                      >
                         {user.status}
                       </span>
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-sm font-medium text-gray-500">
-                      Role
-                    </dt>
-                    <dd className="mt-1 text-sm text-gray-900">
-                      {user.role}
-                    </dd>
+                    <dt className="text-sm font-medium text-gray-500">Role</dt>
+                    <dd className="mt-1 text-sm text-gray-900">{user.role}</dd>
                   </div>
                   <div>
                     <dt className="text-sm font-medium text-gray-500">

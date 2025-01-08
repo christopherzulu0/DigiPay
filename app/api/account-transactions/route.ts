@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { getToken } from 'next-auth/jwt';
+import { getCurrentUser } from '@/lib/auth';
 
 const prisma = new PrismaClient();
 
@@ -27,25 +28,14 @@ export async function POST(request: Request) {
 // READ: Get account transactions for the current user
 export async function GET(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
-    console.log('Token in account-transactions GET:', token);
-
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
+     const userid = getCurrentUser()
+    if (isNaN(userid)) {
       return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
     }
 
     // Get their transactions with all related data
     const accountTransactions = await prisma.accountTransaction.findMany({
-      where: { userId: userId },
+      where: { userId: userid },
       include: { 
         transactionType: true,
         user: {

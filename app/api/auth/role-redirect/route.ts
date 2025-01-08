@@ -1,36 +1,67 @@
-import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '../[...nextauth]/route'
+import { NextResponse } from 'next/server';
+import { auth } from '@clerk/nextjs/server'; // Import Clerk's auth function
+import { redirect } from 'next/navigation';
+import prisma from '@/lib/prisma';
+
+// Function to fetch user data from the database using clerkUserId
+async function getUserData(clerkUserId: string) {
+  const user = await prisma.user.findUnique({
+    where: {
+      clerkUserId,
+    },
+    select: {
+      firstName: true,
+      lastName: true,
+      email: true,
+      memberId: true,
+      status: true,
+      role: true,
+      joinedDate: true,
+    },
+  });
+  return user;
+}
 
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user) {
-      return NextResponse.redirect(new URL('/auth/signin', process.env.NEXTAUTH_URL!))
+    // Get the session from Clerk
+    const { userId } = auth();
+
+    // If there's no session or userId, redirect to the sign-in page
+    if (!userId) {
+      redirect('/sign-in');
     }
 
-    // Redirect based on user role
-    let redirectUrl = '/Dashboards/Member' // default redirect
-    
-    switch (session.user.role) {
+    // Fetch user data from the database using the clerkUserId
+    const userData = await getUserData(userId);
+
+    // If user data is not found, redirect to an error page
+    if (!userData) {
+      return NextResponse.redirect(new URL('/auth/error', process.env.NEXT_PUBLIC_APP_URL!));
+    }
+
+    // Redirect based on the user's role
+    let redirectUrl = '/Dashboards/Member'; // Default redirect for members
+
+    switch (userData.role) {
       case 'ADMIN':
-        redirectUrl = '/Dashboards/Admin'
-        break
+        redirectUrl = '/Dashboards/Admin';
+        break;
       case 'KYC_APPROVER':
-        redirectUrl = '/Dashboards/Admin'
-        break
+        redirectUrl = '/Dashboards/Admin';
+        break;
       case 'LOAN_APPROVER':
-        redirectUrl = '/Dashboards/Admin'
-        break
+        redirectUrl = '/Dashboards/Admin';
+        break;
       case 'MEMBER':
-        redirectUrl = '/Dashboards/Member'
-        break
+        redirectUrl = '/Dashboards/Member';
+        break;
     }
 
-    return NextResponse.redirect(new URL(redirectUrl, process.env.NEXTAUTH_URL!))
+    // Redirect to the appropriate URL
+    return NextResponse.redirect(new URL(redirectUrl, process.env.NEXT_PUBLIC_APP_URL!));
   } catch (error) {
-    console.error('Role redirect error:', error)
-    return NextResponse.redirect(new URL('/auth/error', process.env.NEXTAUTH_URL!))
+    console.error('Role redirect error:', error);
+    return NextResponse.redirect(new URL('/auth/error', process.env.NEXT_PUBLIC_APP_URL!));
   }
-} 
+}

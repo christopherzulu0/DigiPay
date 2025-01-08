@@ -18,8 +18,31 @@ import { AlertCircle, CalendarIcon, CheckCircle2, ChevronDown, ChevronLeft, Chev
 import { BarChart, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, XAxis, YAxis, Bar } from 'recharts'
 import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
-import { useSession, signIn } from 'next-auth/react'
 import { toast } from '@/hooks/use-toast'
+import { useUser } from '@clerk/nextjs'
+import { auth } from '@clerk/nextjs'
+import prisma from '@/lib/prisma'
+import { getCurrentUser } from '@/lib/auth'
+
+
+// Function to fetch user data from the database
+async function getUserData(clerkUserId: string) {
+  const user = await prisma.user.findUnique({
+    where: {
+      clerkUserId,
+    },
+    select: {
+      firstName: true,
+      lastName: true,
+      email: true,
+      memberId: true,
+      status: true,
+      role: true,
+      joinedDate: true,
+    },
+  });
+  return user;
+}
 
 interface Payment {
   id: string;
@@ -153,9 +176,12 @@ function DataTable<TData, TValue>({
   )
 }
 
-export default function PaymentSchedule() {
+export  default async function PaymentSchedule() {
   // useContext hooks
-  const { data: session } = useSession()
+  const session = useUser()
+  const user = await getUserData(session.user);
+
+
 
   // useState hooks
   const [sorting, setSorting] = useState<SortingState>([])
@@ -306,6 +332,11 @@ export default function PaymentSchedule() {
     },
   })
 
+
+
+
+
+
   // useEffect hooks
   useEffect(() => {
     const fetchLoans = async () => {
@@ -383,10 +414,10 @@ export default function PaymentSchedule() {
       }
     }
 
-    if (session?.user?.email) {
+    if (user?.email) {
       fetchLoans()
     }
-  }, [session?.user?.email])
+  }, [user?.email])
 
   // useMemo hooks
   const totalDue = useMemo(() => 

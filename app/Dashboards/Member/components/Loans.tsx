@@ -19,9 +19,10 @@ import { AlertCircle, CalendarIcon, CheckCircle2, ChevronDown, ChevronLeft, Chev
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, PieChart, Pie, Cell, BarChart, Bar, Sector } from 'recharts'
 import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
-import { useSession } from 'next-auth/react'
 import PaymentSchedule from './PaymentSchedule'
 import { toast } from '@/hooks/use-toast'
+
+import { useUser } from '@clerk/nextjs'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
@@ -177,7 +178,7 @@ interface PaymentScheduleItem {
 }
 
 export default function Loans() {
-  const { data: session } = useSession()
+ 
 
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
@@ -371,6 +372,9 @@ export default function Loans() {
     },
   })
 
+
+  const userid = useUser();
+   
   useEffect(() => {
     const fetchLoans = async () => {
       try {
@@ -421,10 +425,10 @@ export default function Loans() {
       }
     }
 
-    if (session?.user) {
+    if (userid) {
       fetchLoans()
     }
-  }, [session])
+  }, [userid])
 
   const totalDue = useMemo(() => 
     paymentSchedule.reduce((sum, payment) => sum + payment.amountDue, 0), 
