@@ -1,4 +1,7 @@
+
+import { getCurrentUser } from '@/lib/auth';
 import prisma from '@/lib/prisma';
+import { auth } from '@clerk/nextjs/server';
 import { NextResponse } from 'next/server';
 
 
@@ -6,8 +9,13 @@ import { NextResponse } from 'next/server';
 export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
+    const userinfo = getCurrentUser();
+    
+  
+    
+   
     const loanApplication = await prisma.loanApplication.findUnique({
-      where: { id: parseInt(params.id) },
+      where: { id: },
       include: {
         user: true,
         loan: true,

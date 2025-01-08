@@ -12,6 +12,7 @@ export async function getCurrentUser() {
   const user = await prisma.user.findUnique({
     where: {
       clerkUserId: userId,
+      
     },
   });
 

@@ -647,7 +647,7 @@ export default function Loans() {
   return (
     <>
       <TabsContent value="loans" className="space-y-6">
-        <PaymentSchedule/>
+        {/* <PaymentSchedule/> */}
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {loans.map((loan) => (

@@ -1,15 +1,16 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth/next";
 import { getCurrentUser } from '@/lib/auth';
+import { auth } from '@clerk/nextjs/server';
 
 
 // READ: Get all loans or user-specific loans
 export async function GET() {
   try {
-    const id = getCurrentUser();
+    const session = auth();
+    const id = (await session).userId;
     
-    if (!id) {
+    if (!session) {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
     }
 
