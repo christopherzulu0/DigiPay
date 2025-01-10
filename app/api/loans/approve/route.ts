@@ -1,20 +1,37 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '../../auth/[...nextauth]/route'
 import { prisma } from '@/lib/prisma'
+import {auth} from "@clerk/nextjs/server";
 
 export async function POST(req: Request) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const { loanApplicationId } = await req.json()
 
     // Get user
     const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
+      where: {
+        clerkUserId: user?.clerkUserId
+      }
     })
 
     if (!user) {
@@ -44,7 +61,7 @@ export async function POST(req: Request) {
       where: { id: loanApplicationId },
       data: {
         status: 'APPROVED',
-        approvedById: user.id,
+        approvedById: user?.id,
         approvedAt: new Date(),
         amountPaid: 0,
         remainingBalance: totalAmount // Set initial remaining balance

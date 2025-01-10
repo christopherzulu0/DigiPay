@@ -5,23 +5,30 @@ import { prisma } from "@/lib/prisma"
 // GET: Fetch all contributions (admin only)
 export async function GET(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const session = await auth();
 
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     // Check if user is admin
     const user = await prisma.user.findUnique({
-      where: { id: userId },
+      where: { id: user?.id },
       select: { role: true }
     });
 
@@ -75,25 +82,26 @@ export async function GET(request: Request) {
 // PUT: Update contribution status (admin only)
 export async function PUT(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const session = await auth();
 
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
-    }
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
 
-    // Check if user is admin
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true }
-    });
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
 
     if (user?.role !== 'ADMIN') {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });

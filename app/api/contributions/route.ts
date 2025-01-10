@@ -1,28 +1,34 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/auth';
-;
+
+import {auth} from '@clerk/nextjs/server'
+
+
 
 export async function GET() {
   try {
-    const userid = getCurrentUser();
-    
-    if (!userid) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    //Get session
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get the database user
-    const dbUser = await prisma.user.findFirst({
-      where: { clerkUserId: userid }
-    });
-
-    if (!dbUser) {
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+      }
+    })
+    if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const contributions = await prisma.contribution.findMany({
       where: {
-        userId: dbUser.id
+        userId: user?.id
       },
       include: {
         accountTransaction: {
@@ -61,18 +67,23 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const userid = getCurrentUser();
-    
-    if (!userid) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    //Get session
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get the database user
-    const dbUser = await prisma.user.findFirst({
-      where: { clerkUserId: userid }
-    });
-
-    if (!dbUser) {
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+      }
+    })
+    if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
@@ -100,7 +111,7 @@ export async function POST(request: Request) {
       // Create the transaction
       const transaction = await tx.accountTransaction.create({
         data: {
-          userId: dbUser.id,
+          userId: user?.id,
           amount: parsedAmount,
           transactionTypeId: transactionType.id,
           referenceNumber
@@ -110,7 +121,7 @@ export async function POST(request: Request) {
       // Create the contribution
       return tx.contribution.create({
         data: {
-          userId: dbUser.id,
+          userId: user?.id,
           amount: parsedAmount,
           paymentMethod,
           goalId: goalId ? parseInt(goalId) : undefined,
@@ -151,23 +162,28 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const  userid = getCurrentUser();
-    
-    if (!userid) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    //Get session
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get the database user
-    const dbUser = await prisma.user.findFirst({
-      where: { clerkUserId: userid }
-    });
-
-    if (!dbUser) {
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+      }
+    })
+    if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     // Check if user is admin
-    if (dbUser.role !== 'ADMIN') {
+    if (user?.role !== 'ADMIN') {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 

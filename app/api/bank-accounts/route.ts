@@ -1,20 +1,40 @@
 import { NextResponse } from 'next/server';
-
-import { getServerSession } from 'next-auth';
 import prisma from '@/lib/prisma';
+import {auth} from '@clerk/nextjs/server'
 
+// Function to fetch user data from the database
+async function getUserData(clerkUserId: string) {
+
+  const users = await prisma.user.findUnique({
+    where: {
+      clerkUserId,
+    },
+    select: {
+      id:true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      memberId: true,
+      status: true,
+      role: true,
+      joinedDate: true,
+    },
+  });
+  return users;
+}
 
 
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.email) {
+    const session = await auth();
+
+    if (!session || !session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // Get user ID from email
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
+    let user = await prisma.user.findUnique({
+      where: { clerkUserId: session.userId }
     });
 
     if (!user) {
@@ -24,7 +44,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const bankAccount = await prisma.bankAccount.create({
       data: {
-        userId: user.id,
+        userId: user?.id,
         accountName: body.accountName,
         accountNumber: body.accountNumber,
         bankName: body.bankName,
@@ -40,14 +60,15 @@ export async function POST(request: Request) {
 
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.email) {
+    const session = await auth();
+
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     // Get user ID from email
     const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
+      where: { clerkUserId: session.userId }
     });
 
     if (!user) {
@@ -56,7 +77,7 @@ export async function GET(request: Request) {
 
     // Get only the user's bank accounts
     const bankAccounts = await prisma.bankAccount.findMany({
-      where: { userId: user.id },
+      where: { userId: user?.id },
     });
     return NextResponse.json(bankAccounts);
   } catch (error) {

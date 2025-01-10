@@ -1,6 +1,8 @@
 import { createUploadthing, type FileRouter } from "uploadthing/next";
-import { getServerSession } from "next-auth";
-import authConfig from "@/app/api/auth/auth-config";
+import {auth} from "@clerk/nextjs/server";
+import {NextResponse} from "next/server";
+import prisma from "@/lib/prisma";
+
 
 const f = createUploadthing();
 
@@ -10,10 +12,28 @@ export const ourFileRouter = {
     pdf: { maxFileSize: "32MB" }
   })
     .middleware(async ({ req }) => {
-      const session = await getServerSession(authConfig);
-      if (!session) throw new Error("Unauthorized");
+        const session = await auth();
 
-      return { userId: session.user.id };
+        if (!session || session.userId === null) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        let user = await prisma.user.findUnique({
+            where:{
+                clerkUserId: session?.userId
+            },
+            select:{
+                id:true,
+                role:true,
+                clerkUserId:true,
+
+            }
+        })
+        if (!user) {
+            return NextResponse.json({ error: "User not found" }, { status: 404 });
+        }
+
+      return { userId: user?.clerkUserId};
     })
     .onUploadComplete(async ({ metadata, file }) => {
       console.log("Upload complete for userId:", metadata.userId);
@@ -26,9 +46,27 @@ export const ourFileRouter = {
     image: { maxFileSize: "4MB", maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
-      const session = await getServerSession(authConfig);
-      if (!session) throw new Error("Unauthorized");
-      return { userId: session.user.id };
+        const session = await auth();
+
+        if (!session || session.userId === null) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        let user = await prisma.user.findUnique({
+            where:{
+                clerkUserId: session?.userId
+            },
+            select:{
+                id:true,
+                role:true,
+                clerkUserId:true,
+
+            }
+        })
+        if (!user) {
+            return NextResponse.json({ error: "User not found" }, { status: 404 });
+        }
+      return { userId: user?.clerkUserId};
     })
     .onUploadComplete(async ({ metadata, file }) => {
       return { url: file.url };
@@ -39,9 +77,27 @@ export const ourFileRouter = {
     pdf: { maxFileSize: "8MB" }
   })
     .middleware(async ({ req }) => {
-      const session = await getServerSession(authConfig);
-      if (!session) throw new Error("Unauthorized");
-      return { userId: session.user.id };
+        const session = await auth();
+
+        if (!session || session.userId === null) {
+            return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        }
+
+        let user = await prisma.user.findUnique({
+            where:{
+                clerkUserId: session?.userId
+            },
+            select:{
+                id:true,
+                role:true,
+                clerkUserId:true,
+
+            }
+        })
+        if (!user) {
+            return NextResponse.json({ error: "User not found" }, { status: 404 });
+        }
+      return { userId: user?.clerkUserId };
     })
     .onUploadComplete(async ({ metadata, file }) => {
       return { url: file.url };

@@ -1,13 +1,30 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from "next-auth/next"
+
 import { prisma } from "@/lib/prisma"
+import {auth} from "@clerk/nextjs/server";
 
 export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession()
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const loanId = parseInt(params.id)

@@ -1,19 +1,29 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
-import { getToken } from 'next-auth/jwt';
+import {auth} from '@clerk/nextjs/server'
 
 // Get all KYCs
 export async function GET(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const session = await auth();
 
-    console.log('Token in KYC GET:', token);
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
 
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     // Fetch all KYCs with user details
@@ -43,28 +53,30 @@ export async function GET(request: Request) {
 // Create new KYC
 export async function POST(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const session = await auth();
 
-    console.log('Token in KYC POST:', token);
-
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
-    console.log('Request body:', body);
-    
-    const userId = parseInt(token.id);
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const kyc = await prisma.kYC.create({
       data: {
-        userId: userId,
+        userId: user?.clerkUserId,
         status: 'PENDING',
         idType: body.idType,
         idNumber: body.idNumber,
@@ -98,20 +110,27 @@ export async function POST(request: Request) {
 // Update KYC status
 export async function PUT(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const session = await auth();
 
-    console.log('Token in KYC PUT:', token);
-
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const body = await request.json();
-    console.log('Request body:', body);
-    
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
     const { id, status, notes } = body;
 
     const kycId = parseInt(id);

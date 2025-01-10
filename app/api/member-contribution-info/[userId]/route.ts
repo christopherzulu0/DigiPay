@@ -1,29 +1,32 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
-import { getToken } from 'next-auth/jwt';
+import {auth} from '@clerk/nextjs/server'
 
 export async function GET(
   request: Request,
   { params }: { params: { userId: string } }
 ) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    const session = await auth();
 
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Check if user is admin when trying to access other user's info
-    if (token.id !== params.userId) {
-      const user = await prisma.user.findUnique({
-        where: { id: parseInt(token.id) },
-        select: { role: true }
-      });
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
 
       if (user?.role !== 'ADMIN') {
         return NextResponse.json({ error: "Not authorized" }, { status: 403 });
@@ -38,7 +41,7 @@ export async function GET(
     // Get the user's last paid contribution
     const lastContribution = await prisma.contribution.findFirst({
       where: {
-        userId: parseInt(params.userId),
+        userId: user?.clerkUserId,
         status: 'Approved'
       },
       orderBy: {

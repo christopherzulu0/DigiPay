@@ -468,13 +468,13 @@ export default function Loans() {
     return Object.entries(grouped).map(([name, total]) => ({ name, total }));
   }, [paymentSchedule])
 
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    )
-  }
+  // if (isLoading) {
+  //   return (
+  //     <div className="flex items-center justify-center h-96">
+  //       <Loader2 className="h-8 w-8 animate-spin" />
+  //     </div>
+  //   )
+  // }
 
   if (error) {
     return (
@@ -647,7 +647,7 @@ export default function Loans() {
   return (
     <>
       <TabsContent value="loans" className="space-y-6">
-        {/* <PaymentSchedule/> */}
+        <PaymentSchedule/>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           {loans.map((loan) => (

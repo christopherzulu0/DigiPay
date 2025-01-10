@@ -1,10 +1,24 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import {auth} from '@clerk/nextjs/server'
 
 const prisma = new PrismaClient();
 
 // READ: Get a single bank account by ID
 export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
+
+  const session = await auth();
+
+  if (!session || session.userId === null) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
+
+  let user = await prisma.user.findUnique({
+    where:{
+      clerkUserId: session.userId
+    }
+  })
+
   const params = await props.params;
   try {
     const bankAccount = await prisma.bankAccount.findUnique({

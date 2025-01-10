@@ -1,21 +1,49 @@
 import { NextResponse } from 'next/server';
-import { getToken } from 'next-auth/jwt';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/auth';
+import {auth} from '@clerk/nextjs/server'
+
+
+
+// Function to fetch user data from the database
+async function getUserData(clerkUserId: string) {
+  const user = await prisma.user.findUnique({
+    where: {
+      clerkUserId,
+    },
+    select: {
+      firstName: true,
+      lastName: true,
+      email: true,
+      memberId: true,
+      status: true,
+      role: true,
+      joinedDate: true,
+    },
+  });
+  return user;
+}
+
 
 // GET: Fetch user's contribution goals
 export async function GET(request: Request) {
   try {
-   const userid = getCurrentUser();
 
-    if (!userid) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+//Get session
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session.userId
+      }
+    })
 
     const goals = await prisma.contributionGoal.findMany({
       where: {
-        userId: userid,
+        userId: user?.id,
       },
       include: {
         contributions: {
@@ -64,26 +92,26 @@ export async function GET(request: Request) {
 // POST: Create new contribution goal
 export async function POST(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
 
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    //Get session
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
-    }
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session.userId
+      }
+    })
 
     const body = await request.json();
     const { targetAmount, endDate, category, description } = body;
 
     const goal = await prisma.contributionGoal.create({
       data: {
-        userId,
+        userId: user?.id,
         targetAmount: parseFloat(targetAmount),
         startDate: new Date(),
         endDate: new Date(endDate),
@@ -105,21 +133,18 @@ export async function POST(request: Request) {
 // PUT: Update a contribution goal
 export async function PUT(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    //Get session
+    const session = await auth();
 
-    console.log('Token in contribution-goals PUT:', token);
-
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
-    }
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session.userId
+      }
+    })
 
     const body = await request.json();
     const { id, targetAmount, endDate, category, description } = body;
@@ -130,8 +155,7 @@ export async function PUT(request: Request) {
 
     const goal = await prisma.contributionGoal.update({
       where: {
-        id: parseInt(id),
-        userId: userId
+        userId: user?.id
       },
       data: {
         targetAmount: typeof targetAmount === 'string' ? parseFloat(targetAmount) : targetAmount,
@@ -157,21 +181,19 @@ export async function PUT(request: Request) {
 // DELETE: Delete a contribution goal
 export async function DELETE(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+    //Get session
+    const session = await auth();
 
-    console.log('Token in contribution-goals DELETE:', token);
-
-    if (!token?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const userId = typeof token.id === 'string' ? parseInt(token.id) : token.id;
-    if (isNaN(userId)) {
-      return NextResponse.json({ error: "Invalid user ID" }, { status: 400 });
-    }
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session.userId
+      }
+    })
+
 
     const { searchParams } = new URL(request.url);
     const id = searchParams.get('id');
@@ -182,8 +204,7 @@ export async function DELETE(request: Request) {
 
     await prisma.contributionGoal.delete({
       where: {
-        id: parseInt(id),
-        userId: userId
+        userId: user?.id
       }
     });
 

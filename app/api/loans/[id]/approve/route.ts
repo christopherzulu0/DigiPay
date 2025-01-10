@@ -1,17 +1,16 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth';
+
 import { prisma } from "@/lib/prisma"
-import { authOptions } from '@/app/api/auth/[...nextauth]/route'
 
 
 export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const session = await getServerSession(authOptions)
-    
-    if (!session?.user.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
-    }
+    // const session = await getServerSession(authOptions)
+    //
+    // if (!session?.user.id) {
+    //   return NextResponse.json({ error: "Not authenticated" }, { status: 401 })
+    // }
 
     const loanId = parseInt(params.id)
     if (isNaN(loanId)) {

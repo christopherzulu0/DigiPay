@@ -1,14 +1,31 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '../../auth/[...nextauth]/route'
+
 import { prisma } from '@/lib/prisma'
+import {auth} from "@clerk/nextjs/server";
 
 export async function POST(req: Request) {
   try {
-    const session = await getServerSession(authOptions)
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
 
     const { loanId, amount, paymentMethod } = await req.json()
 
@@ -21,7 +38,7 @@ export async function POST(req: Request) {
 
     // Get user
     const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
+      where: { clerkUserId: user?.clerkUserId }
     })
 
     if (!user) {
@@ -32,7 +49,7 @@ export async function POST(req: Request) {
     const loanApplication = await prisma.loanApplication.findFirst({
       where: {
         id: loanId,
-        userId: user.id,
+        userId: user?.clerkUserId,
         OR: [
           { status: 'APPROVED' },
           { status: 'PARTIALLY_PAID' }
@@ -76,7 +93,7 @@ export async function POST(req: Request) {
       // Create transaction record
       const transaction = await prisma.accountTransaction.create({
         data: {
-          userId: user.id,
+          userId: user?.clerkUserId,
           transactionTypeId: transactionType.id,
           amount: amount, // Negative amount for payment
           referenceNumber,

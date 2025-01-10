@@ -1,14 +1,29 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import { auth} from '@clerk/nextjs/server'
 
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await auth();
 
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     // Get the monthly contribution requirement from GlobalSettings
@@ -19,7 +34,7 @@ export async function GET() {
     // Get the user's last paid contribution
     const lastContribution = await prisma.contribution.findFirst({
       where: {
-        userId: parseInt(session.user.id),
+        userId: user.clerkUserId),
         status: 'Approved'
       },
       orderBy: {

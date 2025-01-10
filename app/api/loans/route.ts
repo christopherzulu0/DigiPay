@@ -1,17 +1,28 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from '@/lib/auth';
-import { auth } from '@clerk/nextjs/server';
-
-
+import {auth} from '@clerk/nextjs/server'
 // READ: Get all loans or user-specific loans
 export async function GET() {
   try {
-    const session = auth();
-    const id = (await session).userId;
-    
-    if (!session) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    const session = await auth();
+
+    if (!session || session.sessionId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+        firstName:true
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const loanApplications = await prisma.loanApplication.findMany({
@@ -75,10 +86,25 @@ export async function GET() {
 // CREATE: Create a new loan application
 export async function POST(request: Request) {
   try {
-     const user = getCurrentUser()
-    
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
 
@@ -104,7 +130,7 @@ const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration 
 
     const loanApplication = await prisma.loanApplication.create({
       data: {
-        userId: id,
+        userId: user?.clerkUserId,
         loanId: body.loanId,
         loanType: body.loanType,
         amount: body.amount,
@@ -141,9 +167,9 @@ const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration 
     // Create notification for loan approvers
     await prisma.notification.create({
       data: {
-        userId: id,
+        userId: user?.clerkUserId,
         type: 'LOAN_APPLICATION',
-        message: `New loan application received from ${session.user.name}`,
+        message: `New loan application received from ${user?.firstName}`,
         status: 'UNREAD'
       }
     });

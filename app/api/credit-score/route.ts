@@ -6,18 +6,33 @@ import { auth } from '@clerk/nextjs/server';
 
 export async function GET(request: Request) {
   try {
-        const user = auth()
+    //Get session
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
     if (!user) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
 
 
-    // Get all approved contributions for the user
-    const id = (await user).userId;
     const contributions = await prisma.contribution.findMany({
       where: {
-        userId: id ,
+        userId: user?.clerkUserId ,
         status: 'Approved'
       },
       orderBy: {
@@ -31,7 +46,7 @@ export async function GET(request: Request) {
     if (contributions.length === 0) {
       // Create or update credit rating for new users
       await prisma.creditRating.upsert({
-        where: { userId: id },
+        where: { userId: user?.clerkUserId },
         update: {
           score: creditScore,
           ratingLevel: 'No History',
@@ -39,7 +54,7 @@ export async function GET(request: Request) {
           lastUpdated: new Date()
         },
         create: {
-          userId: id,
+          userId: user?.clerkUserId,
           score: creditScore,
           ratingLevel: 'No History',
           contributionScore: true
@@ -69,7 +84,7 @@ export async function GET(request: Request) {
     // 3. Goal Achievement (max 200 points)
     const goals = await prisma.contributionGoal.findMany({
       where: {
-        userId: id
+        userId: user?.clerkUserId
       },
       include: {
         contributions: {
@@ -113,7 +128,7 @@ export async function GET(request: Request) {
     // Save the credit score history
     await prisma.creditScoreHistory.create({
       data: {
-        id,
+        userId:user?.clerkUserId,
         score: creditScore,
         status,
         details
@@ -123,7 +138,7 @@ export async function GET(request: Request) {
     // Update the credit rating
     await prisma.creditRating.upsert({
       where: {
-        userId: id
+        userId: user?.clerkUserId
       },
       update: {
         score: creditScore,
@@ -132,7 +147,7 @@ export async function GET(request: Request) {
         lastUpdated: new Date()
       },
       create: {
-        userId: id,
+        userId: user?.clerkUserId,
         score: creditScore,
         ratingLevel: status,
         contributionScore: true

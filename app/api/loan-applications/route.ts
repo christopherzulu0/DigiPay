@@ -3,46 +3,29 @@ import { prisma } from '@/lib/prisma';
 import { auth } from '@clerk/nextjs/server';
 import { getCurrentUser } from '@/lib/auth';
 
-// Function to fetch user data from the database
-async function getUserData(clerkUserId: string) {
-  try {
-    const user = await prisma.user.findUnique({
-      where: {
-        clerkUserId,
-      },
-      select: {
-        id: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        memberId: true,
-        status: true,
-        role: true,
-        joinedDate: true,
-      },
-    });
-    return user;
-  } catch (error) {
-    console.error('Error fetching user data:', error);
-    throw error;
-  }
-}
 
 // CREATE: Create a new loan application
 export async function POST(request: Request) {
   try {
-    // Authenticate the user
-    const { userId } = auth();
+    const session = await auth();
 
-    if (!userId) {
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch user data using the Clerk user ID
-    const user = await getUserData(userId);
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
 
+      }
+    })
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const body = await request.json();
@@ -69,7 +52,7 @@ export async function POST(request: Request) {
     // Create a credit rating with proper type handling
     const creditRating = await prisma.creditRating.create({
       data: {
-        userId: user.id,
+        userId: user?.clerkUserId,
         ratingLevel: 'Pending',
         salaryAmount: Number(body.salaryAmount) || 0,
         salaryDeductions: Number(body.salaryDeductions) || 0,
@@ -88,7 +71,7 @@ export async function POST(request: Request) {
     // Create the loan application
     const loanApplication = await prisma.loanApplication.create({
       data: {
-        userId: user.id,
+        userId: user?.clerkUserId,
         loanId: body.loanId,
         amount: body.amount,
         duration: body.duration,
@@ -122,23 +105,29 @@ export async function POST(request: Request) {
 // READ: Get loan applications for the current user
 export async function GET(request: Request) {
   try {
-    // Authenticate the user
-    const userId  = auth();
+    const session = await auth();
 
-    if (!userId) {
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch user data using the Clerk user ID
-    const user = await getUserData((await userId).userId);
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
 
+      }
+    })
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
-
     // Fetch loan applications for the user
     const loanApplications = await prisma.loanApplication.findMany({
-      where: { userId: user.id },
+      where: { userId: user?.clerkUserId },
       include: {
         loan: true,
         user: {

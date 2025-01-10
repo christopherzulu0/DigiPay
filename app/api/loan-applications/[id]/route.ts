@@ -9,13 +9,32 @@ import { NextResponse } from 'next/server';
 export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const userinfo = getCurrentUser();
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
     
   
     
    
     const loanApplication = await prisma.loanApplication.findUnique({
-      where: { id: },
+      where: { id: user?.id},
       include: {
         user: true,
         loan: true,

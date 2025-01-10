@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import prisma from '@/lib/prisma';
 
 
@@ -7,24 +6,31 @@ import prisma from '@/lib/prisma';
 // CREATE: Create a new mobile money account
 export async function POST(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.email) {
+    const session = await auth();
+
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get user ID from email
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    });
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
 
+      }
+    })
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const body = await request.json();
     const mobileMoneyAccount = await prisma.mobileMoneyAccount.create({
       data: {
-        userId: user.id,
+        userId: user?.clerkUserId,
         network: body.network,
         accountNumber: body.accountNumber,
       },
@@ -39,23 +45,30 @@ export async function POST(request: Request) {
 // READ: Get all mobile money accounts
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.email) {
+    const session = await auth();
+
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get user ID from email
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    });
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
 
+      }
+    })
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     // Get only the user's mobile money accounts
     const mobileMoneyAccounts = await prisma.mobileMoneyAccount.findMany({
-      where: { userId: user.id },
+      where: { userId: user?.clerkUserId },
     });
     return NextResponse.json(mobileMoneyAccounts);
   } catch (error) {

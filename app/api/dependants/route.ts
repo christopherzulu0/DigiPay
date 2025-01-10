@@ -1,29 +1,34 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import prisma from '@/lib/prisma';
-
+import {auth} from '@clerk/nextjs/server'
 
 // CREATE: Create a new dependent
 export async function POST(request: Request) {
-  try {
-    const session = await getServerSession();
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+  const session = await auth();
 
-    // Get the user ID from the session email
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    });
+  if (!session || session.userId === null) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+  }
 
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+  let user = await prisma.user.findUnique({
+    where:{
+      clerkUserId: session?.userId
+    },
+    select:{
+      id:true,
+      role:true,
+      clerkUserId:true,
+
     }
+  })
+  if (!user) {
+    return NextResponse.json({ error: "User not found" }, { status: 404 });
+  }
 
     const body = await request.json();
     const dependent = await prisma.dependent.create({
       data: {
-        userId: user.id,
+        userId: user?.clerkUserId,
         dependentMemberId: `DEP${Math.floor(Math.random() * 1000000)}`,
         firstName: body.firstName,
         lastName: body.lastName,
@@ -57,18 +62,25 @@ export async function POST(request: Request) {
 // READ: Get dependents for the current user or all dependents for admin
 export async function GET(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.email) {
+    const session = await auth();
+
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Get the user ID from the session email
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    });
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
 
+      }
+    })
     if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     // Get the URL object to parse query parameters
@@ -112,9 +124,25 @@ export async function GET(request: Request) {
 // UPDATE: Update a dependent by ID
 export async function PUT(request: Request) {
   try {
-    const session = await getServerSession();
-    if (!session?.user?.email) {
+    const session = await auth();
+
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    let user = await prisma.user.findUnique({
+      where:{
+        clerkUserId: session?.userId
+      },
+      select:{
+        id:true,
+        role:true,
+        clerkUserId:true,
+
+      }
+    })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
     const body = await request.json();
@@ -132,7 +160,7 @@ export async function PUT(request: Request) {
 
     // Update the dependent
     const updatedDependent = await prisma.dependent.update({
-      where: { id },
+      where: { userId: user?.clerkUserId },
       data: {
         firstName: updateData.firstName,
         lastName: updateData.lastName,
