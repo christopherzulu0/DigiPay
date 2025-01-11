@@ -48,6 +48,7 @@ const formSchema = z.object({
   firstName: z.string().min(2, "First name must be at least 2 characters"),
   lastName: z.string().min(2, "Last name must be at least 2 characters"),
   nrcPassportNumber: z.string().min(1, "NRC/Passport number is required"),
+  email: z.string().min(1, "Email is required"),
   nrcPassportImage: z.string().url("Must be a valid URL"),
   residentialAddress: z.string().min(1, "Residential address is required"),
   gender: z.enum(["MALE", "FEMALE", "OTHER"]),
@@ -67,6 +68,7 @@ export default function CompleteProfile() {
     defaultValues: {
       firstName: "",
       lastName: "",
+      email:"",
       nrcPassportNumber: "",
       nrcPassportImage: "",
       residentialAddress: "",
@@ -137,6 +139,20 @@ export default function CompleteProfile() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Last Name</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+<FormField
+                  control={form.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
                       <FormControl>
                         <Input {...field} />
                       </FormControl>

@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       const user = await prisma.user.create({
         data: {
           clerkUserId: id,
-          email: '',
+          email: data.email || '',
           firstName: data.firstName,
           lastName: data.lastName,
           memberId: `MEM${Math.floor(Math.random() * 1000000)}`,
