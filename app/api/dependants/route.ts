@@ -1,34 +1,53 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
-import {auth} from '@clerk/nextjs/server'
+import { auth } from '@clerk/nextjs/server'
 
 // CREATE: Create a new dependent
 export async function POST(request: Request) {
-  const session = await auth();
+  try {
+    const session = await auth();
 
-  if (!session || session.userId === null) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  }
-
-  let user = await prisma.user.findUnique({
-    where:{
-      clerkUserId: session?.userId
-    },
-    select:{
-      id:true,
-      role:true,
-      clerkUserId:true,
-
+    if (!session || !session.userId) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-  })
-  if (!user) {
-    return NextResponse.json({ error: "User not found" }, { status: 404 });
-  }
+
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+      }
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
 
     const body = await request.json();
+
+    // Validate required fields
+    const requiredFields = ['firstName', 'lastName', 'relationship'];
+    for (const field of requiredFields) {
+      if (!body[field]) {
+        return NextResponse.json({ error: `${field} is required` }, { status: 400 });
+      }
+    }
+
+    // Validate and parse date
+    let dob;
+    if (body.dob) {
+      dob = new Date(body.dob);
+      if (isNaN(dob.getTime())) {
+        return NextResponse.json({ error: 'Invalid date format for dob' }, { status: 400 });
+      }
+    }
+
     const dependent = await prisma.dependent.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         dependentMemberId: `DEP${Math.floor(Math.random() * 1000000)}`,
         firstName: body.firstName,
         lastName: body.lastName,
@@ -37,7 +56,7 @@ export async function POST(request: Request) {
         nrcPassportBirthRecordImage: body.nrcPassportBirthRecordImage || '',
         residentialAddress: body.residentialAddress || 'Same as guardian',
         gender: body.gender || 'Unspecified',
-        dob: new Date(body.dob),
+        dob: dob,
         primaryContact: body.primaryContact,
         email: body.email,
       },
@@ -64,21 +83,21 @@ export async function GET(request: Request) {
   try {
     const session = await auth();
 
-    if (!session || session.userId === null) {
+    if (!session || !session.userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    let user = await prisma.user.findUnique({
-      where:{
-        clerkUserId: session?.userId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId
       },
-      select:{
-        id:true,
-        role:true,
-        clerkUserId:true,
-
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
       }
-    })
+    });
+
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
@@ -88,13 +107,17 @@ export async function GET(request: Request) {
     const userId = url.searchParams.get('userId');
 
     // Build the where clause based on user role and userId parameter
-    let whereClause = {};
+    let whereClause: { userId?: number } = {};
     if (user.role !== 'ADMIN') {
       // Regular users can only see their own dependents
       whereClause = { userId: user.id };
     } else if (userId) {
       // Admins can filter by specific user
-      whereClause = { userId: parseInt(userId) };
+      const parsedUserId = parseInt(userId);
+      if (isNaN(parsedUserId)) {
+        return NextResponse.json({ error: 'Invalid userId parameter' }, { status: 400 });
+      }
+      whereClause = { userId: parsedUserId };
     }
 
     // Then get the dependents
@@ -126,21 +149,21 @@ export async function PUT(request: Request) {
   try {
     const session = await auth();
 
-    if (!session || session.userId === null) {
+    if (!session || !session.userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    let user = await prisma.user.findUnique({
-      where:{
-        clerkUserId: session?.userId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId
       },
-      select:{
-        id:true,
-        role:true,
-        clerkUserId:true,
-
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
       }
-    })
+    });
+
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
@@ -152,15 +175,32 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: 'Dependent ID is required' }, { status: 400 });
     }
 
-    // Ensure date is properly formatted
-    const dob = updateData.dob ? new Date(updateData.dob) : undefined;
-    if (dob && isNaN(dob.getTime())) {
-      return NextResponse.json({ error: 'Invalid date format' }, { status: 400 });
+    // Validate and parse date
+    let dob;
+    if (updateData.dob) {
+      dob = new Date(updateData.dob);
+      if (isNaN(dob.getTime())) {
+        return NextResponse.json({ error: 'Invalid date format for dob' }, { status: 400 });
+      }
+    }
+
+    // Ensure the dependent belongs to the user or the user is an admin
+    const dependent = await prisma.dependent.findUnique({
+      where: { id: user?.id },
+      select: { userId: true }
+    });
+
+    if (!dependent) {
+      return NextResponse.json({ error: 'Dependent not found' }, { status: 404 });
+    }
+
+    if (user.role !== 'ADMIN' && dependent.userId !== user.id) {
+      return NextResponse.json({ error: 'Unauthorized to update this dependent' }, { status: 403 });
     }
 
     // Update the dependent
     const updatedDependent = await prisma.dependent.update({
-      where: { userId: user?.clerkUserId },
+      where: { id: parseInt(id) },
       data: {
         firstName: updateData.firstName,
         lastName: updateData.lastName,
@@ -190,3 +230,4 @@ export async function PUT(request: Request) {
     return NextResponse.json({ error: 'Error updating dependent' }, { status: 500 });
   }
 }
+

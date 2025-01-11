@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     // Create a credit rating with proper type handling
     const creditRating = await prisma.creditRating.create({
       data: {
-        userId: user?.clerkUserId,
+        id: user?.id,
         ratingLevel: 'Pending',
         salaryAmount: Number(body.salaryAmount) || 0,
         salaryDeductions: Number(body.salaryDeductions) || 0,
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
     // Create the loan application
     const loanApplication = await prisma.loanApplication.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         loanId: body.loanId,
         amount: body.amount,
         duration: body.duration,
@@ -127,7 +127,7 @@ export async function GET(request: Request) {
     }
     // Fetch loan applications for the user
     const loanApplications = await prisma.loanApplication.findMany({
-      where: { userId: user?.clerkUserId },
+      where: { id: user?.id },
       include: {
         loan: true,
         user: {

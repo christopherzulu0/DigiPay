@@ -39,6 +39,7 @@ export async function GET(
         clerkUserId: session.userId
       },
       select:{
+        id:true,
         role:true,
       }
     })
@@ -81,11 +82,9 @@ export async function GET(
       return NextResponse.json({ error: "Contribution not found" }, { status: 404 });
     }
 
-    // Check if user has access to this contribution
-    const userId = parseInt(token.id);
 
 
-    if (user?.role !== 'ADMIN' && contribution.userId !== userId) {
+    if (user?.role !== 'ADMIN' && contribution.userId !== user?.id) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 
@@ -116,6 +115,7 @@ export async function PUT(
         clerkUserId: session.userId
       },
       select:{
+        id:true,
         role:true,
       }
     })
@@ -150,7 +150,7 @@ export async function PUT(
         where: { id: contributionId },
         data: {
           status,
-          approvedById: parseInt(token.id),
+          approvedById: user?.id,
           approvedAt: new Date(),
           remainingAmount,
         },

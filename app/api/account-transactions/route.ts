@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
 import { auth } from "@clerk/nextjs/server";
-import {getCurrentUser} from "@/lib/auth";
+
 const prisma = new PrismaClient();
 
 // CREATE: Create a new account transaction
@@ -27,26 +27,37 @@ export async function POST(request: Request) {
 // READ: Get account transactions for the current user
 export async function GET(request: Request) {
   try {
+// Get the session using Clerk's auth function
     const session = await auth();
 
-
-    if (!session || !session.userId === null) {
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+        nrcPassportImage: true,
 
-    // Get user ID from email
-    let user = await prisma.user.findUnique({
-      where: { clerkUserId: session?.userId }
+      },
     });
 
+    // Check if the user exists
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
+
     // Get their transactions with all related data
     const accountTransactions = await prisma.accountTransaction.findMany({
-      where: { userId: user.id},
+      where: { userId: user?.id},
       include: { 
         transactionType: true,
         user: {

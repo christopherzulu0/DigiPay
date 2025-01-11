@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
-import { getServerSession } from "next-auth";
+import {auth} from "@clerk/nextjs/server";
 
 interface RouteParams {
   params: {
@@ -14,17 +14,35 @@ export async function PUT(
   { params }: RouteParams
 ) {
   try {
-    const session = await getServerSession();
-    if (!session?.user) {
-      return NextResponse.json(
-        { error: "Not authenticated" }, 
-        { status: 401 }
-      );
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+      },
+    });
+
+    // Check if the user exists
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
 
     // Check if user has admin privileges
     // @ts-ignore - role property exists on session.user
-    if (session.user.role !== 'ADMIN') {
+    if (user?.role !== 'ADMIN') {
       return NextResponse.json(
         { error: 'Forbidden - Only admins can approve users' }, 
         { status: 403 }
@@ -32,7 +50,7 @@ export async function PUT(
     }
 
     // Convert string ID to integer
-    const userId = parseInt(params.id, 10);
+    const userId = parseInt(user?.id, 10);
 
     // Validate that userId is a valid number
     if (isNaN(userId)) {
@@ -44,7 +62,7 @@ export async function PUT(
 
     // Update user status to APPROVED
     const updatedUser = await prisma.user.update({
-      where: { id: userId },
+      where: { id: user?.id },
       data: {
         status: 'APPROVED',
       },

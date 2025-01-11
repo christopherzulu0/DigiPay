@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
+import {auth} from "@clerk/nextjs/server";
 
 
 
@@ -12,25 +13,20 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    let user = await prisma.user.findUnique({
-      where:{
-        clerkUserId: session?.userId
-      },
-      select:{
-        id:true,
-        role:true,
-        clerkUserId:true,
+    // Get user ID from email
+    const user = await prisma.user.findUnique({
+      where: { clerkUserId: session.userId }
+    });
 
-      }
-    })
     if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+
 
     const body = await request.json();
     const mobileMoneyAccount = await prisma.mobileMoneyAccount.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         network: body.network,
         accountNumber: body.accountNumber,
       },
@@ -68,7 +64,7 @@ export async function GET(request: Request) {
 
     // Get only the user's mobile money accounts
     const mobileMoneyAccounts = await prisma.mobileMoneyAccount.findMany({
-      where: { userId: user?.clerkUserId },
+      where: { id: user?.id },
     });
     return NextResponse.json(mobileMoneyAccounts);
   } catch (error) {

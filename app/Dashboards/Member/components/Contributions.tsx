@@ -1,6 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { useUser } from '@clerk/nextjs'
+import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import axios from 'axios'
+import { format, addMonths } from 'date-fns'
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -11,9 +15,6 @@ import { CalendarIcon, PlusCircle, BarChart, Bell, FileText, Tag, Loader2 } from
 import { Progress } from "@/components/ui/progress"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { useSession } from "next-auth/react"
-import axios from 'axios'
-import { format, addMonths } from 'date-fns'
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
@@ -21,7 +22,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { allocateContribution } from '../utils/contributionAllocation'
 
 interface Contribution {
@@ -89,7 +89,7 @@ function Contributed() {
   })
   const [reminderEnabled, setReminderEnabled] = useState(false)
   const { toast } = useToast()
-  const { data: session } = useSession()
+  const { user } = useUser()
   const queryClient = useQueryClient()
   const [isGoalDialogOpen, setIsGoalDialogOpen] = useState(false)
   const [goalFormData, setGoalFormData] = useState({
@@ -109,7 +109,7 @@ function Contributed() {
       console.log("Raw contributions data:", response.data)
       return response.data
     },
-    enabled: !!session?.user?.id,
+    enabled: !!user?.id,
     retry: 1,
     staleTime: 1000 * 60 * 5, // 5 minutes
     onError: (error: any) => {
@@ -140,7 +140,7 @@ function Contributed() {
       console.log("Raw goals data:", response.data)
       return response.data
     },
-    enabled: !!session?.user?.id
+    enabled: !!user?.id
   })
 
   // Add a new query to fetch monthly contribution info
@@ -150,7 +150,7 @@ function Contributed() {
       const response = await axios.get('/api/member-contribution-info')
       return response.data
     },
-    enabled: !!session?.user?.id,
+    enabled: !!user?.id,
     onSuccess: (data) => {
       setMonthlyContribution(data.monthlyContribution)
       setLastPaidMonth(new Date(data.lastPaidMonth))
@@ -249,9 +249,9 @@ function Contributed() {
 
         // Calculate allocation if contribution amount is greater than monthly requirement
         const { allocation, remainingAmount } = allocateContribution(
-          contribution.amount,
-          monthlyRequirement,
-          lastPaidMonth
+            contribution.amount,
+            monthlyRequirement,
+            lastPaidMonth
         );
         console.log('Allocation result:', { allocation, remainingAmount });
 
@@ -291,7 +291,7 @@ function Contributed() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!formData.amount || !formData.paymentMethod || !formData.category) {
       toast({
         title: "Missing Information",
@@ -329,7 +329,7 @@ function Contributed() {
 
   const handleGoalSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
+
     if (!goalFormData.targetAmount || !goalFormData.category) {
       toast({
         title: "Missing Information",
@@ -365,14 +365,14 @@ function Contributed() {
 
   // Calculate goal progress
   const goalsWithProgress = goals?.map(goal => {
-    const goalContributions = contributions?.filter(c => 
-      c.goalId === goal.id && c.status === 'Approved'
+    const goalContributions = contributions?.filter(c =>
+        c.goalId === goal.id && c.status === 'Approved'
     ) || [];
-    
+
     const progress = goalContributions.reduce((sum, c) => sum + (c.amount || 0), 0);
     const remainingAmount = Math.max(0, goal.targetAmount - progress);
     const progressPercentage = (progress / (goal.targetAmount || 1)) * 100;
-    
+
     return {
       ...goal,
       progress,
@@ -400,452 +400,452 @@ function Contributed() {
 
   if (isLoadingContributions) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="text-muted-foreground">Loading your contributions...</p>
-      </div>
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <Loader2 className="h-12 w-12 animate-spin text-primary" />
+          <p className="text-muted-foreground">Loading your contributions...</p>
+        </div>
     )
   }
 
   if (contributionsError) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-        <Alert variant="destructive">
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Error</AlertTitle>
-          <AlertDescription>
-            Failed to load contributions. Please try again later.
-          </AlertDescription>
-        </Alert>
-        <Button 
-          onClick={() => queryClient.invalidateQueries({ queryKey: ['contributions'] })}
-          variant="outline"
-        >
-          Retry
-        </Button>
-      </div>
+        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+          <Alert variant="destructive">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Error</AlertTitle>
+            <AlertDescription>
+              Failed to load contributions. Please try again later.
+            </AlertDescription>
+          </Alert>
+          <Button
+              onClick={() => queryClient.invalidateQueries({ queryKey: ['contributions'] })}
+              variant="outline"
+          >
+            Retry
+          </Button>
+        </div>
     )
   }
 
   return (
-    <TabsContent value="contributions" className="space-y-6">
-      <div className="space-y-8">
-        <Card>
-          <CardHeader>
-            <CardTitle>Make a Contribution</CardTitle>
-            <CardDescription>Submit a new contribution to your account</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="amount">Amount</Label>
-                  <Input
-                    id="amount"
-                    placeholder="Enter amount"
-                    type="number"
-                    value={formData.amount}
-                    onChange={(e) => handleInputChange('amount', e.target.value)}
-                    required
-                    min="0"
-                    step="0.01"
-                  />
+      <TabsContent value="contributions" className="space-y-6">
+        <div className="space-y-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>Make a Contribution</CardTitle>
+              <CardDescription>Submit a new contribution to your account</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="amount">Amount</Label>
+                    <Input
+                        id="amount"
+                        placeholder="Enter amount"
+                        type="number"
+                        value={formData.amount}
+                        onChange={(e) => handleInputChange('amount', e.target.value)}
+                        required
+                        min="0"
+                        step="0.01"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="paymentMethod">Payment Method</Label>
+                    <Select
+                        value={formData.paymentMethod}
+                        onValueChange={(value) => handleInputChange('paymentMethod', value)}
+                    >
+                      <SelectTrigger id="paymentMethod">
+                        <SelectValue placeholder="Select payment method" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {PAYMENT_METHODS.map(method => (
+                            <SelectItem key={method.value} value={method.value}>
+                              {method.label}
+                            </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="paymentMethod">Payment Method</Label>
-                  <Select 
-                    value={formData.paymentMethod} 
-                    onValueChange={(value) => handleInputChange('paymentMethod', value)}
+                  <Label htmlFor="category">Contribution Category</Label>
+                  <Select
+                      value={formData.category}
+                      onValueChange={(value) => handleInputChange('category', value)}
                   >
-                    <SelectTrigger id="paymentMethod">
-                      <SelectValue placeholder="Select payment method" />
+                    <SelectTrigger id="category">
+                      <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      {PAYMENT_METHODS.map(method => (
-                        <SelectItem key={method.value} value={method.value}>
-                          {method.label}
-                        </SelectItem>
+                      {CONTRIBUTION_CATEGORIES.map(category => (
+                          <SelectItem key={category.value} value={category.value}>
+                            {category.label}
+                          </SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="category">Contribution Category</Label>
-                <Select 
-                  value={formData.category} 
-                  onValueChange={(value) => handleInputChange('category', value)}
+                {goals && goals.length > 0 && (
+                    <div className="space-y-2">
+                      <Label htmlFor="goal">Apply to Goal (Optional)</Label>
+                      <Select
+                          value={formData.goalId?.toString() || 'none'}
+                          onValueChange={(value) => handleInputChange('goalId', value === 'none' ? '' : value)}
+                      >
+                        <SelectTrigger id="goal">
+                          <SelectValue placeholder="Select a goal to contribute towards" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">No specific goal</SelectItem>
+                          {goals.map(goal => {
+                            const progress = contributions?.reduce((sum, contribution) =>
+                                    contribution.status === 'Approved' && contribution.goalId === goal.id
+                                        ? sum + contribution.amount
+                                        : sum,
+                                0
+                            ) || 0;
+                            const remaining = Math.max(0, goal.targetAmount - progress);
+                            return (
+                                <SelectItem key={goal.id} value={goal.id.toString()}>
+                                  {goal.category} (ZMW {remaining.toFixed(2)} remaining)
+                                </SelectItem>
+                            );
+                          })}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                )}
+                <Button
+                    type="submit"
+                    disabled={submitContribution.isPending}
+                    className="w-full"
                 >
-                  <SelectTrigger id="category">
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CONTRIBUTION_CATEGORIES.map(category => (
-                      <SelectItem key={category.value} value={category.value}>
-                        {category.label}
-                      </SelectItem>
+                  {submitContribution.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Submitting...
+                      </>
+                  ) : (
+                      'Submit Contribution'
+                  )}
+                </Button>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Contribution Analytics</CardTitle>
+              <CardDescription>Visualize your contribution patterns</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Tabs defaultValue="monthly">
+                <TabsList>
+                  <TabsTrigger value="monthly">Monthly</TabsTrigger>
+                  <TabsTrigger value="category">By Category</TabsTrigger>
+                </TabsList>
+                <TabsContent value="monthly">
+                  <div className="h-[200px] flex items-end justify-between space-x-2">
+                    {Object.entries(monthlyContributions).map(([month, amount]) => {
+                      const maxAmount = Math.max(...Object.values(monthlyContributions))
+                      const height = (amount / maxAmount) * 100
+                      return (
+                          <div key={month} className="flex flex-col items-center flex-1">
+                            <div
+                                className="w-full bg-primary rounded-t"
+                                style={{ height: `${height}%` }}
+                            />
+                            <div className="mt-2 text-xs">{month}</div>
+                            <div className="text-xs font-medium">ZMW {amount.toFixed(0)}</div>
+                          </div>
+                      )
+                    })}
+                  </div>
+                </TabsContent>
+                <TabsContent value="category">
+                  <div className="space-y-4">
+                    {Object.entries(categoryContributions).map(([category, amount]) => {
+                      const totalAmount = totalContributions || 0;
+                      const percentage = totalAmount > 0 ? ((amount || 0) / totalAmount) * 100 : 0;
+                      return (
+                          <div key={category} className="space-y-1">
+                            <div className="flex justify-between text-sm">
+                              <span className="font-medium">{category}</span>
+                              <span>ZMW {(amount || 0).toFixed(2)}</span>
+                            </div>
+                            <Progress value={percentage || 0} className="h-2" />
+                            <div className="text-xs text-muted-foreground text-right">
+                              {(percentage || 0).toFixed(1)}%
+                            </div>
+                          </div>
+                      )
+                    })}
+                  </div>
+                </TabsContent>
+              </Tabs>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Contribution History</CardTitle>
+              <CardDescription>View your past contributions and their status</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="relative overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Date</TableHead>
+                      <TableHead>Reference</TableHead>
+                      <TableHead>Amount</TableHead>
+                      <TableHead>Method</TableHead>
+                      <TableHead>Category</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead>Month Allocated</TableHead>
+                      <TableHead>Total Allocated</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {contributions?.map((contribution) => (
+                        <TableRow key={contribution.id}>
+                          <TableCell>
+                            {format(new Date(contribution.contributionDate), 'MMM dd, yyyy')}
+                          </TableCell>
+                          <TableCell>{contribution.accountTransaction.referenceNumber}</TableCell>
+                          <TableCell>ZMW {(contribution.amount || 0).toFixed(2)}</TableCell>
+                          <TableCell>{contribution.paymentMethod}</TableCell>
+                          <TableCell>{contribution.category}</TableCell>
+                          <TableCell>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                            contribution.status === 'Approved'
+                                ? 'bg-green-100 text-green-800'
+                                : contribution.status === 'PENDING'
+                                    ? 'bg-yellow-100 text-yellow-800'
+                                    : 'bg-red-100 text-red-800'
+                        }`}>
+                          {contribution.status}
+                        </span>
+                          </TableCell>
+                          <TableCell>
+                            {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
+                                <div className="space-y-1">
+                                  {/* Display only the first allocated month */}
+                                  <div className="text-sm">
+                                    <span>{contribution.allocations[0].month}</span>
+                                  </div>
+                                </div>
+                            ) : (
+                                <span className="text-muted-foreground">Not allocated</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
+                                <>
+                                  {contribution.remainingAmount > 0 && (
+                                      <div className="text-sm flex justify-between text-muted-foreground">
+                                        <span className="font-medium">ZMW {contribution.remainingAmount.toFixed(2)}</span>
+                                      </div>
+                                  )}
+                                </>
+                            ) : (
+                                <span className="text-muted-foreground">N/A</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </TableBody>
+                </Table>
               </div>
-              {goals && goals.length > 0 && (
+            </CardContent>
+            <CardFooter className="justify-between">
+              <div className="text-sm text-muted-foreground">
+                Total Approved: <span className="font-medium">ZMW {(totalContributions || 0).toFixed(2)}</span>
+              </div>
+            </CardFooter>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Contribution Reminders</CardTitle>
+              <CardDescription>Set up automated reminders for your contributions</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="flex items-center space-x-2">
+                <Switch
+                    id="reminder-mode"
+                    checked={reminderEnabled}
+                    onCheckedChange={setReminderEnabled}
+                />
+                <Label htmlFor="reminder-mode">Enable monthly contribution reminders</Label>
+              </div>
+              {reminderEnabled && (
+                  <Alert className="mt-4">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Reminders Enabled</AlertTitle>
+                    <AlertDescription>
+                      You will receive monthly reminders to make your contributions.
+                    </AlertDescription>
+                  </Alert>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Contribution Goals</CardTitle>
+              <CardDescription>Track your progress towards your contribution goals</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {isLoadingGoals ? (
+                  <div className="flex items-center justify-center py-4">
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  </div>
+              ) : goals && goals.length > 0 ? (
+                  <div className="space-y-4">
+                    {goalsWithProgress.map((goal) => (
+                        <div key={goal.id} className="space-y-2">
+                          <div className="flex justify-between items-center">
+                            <div>
+                              <h4 className="font-medium">{goal.category}</h4>
+                              <p className="text-sm text-muted-foreground">{goal.description}</p>
+                            </div>
+                            <div className="text-right">
+                              <p className="font-medium">
+                                ZMW {(goal.progress || 0).toFixed(2)} / ZMW {(goal.targetAmount || 0).toFixed(2)}
+                              </p>
+                              <p className="text-sm text-muted-foreground">
+                                Due by {format(new Date(goal.endDate), 'MMM dd, yyyy')}
+                              </p>
+                            </div>
+                          </div>
+                          <Progress value={goal.progressPercentage} className="h-2" />
+                          <div className="flex justify-between text-xs text-muted-foreground">
+                            <span>{(goal.progressPercentage || 0).toFixed(1)}% Complete</span>
+                            <span>ZMW {(goal.remainingAmount || 0).toFixed(2)} Remaining</span>
+                          </div>
+                        </div>
+                    ))}
+                  </div>
+              ) : (
+                  <div className="text-center py-4">
+                    <p className="text-muted-foreground">No contribution goals set</p>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="mt-2"
+                        onClick={() => setIsGoalDialogOpen(true)}
+                    >
+                      Set your first goal
+                    </Button>
+                  </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Dialog open={isGoalDialogOpen} onOpenChange={setIsGoalDialogOpen}>
+            <DialogContent className="sm:max-w-[425px]">
+              <DialogHeader>
+                <DialogTitle>Set Contribution Goal</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={handleGoalSubmit} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="goal">Apply to Goal (Optional)</Label>
-                  <Select 
-                    value={formData.goalId?.toString() || 'none'} 
-                    onValueChange={(value) => handleInputChange('goalId', value === 'none' ? '' : value)}
+                  <Label htmlFor="targetAmount">Target Amount</Label>
+                  <Input
+                      id="targetAmount"
+                      placeholder="Enter target amount"
+                      type="number"
+                      value={goalFormData.targetAmount}
+                      onChange={(e) => setGoalFormData(prev => ({ ...prev, targetAmount: e.target.value }))}
+                      required
+                      min="0"
+                      step="0.01"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="category">Category</Label>
+                  <Select
+                      value={goalFormData.category}
+                      onValueChange={(value) => setGoalFormData(prev => ({ ...prev, category: value }))}
                   >
-                    <SelectTrigger id="goal">
-                      <SelectValue placeholder="Select a goal to contribute towards" />
+                    <SelectTrigger id="category">
+                      <SelectValue placeholder="Select category" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No specific goal</SelectItem>
-                      {goals.map(goal => {
-                        const progress = contributions?.reduce((sum, contribution) => 
-                          contribution.status === 'Approved' && contribution.goalId === goal.id
-                            ? sum + contribution.amount 
-                            : sum, 
-                          0
-                        ) || 0;
-                        const remaining = Math.max(0, goal.targetAmount - progress);
-                        return (
-                          <SelectItem key={goal.id} value={goal.id.toString()}>
-                            {goal.category} (ZMW {remaining.toFixed(2)} remaining)
+                      {CONTRIBUTION_CATEGORIES.map(category => (
+                          <SelectItem key={category.value} value={category.value}>
+                            {category.label}
                           </SelectItem>
-                        );
-                      })}
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
-              )}
-              <Button 
-                type="submit" 
-                disabled={submitContribution.isPending}
-                className="w-full"
-              >
-                {submitContribution.isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Submitting...
-                  </>
-                ) : (
-                  'Submit Contribution'
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Contribution Analytics</CardTitle>
-            <CardDescription>Visualize your contribution patterns</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="monthly">
-              <TabsList>
-                <TabsTrigger value="monthly">Monthly</TabsTrigger>
-                <TabsTrigger value="category">By Category</TabsTrigger>
-              </TabsList>
-              <TabsContent value="monthly">
-                <div className="h-[200px] flex items-end justify-between space-x-2">
-                  {Object.entries(monthlyContributions).map(([month, amount]) => {
-                    const maxAmount = Math.max(...Object.values(monthlyContributions))
-                    const height = (amount / maxAmount) * 100
-                    return (
-                      <div key={month} className="flex flex-col items-center flex-1">
-                        <div 
-                          className="w-full bg-primary rounded-t"
-                          style={{ height: `${height}%` }}
-                        />
-                        <div className="mt-2 text-xs">{month}</div>
-                        <div className="text-xs font-medium">ZMW {amount.toFixed(0)}</div>
-                      </div>
-                    )
-                  })}
+                <div className="space-y-2">
+                  <Label>Target Date</Label>
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                          variant="outline"
+                          className={cn(
+                              "w-full justify-start text-left font-normal",
+                              !goalFormData.endDate && "text-muted-foreground"
+                          )}
+                      >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {goalFormData.endDate ? format(goalFormData.endDate, "PPP") : <span>Pick a date</span>}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                      <Calendar
+                          mode="single"
+                          selected={goalFormData.endDate}
+                          onSelect={(date) => setGoalFormData(prev => ({ ...prev, endDate: date || prev.endDate }))}
+                          disabled={(date) =>
+                              date < new Date() || date > addMonths(new Date(), 24)
+                          }
+                          initialFocus
+                      />
+                    </PopoverContent>
+                  </Popover>
                 </div>
-              </TabsContent>
-              <TabsContent value="category">
-                <div className="space-y-4">
-                  {Object.entries(categoryContributions).map(([category, amount]) => {
-                    const totalAmount = totalContributions || 0;
-                    const percentage = totalAmount > 0 ? ((amount || 0) / totalAmount) * 100 : 0;
-                    return (
-                      <div key={category} className="space-y-1">
-                        <div className="flex justify-between text-sm">
-                          <span className="font-medium">{category}</span>
-                          <span>ZMW {(amount || 0).toFixed(2)}</span>
-                        </div>
-                        <Progress value={percentage || 0} className="h-2" />
-                        <div className="text-xs text-muted-foreground text-right">
-                          {(percentage || 0).toFixed(1)}%
-                        </div>
-                      </div>
-                    )
-                  })}
+                <div className="space-y-2">
+                  <Label htmlFor="description">Description (Optional)</Label>
+                  <Input
+                      id="description"
+                      placeholder="Enter goal description"
+                      value={goalFormData.description}
+                      onChange={(e) => setGoalFormData(prev => ({ ...prev, description: e.target.value }))}
+                  />
                 </div>
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-
-        <Card>
-  <CardHeader>
-    <CardTitle>Contribution History</CardTitle>
-    <CardDescription>View your past contributions and their status</CardDescription>
-  </CardHeader>
-  <CardContent>
-    <div className="relative overflow-x-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Date</TableHead>
-            <TableHead>Reference</TableHead>
-            <TableHead>Amount</TableHead>
-            <TableHead>Method</TableHead>
-            <TableHead>Category</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Month Allocated</TableHead>
-            <TableHead>Total Allocated</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {contributions?.map((contribution) => (
-            <TableRow key={contribution.id}>
-              <TableCell>
-                {format(new Date(contribution.contributionDate), 'MMM dd, yyyy')}
-              </TableCell>
-              <TableCell>{contribution.accountTransaction.referenceNumber}</TableCell>
-              <TableCell>ZMW {(contribution.amount || 0).toFixed(2)}</TableCell>
-              <TableCell>{contribution.paymentMethod}</TableCell>
-              <TableCell>{contribution.category}</TableCell>
-              <TableCell>
-                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                  contribution.status === 'Approved' 
-                    ? 'bg-green-100 text-green-800'
-                    : contribution.status === 'PENDING'
-                    ? 'bg-yellow-100 text-yellow-800'
-                    : 'bg-red-100 text-red-800'
-                }`}>
-                  {contribution.status}
-                </span>
-              </TableCell>
-              <TableCell>
-                {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
-                  <div className="space-y-1">
-                    {/* Display only the first allocated month */}
-                    <div className="text-sm">
-                      <span>{contribution.allocations[0].month}</span>
-                    </div>
-                  </div>
-                ) : (
-                  <span className="text-muted-foreground">Not allocated</span>
-                )}
-              </TableCell>
-              <TableCell>
-                {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
-                  <>
-                    {contribution.remainingAmount > 0 && (
-                      <div className="text-sm flex justify-between text-muted-foreground">
-                        <span className="font-medium">ZMW {contribution.remainingAmount.toFixed(2)}</span>
-                      </div>
+                <DialogFooter>
+                  <Button type="submit" disabled={createGoal.isPending}>
+                    {createGoal.isPending ? (
+                        <>
+                          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                          Setting Goal...
+                        </>
+                    ) : (
+                        'Set Goal'
                     )}
-                  </>
-                ) : (
-                  <span className="text-muted-foreground">N/A</span>
-                )}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  </CardContent>
-  <CardFooter className="justify-between">
-    <div className="text-sm text-muted-foreground">
-      Total Approved: <span className="font-medium">ZMW {(totalContributions || 0).toFixed(2)}</span>
-    </div>
-  </CardFooter>
-</Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Contribution Reminders</CardTitle>
-            <CardDescription>Set up automated reminders for your contributions</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center space-x-2">
-              <Switch
-                id="reminder-mode"
-                checked={reminderEnabled}
-                onCheckedChange={setReminderEnabled}
-              />
-              <Label htmlFor="reminder-mode">Enable monthly contribution reminders</Label>
-            </div>
-            {reminderEnabled && (
-              <Alert className="mt-4">
-                <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Reminders Enabled</AlertTitle>
-                <AlertDescription>
-                  You will receive monthly reminders to make your contributions.
-                </AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Contribution Goals</CardTitle>
-            <CardDescription>Track your progress towards your contribution goals</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoadingGoals ? (
-              <div className="flex items-center justify-center py-4">
-                <Loader2 className="h-6 w-6 animate-spin" />
-              </div>
-            ) : goals && goals.length > 0 ? (
-              <div className="space-y-4">
-                {goalsWithProgress.map((goal) => (
-                  <div key={goal.id} className="space-y-2">
-                    <div className="flex justify-between items-center">
-                      <div>
-                        <h4 className="font-medium">{goal.category}</h4>
-                        <p className="text-sm text-muted-foreground">{goal.description}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-medium">
-                          ZMW {(goal.progress || 0).toFixed(2)} / ZMW {(goal.targetAmount || 0).toFixed(2)}
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          Due by {format(new Date(goal.endDate), 'MMM dd, yyyy')}
-                        </p>
-                      </div>
-                    </div>
-                    <Progress value={goal.progressPercentage} className="h-2" />
-                    <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>{(goal.progressPercentage || 0).toFixed(1)}% Complete</span>
-                      <span>ZMW {(goal.remainingAmount || 0).toFixed(2)} Remaining</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-4">
-                <p className="text-muted-foreground">No contribution goals set</p>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="mt-2"
-                  onClick={() => setIsGoalDialogOpen(true)}
-                >
-                  Set your first goal
-                </Button>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Dialog open={isGoalDialogOpen} onOpenChange={setIsGoalDialogOpen}>
-          <DialogContent className="sm:max-w-[425px]">
-            <DialogHeader>
-              <DialogTitle>Set Contribution Goal</DialogTitle>
-            </DialogHeader>
-            <form onSubmit={handleGoalSubmit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="targetAmount">Target Amount</Label>
-                <Input
-                  id="targetAmount"
-                  placeholder="Enter target amount"
-                  type="number"
-                  value={goalFormData.targetAmount}
-                  onChange={(e) => setGoalFormData(prev => ({ ...prev, targetAmount: e.target.value }))}
-                  required
-                  min="0"
-                  step="0.01"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="category">Category</Label>
-                <Select 
-                  value={goalFormData.category} 
-                  onValueChange={(value) => setGoalFormData(prev => ({ ...prev, category: value }))}
-                >
-                  <SelectTrigger id="category">
-                    <SelectValue placeholder="Select category" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {CONTRIBUTION_CATEGORIES.map(category => (
-                      <SelectItem key={category.value} value={category.value}>
-                        {category.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label>Target Date</Label>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full justify-start text-left font-normal",
-                        !goalFormData.endDate && "text-muted-foreground"
-                      )}
-                    >
-                      <CalendarIcon className="mr-2 h-4 w-4" />
-                      {goalFormData.endDate ? format(goalFormData.endDate, "PPP") : <span>Pick a date</span>}
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-auto p-0">
-                    <Calendar
-                      mode="single"
-                      selected={goalFormData.endDate}
-                      onSelect={(date) => setGoalFormData(prev => ({ ...prev, endDate: date || prev.endDate }))}
-                      disabled={(date) =>
-                        date < new Date() || date > addMonths(new Date(), 24)
-                      }
-                      initialFocus
-                    />
-                  </PopoverContent>
-                </Popover>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="description">Description (Optional)</Label>
-                <Input
-                  id="description"
-                  placeholder="Enter goal description"
-                  value={goalFormData.description}
-                  onChange={(e) => setGoalFormData(prev => ({ ...prev, description: e.target.value }))}
-                />
-              </div>
-              <DialogFooter>
-                <Button type="submit" disabled={createGoal.isPending}>
-                  {createGoal.isPending ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Setting Goal...
-                    </>
-                  ) : (
-                    'Set Goal'
-                  )}
-                </Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
-    </TabsContent>
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </TabsContent>
   )
 }
 
 export default function Contributions() {
   const queryClient = new QueryClient()
   return (
-    <QueryClientProvider client={queryClient}>
-      <Contributed />
-    </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <Contributed />
+      </QueryClientProvider>
   )
 }
 

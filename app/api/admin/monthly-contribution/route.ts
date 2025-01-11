@@ -1,16 +1,36 @@
 import { NextResponse } from 'next/server';
-import { getToken } from 'next-auth/jwt';
 import { prisma } from '@/lib/prisma';
-import { getServerSession } from 'next-auth';
-import { authOptions } from '@/app/api/auth/[...nextauth]/route';
+import {auth} from "@clerk/nextjs/server";
+
 
 // Add GET route to fetch monthly contribution
 export async function GET() {
   try {
-    const session = await getServerSession(authOptions);
-    
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+        nrcPassportImage: true,
+
+      },
+    });
+
+    // Check if the user exists
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
     const setting = await prisma.globalSetting.findUnique({
@@ -36,14 +56,33 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const token = await getToken({ 
-      req: request as any,
-      secret: process.env.NEXTAUTH_SECRET,
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+        nrcPassportImage: true,
+
+      },
     });
 
-    if (!token?.id || token.role !== 'ADMIN') {
-      return NextResponse.json({ error: "Not authorized" }, { status: 401 });
+    // Check if the user exists
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+
 
     const body = await request.json();
     const { amount } = body;

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
-import { hash } from 'bcryptjs';
+
 
 import crypto from 'crypto';
 import { sendPasswordResetEmail } from '@/app/lib/email';

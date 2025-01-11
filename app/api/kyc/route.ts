@@ -74,9 +74,10 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
+    const body = await request.json()
     const kyc = await prisma.kYC.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         status: 'PENDING',
         idType: body.idType,
         idNumber: body.idNumber,

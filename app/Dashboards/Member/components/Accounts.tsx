@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { useSession } from 'next-auth/react'
+import { useUser } from "@clerk/nextjs"
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { Button } from '@/components/ui/button'
@@ -61,8 +61,8 @@ function AccountsContent() {
   const [isMobileDialogOpen, setIsMobileDialogOpen] = useState(false)
   const [editingBankAccount, setEditingBankAccount] = useState<BankAccount | null>(null)
   const [editingMobileAccount, setEditingMobileAccount] = useState<MobileMoneyAccount | null>(null)
-  
-  const { data: session } = useSession()
+
+  const { user } = useUser()
   const queryClient = useQueryClient()
   const { toast } = useToast()
 
@@ -88,19 +88,21 @@ function AccountsContent() {
 
   // Queries
   const { data: bankAccounts } = useQuery({
-    queryKey: ['bankAccounts'],
+    queryKey: ['bankAccounts', user?.id],
     queryFn: async () => {
       const { data } = await axios.get('/api/bank-accounts')
       return data
     },
+    enabled: !!user,
   })
 
   const { data: mobileAccounts } = useQuery({
-    queryKey: ['mobileAccounts'],
+    queryKey: ['mobileAccounts', user?.id],
     queryFn: async () => {
       const { data } = await axios.get('/api/mobile-money-accounts')
       return data
     },
+    enabled: !!user,
   })
 
   // Mutations
@@ -112,7 +114,7 @@ function AccountsContent() {
       return axios.post('/api/bank-accounts', data)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bankAccounts'] })
+      queryClient.invalidateQueries({ queryKey: ['bankAccounts', user?.id] })
       setIsBankDialogOpen(false)
       setEditingBankAccount(null)
       bankForm.reset()
@@ -131,7 +133,7 @@ function AccountsContent() {
       return axios.post('/api/mobile-money-accounts', data)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['mobileAccounts'] })
+      queryClient.invalidateQueries({ queryKey: ['mobileAccounts', user?.id] })
       setIsMobileDialogOpen(false)
       setEditingMobileAccount(null)
       mobileForm.reset()
@@ -148,7 +150,7 @@ function AccountsContent() {
       return axios.delete(`/api/bank-accounts/${id}`)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['bankAccounts'] })
+      queryClient.invalidateQueries({ queryKey: ['bankAccounts', user?.id] })
       toast({
         title: "Success",
         description: "Bank account removed successfully",
@@ -161,7 +163,7 @@ function AccountsContent() {
       return axios.delete(`/api/mobile-money-accounts/${id}`)
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['mobileAccounts'] })
+      queryClient.invalidateQueries({ queryKey: ['mobileAccounts', user?.id] })
       toast({
         title: "Success",
         description: "Mobile money account removed successfully",
@@ -178,225 +180,229 @@ function AccountsContent() {
     await mobileAccountMutation.mutateAsync(data)
   }
 
+  if (!user) {
+    return <div>Please sign in to manage your accounts.</div>
+  }
+
   return (
-    <TabsContent value="accounts" className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Linked Accounts</CardTitle>
-          <CardDescription>Manage your linked bank and mobile money accounts</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'bank' | 'mobile')}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="bank">Bank Accounts</TabsTrigger>
-              <TabsTrigger value="mobile">Mobile Money</TabsTrigger>
-            </TabsList>
-            <TabsContent value="bank" className="mt-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Account Name</TableHead>
-                    <TableHead>Account Number</TableHead>
-                    <TableHead>Bank Name</TableHead>
-                    <TableHead>Sort Code</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {bankAccounts?.map((account: BankAccount) => (
-                    <TableRow key={account.id}>
-                      <TableCell>{account.accountName}</TableCell>
-                      <TableCell>{account.accountNumber}</TableCell>
-                      <TableCell>{account.bankName}</TableCell>
-                      <TableCell>{account.sortCode}</TableCell>
-                      <TableCell className="space-x-2">
-                        <Button 
-                          variant="outline" 
-                          size="icon"
-                          onClick={() => {
-                            setEditingBankAccount(account)
-                            bankForm.reset(account)
-                            setIsBankDialogOpen(true)
-                          }}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="icon"
-                          onClick={() => deleteBankAccountMutation.mutate(account.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+      <TabsContent value="accounts" className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Linked Accounts</CardTitle>
+            <CardDescription>Manage your linked bank and mobile money accounts</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as 'bank' | 'mobile')}>
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="bank">Bank Accounts</TabsTrigger>
+                <TabsTrigger value="mobile">Mobile Money</TabsTrigger>
+              </TabsList>
+              <TabsContent value="bank" className="mt-4">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Account Name</TableHead>
+                      <TableHead>Account Number</TableHead>
+                      <TableHead>Bank Name</TableHead>
+                      <TableHead>Sort Code</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <Button 
-                className="mt-4"
-                onClick={() => {
-                  setEditingBankAccount(null)
-                  bankForm.reset()
-                  setIsBankDialogOpen(true)
-                }}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Add Bank Account
-              </Button>
-            </TabsContent>
-            <TabsContent value="mobile" className="mt-4">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Network</TableHead>
-                    <TableHead>Account Number</TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {mobileAccounts?.map((account: MobileMoneyAccount) => (
-                    <TableRow key={account.id}>
-                      <TableCell>{account.network}</TableCell>
-                      <TableCell>{account.accountNumber}</TableCell>
-                      <TableCell className="space-x-2">
-                        <Button 
-                          variant="outline" 
-                          size="icon"
-                          onClick={() => {
-                            setEditingMobileAccount(account)
-                            mobileForm.reset(account)
-                            setIsMobileDialogOpen(true)
-                          }}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button 
-                          variant="outline" 
-                          size="icon"
-                          onClick={() => deleteMobileAccountMutation.mutate(account.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
+                  </TableHeader>
+                  <TableBody>
+                    {bankAccounts?.map((account: BankAccount) => (
+                        <TableRow key={account.id}>
+                          <TableCell>{account.accountName}</TableCell>
+                          <TableCell>{account.accountNumber}</TableCell>
+                          <TableCell>{account.bankName}</TableCell>
+                          <TableCell>{account.sortCode}</TableCell>
+                          <TableCell className="space-x-2">
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => {
+                                  setEditingBankAccount(account)
+                                  bankForm.reset(account)
+                                  setIsBankDialogOpen(true)
+                                }}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => deleteBankAccountMutation.mutate(account.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <Button
+                    className="mt-4"
+                    onClick={() => {
+                      setEditingBankAccount(null)
+                      bankForm.reset()
+                      setIsBankDialogOpen(true)
+                    }}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Bank Account
+                </Button>
+              </TabsContent>
+              <TabsContent value="mobile" className="mt-4">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Network</TableHead>
+                      <TableHead>Account Number</TableHead>
+                      <TableHead>Actions</TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <Button 
-                className="mt-4"
-                onClick={() => {
-                  setEditingMobileAccount(null)
-                  mobileForm.reset()
-                  setIsMobileDialogOpen(true)
-                }}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                Add Mobile Money Account
-              </Button>
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+                  </TableHeader>
+                  <TableBody>
+                    {mobileAccounts?.map((account: MobileMoneyAccount) => (
+                        <TableRow key={account.id}>
+                          <TableCell>{account.network}</TableCell>
+                          <TableCell>{account.accountNumber}</TableCell>
+                          <TableCell className="space-x-2">
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => {
+                                  setEditingMobileAccount(account)
+                                  mobileForm.reset(account)
+                                  setIsMobileDialogOpen(true)
+                                }}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                onClick={() => deleteMobileAccountMutation.mutate(account.id)}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <Button
+                    className="mt-4"
+                    onClick={() => {
+                      setEditingMobileAccount(null)
+                      mobileForm.reset()
+                      setIsMobileDialogOpen(true)
+                    }}
+                >
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Mobile Money Account
+                </Button>
+              </TabsContent>
+            </Tabs>
+          </CardContent>
+        </Card>
 
-      {/* Bank Account Dialog */}
-      <Dialog open={isBankDialogOpen} onOpenChange={setIsBankDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editingBankAccount ? 'Edit Bank Account' : 'Add Bank Account'}
-            </DialogTitle>
-          </DialogHeader>
-          <form onSubmit={bankForm.handleSubmit(onBankSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="accountName">Account Name</Label>
-              <Input {...bankForm.register("accountName")} />
-              {bankForm.formState.errors.accountName && (
-                <p className="text-sm text-destructive">{bankForm.formState.errors.accountName.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="accountNumber">Account Number</Label>
-              <Input {...bankForm.register("accountNumber")} />
-              {bankForm.formState.errors.accountNumber && (
-                <p className="text-sm text-destructive">{bankForm.formState.errors.accountNumber.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="bankName">Bank Name</Label>
-              <Input {...bankForm.register("bankName")} />
-              {bankForm.formState.errors.bankName && (
-                <p className="text-sm text-destructive">{bankForm.formState.errors.bankName.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="sortCode">Sort Code</Label>
-              <Input {...bankForm.register("sortCode")} />
-              {bankForm.formState.errors.sortCode && (
-                <p className="text-sm text-destructive">{bankForm.formState.errors.sortCode.message}</p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button type="submit" disabled={bankAccountMutation.isPending}>
-                {bankAccountMutation.isPending ? "Saving..." : "Save"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+        {/* Bank Account Dialog */}
+        <Dialog open={isBankDialogOpen} onOpenChange={setIsBankDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {editingBankAccount ? 'Edit Bank Account' : 'Add Bank Account'}
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={bankForm.handleSubmit(onBankSubmit)} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="accountName">Account Name</Label>
+                <Input {...bankForm.register("accountName")} />
+                {bankForm.formState.errors.accountName && (
+                    <p className="text-sm text-destructive">{bankForm.formState.errors.accountName.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="accountNumber">Account Number</Label>
+                <Input {...bankForm.register("accountNumber")} />
+                {bankForm.formState.errors.accountNumber && (
+                    <p className="text-sm text-destructive">{bankForm.formState.errors.accountNumber.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="bankName">Bank Name</Label>
+                <Input {...bankForm.register("bankName")} />
+                {bankForm.formState.errors.bankName && (
+                    <p className="text-sm text-destructive">{bankForm.formState.errors.bankName.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="sortCode">Sort Code</Label>
+                <Input {...bankForm.register("sortCode")} />
+                {bankForm.formState.errors.sortCode && (
+                    <p className="text-sm text-destructive">{bankForm.formState.errors.sortCode.message}</p>
+                )}
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={bankAccountMutation.isPending}>
+                  {bankAccountMutation.isPending ? "Saving..." : "Save"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
 
-      {/* Mobile Money Dialog */}
-      <Dialog open={isMobileDialogOpen} onOpenChange={setIsMobileDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {editingMobileAccount ? 'Edit Mobile Money Account' : 'Add Mobile Money Account'}
-            </DialogTitle>
-          </DialogHeader>
-          <form onSubmit={mobileForm.handleSubmit(onMobileSubmit)} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="network">Network</Label>
-              <Select 
-                onValueChange={(value) => mobileForm.setValue("network", value)}
-                defaultValue={mobileForm.getValues("network")}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select network" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Airtel">Airtel</SelectItem>
-                  <SelectItem value="MTN">MTN</SelectItem>
-                  <SelectItem value="Zamtel">Zamtel</SelectItem>
-                </SelectContent>
-              </Select>
-              {mobileForm.formState.errors.network && (
-                <p className="text-sm text-destructive">{mobileForm.formState.errors.network.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="accountNumber">Account Number</Label>
-              <Input {...mobileForm.register("accountNumber")} />
-              {mobileForm.formState.errors.accountNumber && (
-                <p className="text-sm text-destructive">{mobileForm.formState.errors.accountNumber.message}</p>
-              )}
-            </div>
-            <DialogFooter>
-              <Button type="submit" disabled={mobileAccountMutation.isPending}>
-                {mobileAccountMutation.isPending ? "Saving..." : "Save"}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-    </TabsContent>
+        {/* Mobile Money Dialog */}
+        <Dialog open={isMobileDialogOpen} onOpenChange={setIsMobileDialogOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {editingMobileAccount ? 'Edit Mobile Money Account' : 'Add Mobile Money Account'}
+              </DialogTitle>
+            </DialogHeader>
+            <form onSubmit={mobileForm.handleSubmit(onMobileSubmit)} className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="network">Network</Label>
+                <Select
+                    onValueChange={(value) => mobileForm.setValue("network", value)}
+                    defaultValue={mobileForm.getValues("network")}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select network" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Airtel">Airtel</SelectItem>
+                    <SelectItem value="MTN">MTN</SelectItem>
+                    <SelectItem value="Zamtel">Zamtel</SelectItem>
+                  </SelectContent>
+                </Select>
+                {mobileForm.formState.errors.network && (
+                    <p className="text-sm text-destructive">{mobileForm.formState.errors.network.message}</p>
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="accountNumber">Account Number</Label>
+                <Input {...mobileForm.register("accountNumber")} />
+                {mobileForm.formState.errors.accountNumber && (
+                    <p className="text-sm text-destructive">{mobileForm.formState.errors.accountNumber.message}</p>
+                )}
+              </div>
+              <DialogFooter>
+                <Button type="submit" disabled={mobileAccountMutation.isPending}>
+                  {mobileAccountMutation.isPending ? "Saving..." : "Save"}
+                </Button>
+              </DialogFooter>
+            </form>
+          </DialogContent>
+        </Dialog>
+      </TabsContent>
   );
 }
 
 export default function Accounts() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <AccountsContent />
-    </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <AccountsContent />
+      </QueryClientProvider>
   );
 }
 

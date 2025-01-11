@@ -2,25 +2,35 @@ import { NextResponse } from 'next/server';
 import { prisma } from "@/lib/prisma";
 import { auth } from '@clerk/nextjs/server';
 import { clerkClient } from '@clerk/nextjs/server';
-import { getCurrentUser } from '@/lib/auth';
+
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {
-    // Get the authenticated user's ID from Clerk
-    const userid = getCurrentUser();
-    
-    if (!userid) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Find the user in your database using clerkUserId
-    const dbUser = await prisma.user.findFirst({
-      where: { clerkUserId: userid },
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+      },
     });
 
-    if (!dbUser) {
-      return NextResponse.json({ error: 'User not found in database' }, { status: 404 });
+    // Check if the user exists
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+
 
     // Check if user is requesting their own data or has admin privileges
     // if (params?.id !== dbUser.id.toString() && dbUser.role !== 'ADMIN') {
@@ -28,7 +38,7 @@ export async function GET(request: Request, { params }: { params: { id: string }
     // }
 
     const requestedUser = await prisma.user.findUnique({
-      where: { clerkUserId: dbUser.clerkUserId},
+      where: { clerkUserId: session?.userId},
       select: {
         id: true,
         memberId: true,
@@ -55,31 +65,37 @@ export async function GET(request: Request, { params }: { params: { id: string }
 
 export async function PUT(request: Request, { params }: { params: { id: string } }) {
   try {
-    const userid = getCurrentUser();
-    
-    if (!userid) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Find the authenticated user in your database
-    const dbUser = await prisma.user.findFirst({
-      where: { clerkUserId: userid },
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+      },
     });
 
-    if (!dbUser) {
-      return NextResponse.json({ error: 'User not found in database' }, { status: 404 });
+    // Check if the user exists
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Only allow users to update their own data or admins to update any data
-    // if (params.id !== dbUser.clerkUserId.toString() && dbUser.role !== 'ADMIN') {
-    //   return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-    // }
 
     const body = await request.json();
     
     // Update user in Prisma
     const updatedUser = await prisma.user.update({
-      where: { id: dbUser.clerkUserId },
+      where: { id: user?.id },
       data: {
         firstName: body.firstName,
         lastName: body.lastName,
@@ -120,28 +136,39 @@ export async function PUT(request: Request, { params }: { params: { id: string }
 
 export async function DELETE(request: Request, { params }: { params: { id: string } }) {
   try {
-    const userid = getCurrentUser();
-    
-    if (!userid) {
-      return NextResponse.json({ error: 'Not authenticated' }, { status: 401 });
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Find the authenticated user in your database
-    const dbUser = await prisma.user.findFirst({
-      where: { clerkUserId: userid },
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+      },
     });
 
-    if (!dbUser) {
-      return NextResponse.json({ error: 'User not found in database' }, { status: 404 });
+    // Check if the user exists
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
+
     // Only allow admins to delete users
-    if (dbUser.role !== 'ADMIN') {
+    if (user.role !== 'ADMIN') {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     }
 
     const userToDelete = await prisma.user.findUnique({
-      where: { id: dbUser.clerkUserId },
+      where: { id: user?.id },
     });
 
     if (!userToDelete) {
@@ -150,7 +177,7 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
 
     // Delete user from Prisma
     await prisma.user.delete({
-      where: { id:dbUser.clerkUserId },
+      where: { id:user?.id},
     });
 
     // Delete from Clerk if clerkUserId exists

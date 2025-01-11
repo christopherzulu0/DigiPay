@@ -29,7 +29,7 @@ export async function GET(request: Request, props: { params: Promise<{ userId: s
 
     const kyc = await prisma.kYC.findUnique({
       where: {
-        userId: user?.clerkUserId
+        userId: user?.id
       },
       include: {
         user: {

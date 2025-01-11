@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { getServerSession } from 'next-auth';
 import { prisma } from '@/lib/prisma';
 import { auth} from '@clerk/nextjs/server'
 
@@ -34,8 +33,8 @@ export async function GET() {
     // Get the user's last paid contribution
     const lastContribution = await prisma.contribution.findFirst({
       where: {
-        userId: user.clerkUserId),
-        status: 'Approved'
+        userId: user?.id,
+        status: 'Approved',
       },
       orderBy: {
         contributionDate: 'desc'

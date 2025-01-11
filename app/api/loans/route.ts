@@ -26,6 +26,9 @@ export async function GET() {
     }
 
     const loanApplications = await prisma.loanApplication.findMany({
+     // where:{
+     //   status:'Approved',
+     // },
       include: {
         user: {
           select: {
@@ -100,7 +103,7 @@ export async function POST(request: Request) {
         id:true,
         role:true,
         clerkUserId:true,
-
+        firstName:true
       }
     })
     if (!user) {
@@ -130,7 +133,7 @@ const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration 
 
     const loanApplication = await prisma.loanApplication.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         loanId: body.loanId,
         loanType: body.loanType,
         amount: body.amount,
@@ -167,7 +170,7 @@ const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration 
     // Create notification for loan approvers
     await prisma.notification.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         type: 'LOAN_APPLICATION',
         message: `New loan application received from ${user?.firstName}`,
         status: 'UNREAD'

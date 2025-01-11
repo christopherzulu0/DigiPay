@@ -2,31 +2,52 @@ import { NextResponse } from 'next/server'
 import { google } from 'googleapis'
 import { prisma } from '@/lib/prisma'
 import {getCurrentUser} from '@/lib/auth'
+import {auth} from "@clerk/nextjs/server";
 
 export async function POST(req: Request) {
   try {
-    const session = await getCurrentUser()
-    if (!session || !session?.email === null) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    //Get session
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    console.log('Creating calendar event for user:',  session?.email)
+
+
+    c
     const { summary, description, start, end, reminders } = await req.json()
 
-    // Get the user's Google account with refresh token
-    const user = await prisma.user.findUnique({
-      where: { email:  session?.email },
-      include: {
+    let user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session?.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        email:true,
         accounts: {
           where: {
-            provider: 'google'
-          }
-        }
-      }
-    })
+            provider: 'google',
+          },
+          select: {
+            id: true,
+            provider: true,
+            providerAccountId: true,
+          },
+        },
+      },
+    });
+
+
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
 
     if (!user || !user.accounts || user.accounts.length === 0) {
-      console.error('No Google account found for user:',  session?.email)
+      console.error('No Google account found for user:',  user?.email)
       return NextResponse.json({ error: 'No Google account linked. Please sign in with Google.' }, { status: 401 })
     }
 

@@ -1,26 +1,37 @@
 import { NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
 import { prisma } from '@/lib/prisma'
+import {auth} from "@clerk/nextjs/server";
 
 
 export async function GET() {
   try {
-    const session = await getServerSession()
-    if (!session?.user?.email) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    console.log('Checking Google account for user:', session.user.email)
-
-    // Get the user's ID
+    // Fetch the user from the database using the clerkUserId
     const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    })
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+        nrcPassportImage: true,
 
+      },
+    });
+
+    // Check if the user exists
     if (!user) {
-      console.log('User not found:', session.user.email)
-      return NextResponse.json({ hasGoogleAccount: false })
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
+
 
     // Check for Google account using raw query
     const googleAccount = await prisma.$queryRaw`

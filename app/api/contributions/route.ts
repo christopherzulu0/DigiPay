@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import {auth} from '@clerk/nextjs/server'
+import prisma from '@/lib/prisma';
 
 
 
@@ -201,9 +202,9 @@ export async function PUT(request: Request) {
         notes: notes || undefined,
         nextPaymentDate: nextPaymentDate ? new Date(nextPaymentDate) : undefined,
         nextPaymentAmount: nextPaymentAmount ? parseFloat(nextPaymentAmount) : undefined,
-        tags: tags || undefined,
+        tags: tags || null,
         ...(status === 'APPROVED' ? {
-          approvedById: dbUser.id,
+          approvedById: user?.id,
           approvedAt: new Date()
         } : {})
       },

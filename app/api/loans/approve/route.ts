@@ -21,22 +21,10 @@ export async function POST(req: Request) {
 
       }
     })
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 });
-    }
 
     const { loanApplicationId } = await req.json()
 
-    // Get user
-    const user = await prisma.user.findUnique({
-      where: {
-        clerkUserId: user?.clerkUserId
-      }
-    })
 
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
-    }
 
     // Get loan application
     const loanApplication = await prisma.loanApplication.findFirst({

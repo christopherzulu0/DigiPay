@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     // Create the loan application
     const loanApplication = await prisma.loanApplication.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         loanType: body.loanType,
         amount: body.amount,
         duration: body.duration,
@@ -45,7 +45,7 @@ export async function POST(request: Request) {
     // Create a notification for loan approvers
     await prisma.notification.create({
       data: {
-        userId: user?.clerkUserId,
+        userId: user?.id,
         type: 'LOAN_APPLICATION',
         message: `New loan application received from ${user.firstName}`,
         status: 'UNREAD',

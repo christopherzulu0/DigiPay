@@ -5,9 +5,9 @@ import { prisma } from "@/lib/prisma";
 
 export async function POST(req: Request) {
   try {
-    const  session = auth();
-    const id = (await session).userId;
-    
+    const  session =await auth();
+    const id = session?.userId;
+
     if (!id) {
       return new NextResponse("Unauthorized", { status: 401 });
     }

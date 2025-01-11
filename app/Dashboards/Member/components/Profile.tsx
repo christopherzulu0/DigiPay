@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
-import { useSession } from 'next-auth/react'
+import { useUser } from '@clerk/nextjs'
 import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { format } from 'date-fns'
@@ -25,11 +25,10 @@ import { cn } from '@/lib/utils'
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 import { toast, useToast } from '@/hooks/use-toast'
-import { useUploadThing } from "@/lib/uploadthing";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { Controller, useForm } from "react-hook-form";
-import * as z from "zod";
-
+import { useUploadThing } from "@/lib/uploadthing"
+import { zodResolver } from "@hookform/resolvers/zod"
+import { Controller, useForm } from "react-hook-form"
+import * as z from "zod"
 
 // Create a client
 const queryClient = new QueryClient()
@@ -110,48 +109,46 @@ function ProfileDashboardContent() {
   const [avatar, setAvatar] = useState<string>('');
   const [nrcPassportImage, setNrcPassportImage] = useState<string>('');
 
-  const { data: session, status } = useSession()
-  const userEmail = session?.user?.email
+  const { user } = useUser()
+  const { toast } = useToast()
+
   const queryClient = useQueryClient()
 
-  // Query and mutation hooks
-  const { 
-    data: userData,
-    isLoading: isLoadingUser,
-    error: userError
-  } = useQuery({
-    queryKey: ['user', userEmail],
-    queryFn: () => fetchUserData(userEmail!),
-    enabled: !!userEmail && status === 'authenticated'
-  });
-
-  useEffect(() => {
-    if (userData) {
-      setAvatar(userData?.avatar || '');
-      setNrcPassportImage(userData?.nrcPassportImage || '');
+  // Query to get the database user
+  const { data: dbUser, isLoading: isLoadingDbUser } = useQuery({
+    queryKey: ['dbUser', user?.id],
+    queryFn: async () => {
+      if (!user?.id) throw new Error('Not authenticated')
+      const { data } = await axios.get('/api/user/db-profile')
+      return data
+    },
+    enabled: !!user?.id,
+    onError: (error) => {
+      toast({
+        title: 'Error',
+        description: 'Failed to load user profile',
+        variant: 'destructive',
+      })
     }
-  }, [userData]);
+  })
 
   const { data: transactions, isLoading: isLoadingTransactions } = useQuery({
-    queryKey: ['transactions', userEmail],
-    queryFn: () => fetchAccountTransactions(userEmail!),
-    enabled: !!userEmail
+    queryKey: ['transactions', user?.id],
+    queryFn: () => fetchAccountTransactions(user?.id!),
+    enabled: !!user?.id
   });
 
   const { data: loanApplications, isLoading: isLoadingLoans } = useQuery({
-    queryKey: ['loans', userEmail],
-    queryFn: () => fetchLoanApplications(userEmail!),
-    enabled: !!userEmail
+    queryKey: ['loans', user?.id],
+    queryFn: () => fetchLoanApplications(user?.id!),
+    enabled: !!user?.id
   });
 
   // Upload hooks
   const { startUpload, isUploading } = useUploadThing("dependentDocument", {
     onClientUploadComplete: (res) => {
       if (res?.[0]?.url) {
-        setNewDependent(prev => ({
-          ...prev,
-          nrcPassportBirthRecordImage: res[0].url
-        }));
+        setNrcPassportImage(res[0].url);
         toast({
           title: "Success",
           description: "File uploaded successfully",
@@ -168,7 +165,7 @@ function ProfileDashboardContent() {
   });
 
   const handleFileUpload = async (file: File) => {
-    if (!session) {
+    if (!user) {
       toast({
         title: "Error",
         description: "You must be logged in to upload files",
@@ -200,30 +197,30 @@ function ProfileDashboardContent() {
     },
   });
 
-  // Add this useEffect to update form values when userData changes
+  // Add this useEffect to update form values when dbUser changes
   useEffect(() => {
-    if (userData) {
+    if (dbUser) {
       form.reset({
-        firstName: userData.firstName,
-        lastName: userData.lastName,
-        email: userData.email,
-        primaryContact: userData.primaryContact,
-        residentialAddress: userData.residentialAddress,
-        dob: userData.dob ? new Date(userData.dob) : undefined,
+        firstName: dbUser.firstName,
+        lastName: dbUser.lastName,
+        email: dbUser.email,
+        primaryContact: dbUser.primaryContact,
+        residentialAddress: dbUser.residentialAddress,
+        dob: dbUser.dob ? new Date(dbUser.dob) : undefined,
       });
-      setAvatar(userData.avatar || '');
-      setNrcPassportImage(userData.nrcPassportImage || '');
+      setAvatar(dbUser.avatar || '');
+      setNrcPassportImage(dbUser.nrcPassportImage || '');
     }
-  }, [userData, form]);
+  }, [dbUser, form]);
 
   // Update mutation
   const updateProfileMutation = useMutation({
     mutationFn: async (data: ProfileFormValues) => {
-      const response = await axios.put('/api/users', data);
+      const response = await axios.put('/api/user/db-profile', data);
       return response.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['user', userEmail] });
+      queryClient.invalidateQueries({ queryKey: ['dbUser', user?.id] });
       setIsEditing(false);
       toast({
         title: "Success",
@@ -244,243 +241,232 @@ function ProfileDashboardContent() {
   };
 
   // Loading and error states
-  if (isLoadingUser || isLoadingTransactions || isLoadingLoans) {
+  if (isLoadingDbUser || isLoadingTransactions || isLoadingLoans) {
     return <div className="flex justify-center items-center h-screen">Loading...</div>;
   }
 
-  if (userError) {
+  if (!dbUser) {
     return <div className="flex justify-center items-center h-screen">
-      Error: {(userError as Error).message}
+      Error: User not found
     </div>;
   }
 
-  const userInitials = userData?.firstName && userData?.lastName 
-    ? `${userData.firstName[0]}${userData.lastName[0]}`
-    : 'U';
+  const userInitials = dbUser?.firstName && dbUser?.lastName
+      ? `${dbUser.firstName[0]}${dbUser.lastName[0]}`
+      : 'U';
 
   return (
-    <TabsContent value="profile" className="space-y-6">
-      <h1 className='text-dark font-bold mt-10'>User Profile</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent Transactions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Date</TableHead>
-                <TableHead>Transaction Type</TableHead>
-                <TableHead>Reference Number</TableHead>
-                <TableHead>Amount</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {transactions?.map((transaction) => (
-                <TableRow key={transaction.id}>
-                  <TableCell>
-                    {transaction.transactionDate ? format(new Date(transaction.transactionDate), 'MMM dd, yyyy') : 'N/A'}
-                  </TableCell>
-                  <TableCell>{transaction.transactionType?.name || 'N/A'}</TableCell>
-                  <TableCell>{transaction.referenceNumber || 'N/A'}</TableCell>
-                  <TableCell className={transaction.amount > 0 ? "text-green-600" : "text-red-600"}>
-                    ZMW {transaction.amount ? Math.abs(transaction.amount).toFixed(2) : '0.00'}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl">Profile Information</CardTitle>
-            <Button variant="outline" onClick={() => {
-              if (isEditing) {
-                form.reset();
-              }
-              setIsEditing(!isEditing);
-            }}>
-              {isEditing ? 'Cancel' : 'Edit Profile'}
-            </Button>
-          </div>
-        </CardHeader>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+      <TabsContent value="profile" className="space-y-6">
+        <h1 className='text-dark font-bold mt-10'>User Profile</h1>
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent Transactions</CardTitle>
+          </CardHeader>
           <CardContent>
-            <div className="grid gap-6 sm:grid-cols-2">
-              <div className="flex flex-col items-center space-y-2 sm:col-span-2">
-                <Avatar className="h-24 w-24">
-                  <AvatarImage src={avatar} alt="Profile picture" />
-                  <AvatarFallback>{userInitials}</AvatarFallback>
-                </Avatar>
-              </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Transaction Type</TableHead>
+                  <TableHead>Reference Number</TableHead>
+                  <TableHead>Amount</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {transactions?.map((transaction) => (
+                    <TableRow key={transaction.id}>
+                      <TableCell>
+                        {transaction.transactionDate ? format(new Date(transaction.transactionDate), 'MMM dd, yyyy') : 'N/A'}
+                      </TableCell>
+                      <TableCell>{transaction.transactionType?.name || 'N/A'}</TableCell>
+                      <TableCell>{transaction.referenceNumber || 'N/A'}</TableCell>
+                      <TableCell className={transaction.amount > 0 ? "text-green-600" : "text-red-600"}>
+                        ZMW {transaction.amount ? Math.abs(transaction.amount).toFixed(2) : '0.00'}
+                      </TableCell>
+                    </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
 
-              <div className="space-y-2">
-                <Label htmlFor="firstName">First Name</Label>
-                <Input
-                  {...form.register("firstName")}
-                  readOnly={!isEditing}
-                  className={cn(form.formState.errors.firstName && "border-red-500")}
-                />
-                {form.formState.errors.firstName && (
-                  <p className="text-sm text-red-500">{form.formState.errors.firstName.message}</p>
-                )}
-              </div>
+        <Card>
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-2xl">Profile Information</CardTitle>
+              <Button variant="outline" onClick={() => {
+                if (isEditing) {
+                  form.reset();
+                }
+                setIsEditing(!isEditing);
+              }}>
+                {isEditing ? 'Cancel' : 'Edit Profile'}
+              </Button>
+            </div>
+          </CardHeader>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <CardContent>
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div className="flex flex-col items-center space-y-2 sm:col-span-2">
+                  <Avatar className="h-24 w-24">
+                    <AvatarImage src={avatar} alt="Profile picture" />
+                    <AvatarFallback>{userInitials}</AvatarFallback>
+                  </Avatar>
+                </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="lastName">Last Name</Label>
-                <Input
-                  {...form.register("lastName")}
-                  readOnly={!isEditing}
-                  className={cn(form.formState.errors.lastName && "border-red-500")}
-                />
-                {form.formState.errors.lastName && (
-                  <p className="text-sm text-red-500">{form.formState.errors.lastName.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  {...form.register("email")}
-                  type="email"
-                  readOnly={!isEditing}
-                  className={cn(form.formState.errors.email && "border-red-500")}
-                />
-                {form.formState.errors.email && (
-                  <p className="text-sm text-red-500">{form.formState.errors.email.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="primaryContact">Phone</Label>
-                <Input
-                  {...form.register("primaryContact")}
-                  readOnly={!isEditing}
-                  className={cn(form.formState.errors.primaryContact && "border-red-500")}
-                />
-                {form.formState.errors.primaryContact && (
-                  <p className="text-sm text-red-500">{form.formState.errors.primaryContact.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="residentialAddress">Address</Label>
-                <Textarea
-                  {...form.register("residentialAddress")}
-                  readOnly={!isEditing}
-                  className={cn(form.formState.errors.residentialAddress && "border-red-500")}
-                />
-                {form.formState.errors.residentialAddress && (
-                  <p className="text-sm text-red-500">{form.formState.errors.residentialAddress.message}</p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="dob">Date of Birth</Label>
-                <Controller
-                  control={form.control}
-                  name="dob"
-                  render={({ field }) => (
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          variant={"outline"}
-                          className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !field.value && "text-muted-foreground"
-                          )}
-                          disabled={!isEditing}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={field.onChange}
-                          disabled={(date) =>
-                            date > new Date() || date < new Date("1900-01-01")
-                          }
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                <div className="space-y-2">
+                  <Label htmlFor="firstName">First Name</Label>
+                  <Input
+                      {...form.register("firstName")}
+                      readOnly={!isEditing}
+                      className={cn(form.formState.errors.firstName && "border-red-500")}
+                  />
+                  {form.formState.errors.firstName && (
+                      <p className="text-sm text-red-500">{form.formState.errors.firstName.message}</p>
                   )}
-                />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="lastName">Last Name</Label>
+                  <Input
+                      {...form.register("lastName")}
+                      readOnly={!isEditing}
+                      className={cn(form.formState.errors.lastName && "border-red-500")}
+                  />
+                  {form.formState.errors.lastName && (
+                      <p className="text-sm text-red-500">{form.formState.errors.lastName.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input
+                      {...form.register("email")}
+                      type="email"
+                      readOnly={!isEditing}
+                      className={cn(form.formState.errors.email && "border-red-500")}
+                  />
+                  {form.formState.errors.email && (
+                      <p className="text-sm text-red-500">{form.formState.errors.email.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="primaryContact">Phone</Label>
+                  <Input
+                      {...form.register("primaryContact")}
+                      readOnly={!isEditing}
+                      className={cn(form.formState.errors.primaryContact && "border-red-500")}
+                  />
+                  {form.formState.errors.primaryContact && (
+                      <p className="text-sm text-red-500">{form.formState.errors.primaryContact.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="residentialAddress">Address</Label>
+                  <Textarea
+                      {...form.register("residentialAddress")}
+                      readOnly={!isEditing}
+                      className={cn(form.formState.errors.residentialAddress && "border-red-500")}
+                  />
+                  {form.formState.errors.residentialAddress && (
+                      <p className="text-sm text-red-500">{form.formState.errors.residentialAddress.message}</p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="dob">Date of Birth</Label>
+                  <Controller
+                      control={form.control}
+                      name="dob"
+                      render={({ field }) => (
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                  variant={"outline"}
+                                  className={cn(
+                                      "w-full justify-start text-left font-normal",
+                                      !field.value && "text-muted-foreground"
+                                  )}
+                                  disabled={!isEditing}
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                              </Button>
+                            </PopoverTrigger>
+                            {/*<PopoverContent className="w-auto p-0">*/}
+                            {/*  <Calendar*/}
+                            {/*      mode="single"*/}
+                            {/*      selected={field.value}*/}
+                            {/*      onSelect={field.onChange}*/}
+                            {/*      disabled={(date) =>*/}
+                            {/*          date > new Date() || date I understand. I'll continue the text stream from the cut-off point:*/}
+
+                            {/*        date) =>*/}
+                            {/*        date > new Date() || date < new Date("1900-01-01")*/}
+                            {/*      }*/}
+                            {/*      initialFocus*/}
+                            {/*  />*/}
+                            {/*</PopoverContent>*/}
+                          </Popover>
+                      )}
+                  />
+                </div>
               </div>
+            </CardContent>
+            <CardFooter className="flex justify-end">
+              {isEditing && (
+                  <Button
+                      type="submit"
+                      disabled={updateProfileMutation.isPending}
+                  >
+                    {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
+                  </Button>
+              )}
+            </CardFooter>
+          </form>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Security Settings</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="two-factor">Two-Factor Authentication</Label>
+                  <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
+                </div>
+                <Switch id="two-factor" />
+              </div>
+              <Button variant="outline">Change Password</Button>
             </div>
           </CardContent>
-          <CardFooter className="flex justify-end">
-            {isEditing && (
-              <Button 
-                type="submit" 
-                disabled={updateProfileMutation.isPending}
-              >
-                {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
-              </Button>
-            )}
-          </CardFooter>
-        </form>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Security Settings</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="two-factor">Two-Factor Authentication</Label>
-                <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
-              </div>
-              <Switch id="two-factor" />
-            </div>
-            <Button variant="outline">Change Password</Button>
-          </div>
-        </CardContent>
-      </Card>
-    </TabsContent>
+        </Card>
+      </TabsContent>
   );
 }
 
 // Move these functions outside the component
-const fetchUserData = async (email: string): Promise<User> => {
-  if (!email) throw new Error('Email is required');
-  console.log('Client: Fetching user data for email:', email);
-  
-  const response = await axios.get(`/api/users`);
-  console.log('Client: User data response:', response.data);
-  
-  if (!response.data || response.data.error) {
-    throw new Error(response.data?.error || 'User not found');
-  }
-
-  return response.data;
-}
-
-const fetchAccountTransactions = async (email: string): Promise<Transaction[]> => {
-  if (!email) throw new Error('Email is required');
+const fetchAccountTransactions = async (userId: string): Promise<Transaction[]> => {
+  if (!userId) throw new Error('User ID is required');
   const { data } = await axios.get(`/api/account-transactions`);
   return data;
 }
 
-const fetchLoanApplications = async (email: string): Promise<LoanApplication[]> => {
-  if (!email) throw new Error('Email is required');
+const fetchLoanApplications = async (userId: string): Promise<LoanApplication[]> => {
+  if (!userId) throw new Error('User ID is required');
   const { data } = await axios.get(`/api/loan-applications`);
-  return data.filter((loan: LoanApplication) => loan.user.email === email);
+  return data;
 }
 
 export default function Profile() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <ProfileDashboardContent />
-    </QueryClientProvider>
+      <QueryClientProvider client={queryClient}>
+        <ProfileDashboardContent />
+      </QueryClientProvider>
   )
 }
 

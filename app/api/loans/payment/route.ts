@@ -36,20 +36,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-    // Get user
-    const user = await prisma.user.findUnique({
-      where: { clerkUserId: user?.clerkUserId }
-    })
 
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 })
-    }
 
     // Get loan application with current amounts
     const loanApplication = await prisma.loanApplication.findFirst({
       where: {
         id: loanId,
-        userId: user?.clerkUserId,
+        userId: user?.id,
         OR: [
           { status: 'APPROVED' },
           { status: 'PARTIALLY_PAID' }
@@ -93,7 +86,7 @@ export async function POST(req: Request) {
       // Create transaction record
       const transaction = await prisma.accountTransaction.create({
         data: {
-          userId: user?.clerkUserId,
+          userId: user?.id,
           transactionTypeId: transactionType.id,
           amount: amount, // Negative amount for payment
           referenceNumber,
