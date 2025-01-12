@@ -17,10 +17,10 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
-import DistributedLoans from './OverviewComponents/DistributedLoans'
-import Loans from './OverviewComponents/Loans'
-import Goals from './OverviewComponents/Goals'
-import Issues from './OverviewComponents/Issues'
+import DistributedLoans from '../OverView/OverviewComponents/DistributedLoans'
+import Loans from '../OverView/OverviewComponents/Loans'
+import Goals from '../OverView/OverviewComponents/Goals'
+import Issues from '../OverView/OverviewComponents/Issues'
 
 // Mock data (same as before, without financial health)
 const mockUser = {

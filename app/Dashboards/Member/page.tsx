@@ -18,7 +18,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { Input } from '@/components/ui/input';
 import Sidebar from './components/Sidebar';
 import ContributionSummary from './components/ContributionSummary';
-import Overview from './components/Overview';
+import Overview from './OverView/page';
 import Loans from './components/Loans';
 import {QueryClientProvider} from "@tanstack/react-query";
 import { queryClient } from '@/lib/react-query';
@@ -29,6 +29,7 @@ import Contributions from './components/Contributions';
 import Kyc from "@/app/Dashboards/Member/components/Kyc";
 import Dependants from './components/Dependants';
 import Accounts from "@/app/Dashboards/Member/components/Accounts";
+import BottomNavigation from "@/app/Dashboards/Member/components/BottomNavigation";
 
 // Mock data (same as before)
 const mockUserData = {
@@ -224,26 +225,23 @@ export default function ImprovedLoanDashboard() {
       <QueryClientProvider client={queryClient}>
 
       <div className={`flex h-screen ${darkMode ? 'dark' : ''}`}>
-      <Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />
+      {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
       <main className="flex-1 p-8 overflow-auto bg-gray-100 dark:bg-gray-900">
         <div className="max-w-6xl mx-auto">
           {/* Quick Actions */}
-          <ContributionSummary />
-
-          {/* Tabs for different sections */}
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
             <Overview />
-            <Loans />
+            {/* <Loans />
             <Payments />
             <LoanApply />
             <Profile />
             <Kyc/>
             <Dependants />
-            <Accounts />
+            <Accounts /> */}
             {/*<CreditScore />*/}
-            <Contributions />
-          </Tabs>
+            {/* <Contributions /> */}
+          
         </div>
+        <BottomNavigation/>
       </main>
     </div>
       </QueryClientProvider>
