@@ -61,7 +61,7 @@ export default function EnhancedOverview() {
      <>
      <div className='flex h-screen'>
       {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
-      <main className="flex-1 p-8 overflow-auto bg-gray-100 dark:bg-gray-900">
+      <main className="flex-1 p-8  bg-gray-100 dark:bg-gray-900">
         <div className="max-w-6xl mx-auto">
 
        
