@@ -24,7 +24,7 @@ export default function Goals() {
   }, [])
 
   return (
-    <Card className="w-full">
+    <Card className="w-full mt-7">
       <CardHeader className="p-4">
         <CardTitle className="text-lg">Financial Goals</CardTitle>
         <CardDescription className="text-sm">Track your progress towards your goals</CardDescription>
