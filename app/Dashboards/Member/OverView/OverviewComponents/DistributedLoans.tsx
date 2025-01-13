@@ -17,17 +17,17 @@ const renderActiveShape = (props) => {
   const RADIAN = Math.PI / 180
   const sin = Math.sin(-RADIAN * midAngle)
   const cos = Math.cos(-RADIAN * midAngle)
-  const sx = cx + (outerRadius + 10) * cos
-  const sy = cy + (outerRadius + 10) * sin
-  const mx = cx + (outerRadius + 30) * cos
-  const my = cy + (outerRadius + 30) * sin
-  const ex = mx + (cos >= 0 ? 1 : -1) * 22
+  const sx = cx + (outerRadius + 5) * cos
+  const sy = cy + (outerRadius + 5) * sin
+  const mx = cx + (outerRadius + 15) * cos
+  const my = cy + (outerRadius + 15) * sin
+  const ex = mx + (cos >= 0 ? 1 : -1) * 11
   const ey = my
   const textAnchor = cos >= 0 ? "start" : "end"
 
   return (
     <g>
-      <text x={cx} y={cy} dy={8} textAnchor="middle" fill={fill}>
+      <text x={cx} y={cy} dy={8} textAnchor="middle" fill={fill} className="text-xs">
         {payload.name}
       </text>
       <Sector
@@ -44,15 +44,15 @@ const renderActiveShape = (props) => {
         cy={cy}
         startAngle={startAngle}
         endAngle={endAngle}
-        innerRadius={outerRadius + 6}
-        outerRadius={outerRadius + 10}
+        innerRadius={outerRadius + 3}
+        outerRadius={outerRadius + 5}
         fill={fill}
       />
       <path d={`M${sx},${sy}L${mx},${my}L${ex},${ey}`} stroke={fill} fill="none" />
       <circle cx={ex} cy={ey} r={2} fill={fill} stroke="none" />
-      <text x={ex + (cos >= 0 ? 1 : -1) * 12} y={ey} textAnchor={textAnchor} fill="#333">{`ZMW ${value.toLocaleString()}`}</text>
-      <text x={ex + (cos >= 0 ? 1 : -1) * 12} y={ey} dy={18} textAnchor={textAnchor} fill="#999">
-        {`(${(percent * 100).toFixed(2)}%)`}
+      <text x={ex + (cos >= 0 ? 1 : -1) * 6} y={ey} textAnchor={textAnchor} fill="#333" className="text-[12px]">{`ZMW ${value.toLocaleString()}`}</text>
+      <text x={ex + (cos >= 0 ? 1 : -1) * 6} y={ey} dy={10} textAnchor={textAnchor} fill="#999" className="text-[8px]">
+        {`(${(percent * 100).toFixed(0)}%)`}
       </text>
     </g>
   )
@@ -106,14 +106,14 @@ export default function DistributedLoans() {
   }))
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <Card className="w-full">
-        <CardHeader className="p-4 md:p-6">
-          <CardTitle className="text-lg md:text-xl">Loan Distribution</CardTitle>
-          <CardDescription className="text-sm md:text-base">Breakdown of your current loans</CardDescription>
+        <CardHeader className="p-4">
+          <CardTitle className="text-base sm:text-lg">Loan Distribution</CardTitle>
+          <CardDescription className="text-xs sm:text-sm">Breakdown of your current loans</CardDescription>
         </CardHeader>
-        <CardContent className="p-4 md:p-6">
-          <ChartContainer className="h-[250px] md:h-[300px]">
+        <CardContent className="p-4">
+          <ChartContainer className="h-[180px] sm:h-[220px] md:h-[250px]">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <Pie
@@ -122,8 +122,8 @@ export default function DistributedLoans() {
                   data={loanDistribution}
                   cx="50%"
                   cy="50%"
-                  innerRadius={50}
-                  outerRadius={70}
+                  innerRadius="40%"
+                  outerRadius="60%"
                   fill="#8884d8"
                   dataKey="value"
                   onMouseEnter={onPieEnter}
@@ -136,11 +136,11 @@ export default function DistributedLoans() {
               </PieChart>
             </ResponsiveContainer>
           </ChartContainer>
-          <div className="mt-4 grid grid-cols-2 gap-2 text-xs md:text-sm">
+          <div className="mt-2 grid grid-cols-2 gap-1 text-[10px] sm:text-xs">
             {loanDistribution.map((entry, index) => (
               <div key={entry.name} className="flex items-center">
-                <div className="w-3 h-3 mr-2" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
-                <span>{entry.name}: K{entry.value.toLocaleString()}</span>
+                <div className="w-2 h-2 mr-1" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
+                <span className="truncate">{entry.name}: K{entry.value.toLocaleString()}</span>
               </div>
             ))}
           </div>
@@ -148,35 +148,35 @@ export default function DistributedLoans() {
       </Card>
       
       <Card className="w-full">
-        <CardHeader className="p-4 md:p-6">
-          <CardTitle className="text-lg md:text-xl">Recent Transactions</CardTitle>
-          <CardDescription className="text-sm md:text-base">Your latest financial activities</CardDescription>
+        <CardHeader className="p-4">
+          <CardTitle className="text-base sm:text-lg">Recent Transactions</CardTitle>
+          <CardDescription className="text-xs sm:text-sm">Your latest financial activities</CardDescription>
         </CardHeader>
-        <CardContent className="p-4 md:p-6">
-          <ScrollArea className="h-[250px] md:h-[300px]">
+        <CardContent className="p-4">
+          <ScrollArea className="h-[180px] sm:h-[220px] md:h-[250px]">
             {mockTransactions.slice(0, transactionsExpanded ? undefined : 5).map((transaction) => (
-              <div key={transaction.id} className="mb-4 last:mb-0">
+              <div key={transaction.id} className="mb-2 last:mb-0">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-3">
-                    <div className="flex h-8 w-8 md:h-10 md:w-10 items-center justify-center rounded-full bg-primary/10">
+                  <div className="flex items-center space-x-2">
+                    <div className="flex h-6 w-6 sm:h-8 sm:w-8 items-center justify-center rounded-full bg-primary/10">
                       {transaction.type === 'Repayment' ? (
-                        <Wallet className="h-4 w-4 md:h-5 md:w-5 text-primary" />
+                        <Wallet className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
                       ) : (
-                        <CreditCard className="h-4 w-4 md:h-5 md:w-5 text-primary" />
+                        <CreditCard className="h-3 w-3 sm:h-4 sm:w-4 text-primary" />
                       )}
                     </div>
                     <div>
-                      <p className="text-xs md:text-sm font-medium leading-none">{transaction.transactionType?.name || 'N/A'}</p>
-                      <p className="text-xs text-muted-foreground"> {transaction.transactionDate ? format(new Date(transaction.transactionDate), 'dd MMM, yyyy') : 'N/A'}</p>
+                      <p className="text-[10px] sm:text-xs font-medium leading-none">{transaction.transactionType?.name || 'N/A'}</p>
+                      <p className="text-[8px] sm:text-[10px] text-muted-foreground">{transaction.transactionDate ? format(new Date(transaction.transactionDate), 'dd MMM, yyyy') : 'N/A'}</p>
                     </div>
                   </div>
                   <TooltipProvider>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <p className="text-xs md:text-sm font-medium cursor-help">K{transaction.amount ? Math.abs(transaction.amount).toFixed(2) : '0.00'}</p>
+                        <p className="text-[10px] sm:text-xs font-medium cursor-help">K{transaction.amount ? Math.abs(transaction.amount).toFixed(2) : '0.00'}</p>
                       </TooltipTrigger>
                       <TooltipContent>
-                        <p className="text-xs">Reference: {transaction.referenceNumber || 'N/A'}</p>
+                        <p className="text-[10px] sm:text-xs">Reference: {transaction.referenceNumber || 'N/A'}</p>
                       </TooltipContent>
                     </Tooltip>
                   </TooltipProvider>
@@ -188,18 +188,18 @@ export default function DistributedLoans() {
           {mockTransactions.length > 5 && (
             <Button
               variant="ghost"
-              className="w-full mt-4 text-xs md:text-sm"
+              className="w-full mt-2 text-[10px] sm:text-xs h-6 sm:h-8"
               onClick={() => setTransactionsExpanded(!transactionsExpanded)}
             >
               {transactionsExpanded ? (
                 <>
                   Show Less
-                  <ChevronUp className="ml-2 h-3 w-3 md:h-4 md:w-4" />
+                  <ChevronUp className="ml-1 h-3 w-3" />
                 </>
               ) : (
                 <>
                   Show More
-                  <ChevronDown className="ml-2 h-3 w-3 md:h-4 md:w-4" />
+                  <ChevronDown className="ml-1 h-3 w-3" />
                 </>
               )}
             </Button>

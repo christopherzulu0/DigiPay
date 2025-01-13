@@ -24,20 +24,20 @@ export default function Goals() {
   }, [])
 
   return (
-    <Card className="w-full mt-6">
-      <CardHeader className="p-4 md:p-6">
-        <CardTitle className="text-lg md:text-xl">Financial Goals</CardTitle>
-        <CardDescription className="text-sm md:text-base">Track your progress towards your goals</CardDescription>
+    <Card className="w-full">
+      <CardHeader className="p-4">
+        <CardTitle className="text-lg">Financial Goals</CardTitle>
+        <CardDescription className="text-sm">Track your progress towards your goals</CardDescription>
       </CardHeader>
-      <CardContent className="p-4 md:p-6">
-        <div className="space-y-4">
+      <CardContent className="p-4">
+        <div className="space-y-3">
           {mockGoals.map((goal) => (
             <div key={goal.id}>
               <div className="flex justify-between mb-1">
-                <span className="text-xs md:text-sm font-medium">{goal.category}</span>
-                <span className="text-xs md:text-sm font-medium">ZMW {goal.progress} / ZMW {goal.targetAmount}</span>
+                <span className="text-xs font-medium">{goal.category}</span>
+                <span className="text-xs font-medium">ZMW {goal.progress} / ZMW {goal.targetAmount}</span>
               </div>
-              <Progress value={(goal.progress / goal.targetAmount) * 100} className="h-2 md:h-3" />
+              <Progress value={(goal.progress / goal.targetAmount) * 100} className="h-2" />
             </div>
           ))}
         </div>

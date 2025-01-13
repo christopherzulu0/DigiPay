@@ -9,7 +9,7 @@ const mockIssues = [
 
 export default function Issues() {
   return (
-    <Card className="w-full mt-6">
+    <Card className="w-full mt-6 ">
       <CardHeader className="p-4 md:p-6">
         <CardTitle className="text-lg md:text-xl">Active Issues</CardTitle>
         <CardDescription className="text-sm md:text-base">Issues that require your attention</CardDescription>
