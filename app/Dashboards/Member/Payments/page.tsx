@@ -1,12 +1,11 @@
-import React from 'react'
-import BottomNavigation from '../components/BottomNavigation'
+import Payments from "./components/Payments";
 
-export default function page() {
+export default function Pay(){
+
   return (
     <>
-    <div>page</div>
-    <BottomNavigation/>
-    </>
-
+     <Payments/>
+      </>
   )
 }
+
