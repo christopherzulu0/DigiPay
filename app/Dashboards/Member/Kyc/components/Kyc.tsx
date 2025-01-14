@@ -7,7 +7,7 @@ import * as z from "zod"
 import { CalendarIcon, CameraIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircle2, FileText } from 'lucide-react'
 import { Mail, Hash, Phone, MapPin, CreditCard, User, Briefcase, DollarSign } from 'lucide-react'
 import { useUser } from "@clerk/nextjs"
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useMutation, useQueryClient, QueryClientProvider, QueryClient } from "@tanstack/react-query"
 
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -45,6 +45,7 @@ import { Badge } from "@/components/ui/badge"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { queryClient } from "@/lib/react-query"
 
 const formSchema = z.object({
   idType: z.enum(["passport", "driverLicense", "nationalId"], {
@@ -133,7 +134,7 @@ function renderDocumentLink(url: string, label: string) {
   )
 }
 
-export default function Kyc() {
+function Data() {
   const { user } = useUser()
   const [currentStep, setCurrentStep] = useState(0)
   const [uploadingId, setUploadingId] = useState(false)
@@ -276,8 +277,8 @@ export default function Kyc() {
   }
 
   return (
-      <TabsContent value="kyc">
-        <div className="max-w-4xl mx-auto p-6">
+      < >
+        <div className="max-w-4xl mx-auto p-6 mb-20">
           <Tabs defaultValue="existing" className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-6">
               <TabsTrigger value="existing">Existing KYC</TabsTrigger>
@@ -752,7 +753,14 @@ export default function Kyc() {
             </TabsContent>
           </Tabs>
         </div>
-      </TabsContent>
+      </>
   )
 }
 
+export default function Kyc() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <Data />
+    </QueryClientProvider>
+  )
+}

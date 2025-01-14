@@ -30,10 +30,10 @@ export default async function RootLayout({
 
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${geistSans.variable} ${geistMono.variable} font-sans`}>
       <ClerkProvider>
-        <ClientLayout >
+        <ClientLayout>
           {children}
         </ClientLayout>
       </ClerkProvider>

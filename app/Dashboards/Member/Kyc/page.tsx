@@ -1,10 +1,11 @@
 import React from 'react'
 import BottomNavigation from '../components/BottomNavigation'
+import Kyc from './components/Kyc'
 
 export default function page() {
   return (
     <>
-    <div>page</div>
+    <Kyc/>
     <BottomNavigation/>
     </>
 

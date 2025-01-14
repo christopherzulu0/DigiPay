@@ -27,6 +27,7 @@ import { useUploadThing } from "@/lib/uploadthing"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 import * as z from "zod"
+import BottomNavigation from '../components/BottomNavigation'
 
 // Create a client
 const queryClient = new QueryClient()
@@ -255,10 +256,10 @@ function ProfileDashboardContent() {
 
   return (
     <>
-    <div className='flex h-screen '>
+    <div className='flex h-screen mb-40'>
       {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
       <main className="flex-1 p-8  bg-gray-100 dark:bg-gray-900">
-        <div className="max-w-4xl mx-auto">
+        <div className="max-w-4xl mx-auto ">
 
         
     <Tabs defaultValue="profile" className="w-full">
@@ -460,6 +461,7 @@ function ProfileDashboardContent() {
       </TabsContent>
     </Tabs>
     </div>
+    <BottomNavigation/>
         </main>
         </div>
     </>

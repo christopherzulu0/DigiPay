@@ -1,8 +1,8 @@
 'use client'
 
-import { useState } from 'react'
+import React, { useState } from 'react'
 import { useUser } from "@clerk/nextjs"
-import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { QueryClientProvider, useQuery, useMutation, useQueryClient, QueryClient } from '@tanstack/react-query'
 import axios from 'axios'
 import { format } from 'date-fns'
 import { Button } from '@/components/ui/button'
@@ -389,19 +389,19 @@ function DependentsContent() {
   }
 
   return (
-      <TabsContent value="dependents" className="space-y-4">
-        <div className="flex justify-between items-center">
-          <h2 className="text-3xl font-bold tracking-tight">Dependents</h2>
-          <div className="flex items-center space-x-2">
+      <div className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+          <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-4 sm:mb-0">Dependents</h2>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-2 w-full sm:w-auto">
             <Input
                 placeholder="Search dependents..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="max-w-sm"
+                className="w-full sm:w-64"
             />
             <Dialog open={isAddingDependent} onOpenChange={setIsAddingDependent}>
               <DialogTrigger asChild>
-                <Button>
+                <Button className="w-full sm:w-auto mt-2 sm:mt-0">
                   <Plus className="mr-2 h-4 w-4" />
                   Add Dependent
                 </Button>
@@ -609,58 +609,62 @@ function DependentsContent() {
             <CardDescription>Manage your registered dependents</CardDescription>
           </CardHeader>
           <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Relationship</TableHead>
-                  <TableHead>Gender</TableHead>
-                  <TableHead>Date of Birth</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredDependents.map((dependent) => (
-                    <TableRow key={dependent.id}>
-                      <TableCell>{`${dependent.firstName} ${dependent.lastName}`}</TableCell>
-                      <TableCell>
-                        <Badge variant="outline">{dependent.relationship}</Badge>
-                      </TableCell>
-                      <TableCell>{dependent.gender}</TableCell>
-                      <TableCell>{dependent.dob ? format(new Date(dependent.dob), "PPP") : 'N/A'}</TableCell>
-                      <TableCell>
-                        {renderEditDialog(dependent)}
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button variant="ghost" size="sm">
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Remove
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                This action cannot be undone. This will permanently delete your
-                                dependent's data from our servers.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>Cancel</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => dependent.id && handleRemoveDependent(dependent.id)}>
-                                Continue
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </TableCell>
-                    </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="w-[200px]">Name</TableHead>
+                    <TableHead className="w-[150px]">Relationship</TableHead>
+                    <TableHead className="w-[100px]">Gender</TableHead>
+                    <TableHead className="w-[150px]">Date of Birth</TableHead>
+                    <TableHead className="w-[150px]">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredDependents.map((dependent) => (
+                      <TableRow key={dependent.id}>
+                        <TableCell className="font-medium">{`${dependent.firstName} ${dependent.lastName}`}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline">{dependent.relationship}</Badge>
+                        </TableCell>
+                        <TableCell>{dependent.gender}</TableCell>
+                        <TableCell>{dependent.dob ? format(new Date(dependent.dob), "PPP") : 'N/A'}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-2">
+                            {renderEditDialog(dependent)}
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <Button variant="ghost" size="sm" className="w-full sm:w-auto">
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Remove
+                                </Button>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete your
+                                    dependent's data from our servers.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => dependent.id && handleRemoveDependent(dependent.id)}>
+                                    Continue
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
           </CardContent>
         </Card>
-      </TabsContent>
+      </div>
   )
 }
 

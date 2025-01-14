@@ -23,6 +23,9 @@ import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
 import { useUser } from '@clerk/nextjs'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from '@/lib/react-query'
+import BottomNavigation from '../components/BottomNavigation'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
@@ -58,8 +61,8 @@ function DataTable<TData, TValue>({
   })
 
   return (
-      <div className="w-full">
-        <div className="rounded-md border">
+      <div className="w-full ">
+        <div className="rounded-md border ">
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
@@ -133,7 +136,7 @@ function DataTable<TData, TValue>({
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042']
 
-export default function Loans() {
+function Loan() {
   const [sorting, setSorting] = useState<SortingState>([])
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
@@ -458,7 +461,7 @@ export default function Loans() {
   return (
       <>
        
-          <Card className="w-full">
+          <Card className="w-full mb-10">
             <CardHeader>
               <CardTitle className="text-2xl font-bold">Payment Schedule</CardTitle>
               <CardDescription>Manage and track your upcoming loan payments</CardDescription>
@@ -622,7 +625,7 @@ export default function Loans() {
             </CardFooter>
           </Card>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-5">
             {loans?.map((loan) => (
                 <Card key={loan.id} className="relative overflow-hidden">
                   <CardHeader className="pb-2">
@@ -709,8 +712,8 @@ export default function Loans() {
             ))}
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2">
-            <Card>
+          <div className="grid gap-6 md:grid-cols-2  ">
+            <Card  className='mb-20'>
               <CardHeader>
                 <CardTitle>Loan Comparison</CardTitle>
                 <CardDescription>Compare your current loans</CardDescription>
@@ -730,7 +733,7 @@ export default function Loans() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className='mb-20'>
               <CardHeader>
                 <CardTitle>Loan Distribution</CardTitle>
                 <CardDescription>Breakdown of your loans by amount</CardDescription>
@@ -765,7 +768,7 @@ export default function Loans() {
               </CardContent>
             </Card>
           </div>
-
+    <BottomNavigation/>
           <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
             <DialogContent className="sm:max-w-[425px]">
               <DialogHeader>
@@ -859,3 +862,17 @@ export default function Loans() {
   )
 }
 
+
+export default function Loans() {
+  return (
+   <>
+    <QueryClientProvider client={queryClient}>
+    <div className='flex h-screen mt-5 '>
+    <div className="max-w-5xl mx-auto ">
+      <Loan />
+      </div>
+      </div>
+    </QueryClientProvider>
+   </>
+  )
+}

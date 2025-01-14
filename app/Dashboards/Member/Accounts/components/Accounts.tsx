@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import React,{ useState } from 'react'
 import { useUser } from "@clerk/nextjs"
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
@@ -185,7 +185,7 @@ function AccountsContent() {
   }
 
   return (
-      <TabsContent value="accounts" className="space-y-6">
+      <>
         <Card>
           <CardHeader>
             <CardTitle>Linked Accounts</CardTitle>
@@ -394,7 +394,7 @@ function AccountsContent() {
             </form>
           </DialogContent>
         </Dialog>
-      </TabsContent>
+      </>
   );
 }
 

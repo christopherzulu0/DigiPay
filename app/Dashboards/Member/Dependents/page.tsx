@@ -1,11 +1,20 @@
 import React from 'react'
 import BottomNavigation from '../components/BottomNavigation'
+import Dependents from './components/Dependants'
 
 export default function page() {
   return (
     <>
-    <div>page</div>
+    <div className='flex h-screen '>
+        <div className="max-w-5xl mx-auto">
+
+        
+    <Dependents/>
+    </div>
     <BottomNavigation/>
+       
+        </div>
+    
     </>
 
   )

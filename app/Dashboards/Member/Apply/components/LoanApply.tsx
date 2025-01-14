@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -16,6 +16,7 @@ import { Switch } from '@/components/ui/switch'
 import { AlertCircle, HelpCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useAvailableLoans } from '@/hooks/useAvailableLoans'
+import { SkeletonLoader } from '@/app/components/SkeletonLoader'
 
 interface LoanApplicationData {
   loanId: number
@@ -25,7 +26,7 @@ interface LoanApplicationData {
   purpose: string
 }
 
-export default function LoanApply() {
+function Loan() {
   const { user } = useUser()
   const { data: availableLoans, isLoading: isLoadingLoans, error: loansError } = useAvailableLoans()
   const [selectedLoan, setSelectedLoan] = useState<number | null>(null)
@@ -36,7 +37,7 @@ export default function LoanApply() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
-  const queryClient = useQueryClient()
+  
 
   const submitLoanApplication = async (loanData: LoanApplicationData) => {
     const response = await fetch('/api/loans', {
@@ -111,7 +112,7 @@ export default function LoanApply() {
   }
 
   if (isLoadingLoans) {
-    return <div>Loading available loans...</div>
+    return<SkeletonLoader/>
   }
 
   if (loansError) {
@@ -119,9 +120,10 @@ export default function LoanApply() {
   }
 
   return (
-      <TabsContent value="apply" className="space-y-6">
+      
+        <>
         <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-bold tracking-tight">Apply for a New Loan</h2>
+          <h2 className="text-3xl font-bold tracking-tight mb-5">Apply for a New Loan</h2>
           <TooltipProvider>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -258,14 +260,23 @@ export default function LoanApply() {
             </Button>
           </CardFooter>
         </Card>
-        <Alert>
+        <Alert className='mt-3 mb-10'>
           <AlertCircle className="h-4 w-4" />
           <AlertTitle>Important</AlertTitle>
           <AlertDescription>
             Please ensure all information provided is accurate. Submitting false information may result in your application being rejected.
           </AlertDescription>
         </Alert>
-      </TabsContent>
+        </>
+      
   )
 }
 
+export default function LoanApply() {
+  const queryClient = new QueryClient()
+  return (
+      <QueryClientProvider client={queryClient}>
+        <Loan />
+      </QueryClientProvider>
+  )
+}

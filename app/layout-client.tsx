@@ -1,7 +1,6 @@
 "use client"
 
 import { QueryClient, QueryClientProvider } from 'react-query'
-import { SessionProvider } from 'next-auth/react'
 import { ReactNode, useState, useEffect } from 'react'
 import { ClerkProvider } from '@clerk/nextjs'
 

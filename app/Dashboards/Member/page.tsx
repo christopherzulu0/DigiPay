@@ -23,12 +23,12 @@ import Loans from './components/Loans';
 import {QueryClientProvider} from "@tanstack/react-query";
 import { queryClient } from '@/lib/react-query';
 import Payments from "@/app/Dashboards/Member/components/Payments";
-import LoanApply from "@/app/Dashboards/Member/components/LoanApply";
+import LoanApply from "@/app/Dashboards/Member/Apply/components/LoanApply";
 import Profile from "@/app/Dashboards/Member/components/Profile";
 import Contributions from './components/Contributions';
 import Kyc from "@/app/Dashboards/Member/components/Kyc";
-import Dependants from './components/Dependants';
-import Accounts from "@/app/Dashboards/Member/components/Accounts";
+import Dependants from './Dependents/components/Dependants';
+import Accounts from "@/app/Dashboards/Member/Accounts/components/Accounts";
 import BottomNavigation from "@/app/Dashboards/Member/components/BottomNavigation";
 
 // Mock data (same as before)
