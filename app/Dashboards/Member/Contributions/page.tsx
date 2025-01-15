@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils"
 import { allocateContribution } from '../utils/contributionAllocation'
 import ContributionSummary from '../components/ContributionSummary'
 import BottomNavigation from '../components/BottomNavigation'
+import { SkeletonLoader } from '@/app/components/SkeletonLoader'
 
 interface Contribution {
   id: number
@@ -402,10 +403,7 @@ function Contributed() {
 
   if (isLoadingContributions) {
     return (
-        <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
-          <Loader2 className="h-12 w-12 animate-spin text-primary" />
-          <p className="text-muted-foreground">Loading your contributions...</p>
-        </div>
+        <SkeletonLoader/>
     )
   }
 
@@ -432,8 +430,8 @@ function Contributed() {
   return (
     <div className='flex h-screen'>
     {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
-    <main className="flex-1 p-8 overflow-auto bg-gray-100 dark:bg-gray-900">
-      <div className="max-w-6xl mx-auto">
+    <main className="flex-1 p-8 overflow-auto  dark:bg-gray-900">
+      <div className="max-w-6xl mx-auto mb-10">
 
      
     <ContributionSummary />
@@ -702,7 +700,7 @@ function Contributed() {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card >
             <CardHeader>
               <CardTitle>Contribution Goals</CardTitle>
               <CardDescription>Track your progress towards your contribution goals</CardDescription>

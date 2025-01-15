@@ -19,8 +19,8 @@ const mockNotifications = [
 
 export default function EnhancedOverview() {
   return (
-    <div className="flex flex-col min-h-screen bg-gray-100 dark:bg-gray-900">
-      <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+    <div className="flex flex-col min-h-screen ">
+      <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 mb-12">
         <div className="max-w-7xl mx-auto space-y-6">
           <ContributionSummary />
           <DistributedLoans />

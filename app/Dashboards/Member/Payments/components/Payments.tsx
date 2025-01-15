@@ -219,9 +219,9 @@ export default function Payments() {
 
   return (
     <ClientOnly>
-    <div className='flex h-screen bg-gradient-to-br  from-gray-100 to-gray-200 dark:from-gray-900 dark:to-gray-800 bg-opacity-50 dark:bg-opacity-50' style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%239C92AC" fill-opacity="0.05" fill-rule="evenodd"%3E%3Ccircle cx="3" cy="3" r="3"/%3E%3Ccircle cx="13" cy="13" r="3"/%3E%3C/g%3E%3C/svg%3E")' }}>
+    <div className='flex h-screen bg-gradient-to-br  dark:bg-opacity-50' style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"%3E%3Cg fill="%239C92AC" fill-opacity="0.05" fill-rule="evenodd"%3E%3Ccircle cx="3" cy="3" r="3"/%3E%3Ccircle cx="13" cy="13" r="3"/%3E%3C/g%3E%3C/svg%3E")' }}>
       <main className="flex-1 p-4 md:p-8 overflow-auto">
-        <div className="max-w-7xl mx-auto space-y-8">
+        <div className="max-w-7xl mx-auto space-y-8 mb-20">
           <div className="flex flex-col md:flex-row justify-between items-center mb-8">
             <h1 className="text-4xl font-bold text-gray-800 dark:text-white mb-4 md:mb-0">Payment Dashboard</h1>
             <div className="flex space-x-4">
@@ -322,7 +322,7 @@ export default function Payments() {
             </Card>
           </div>
 
-          <Card className="bg-white dark:bg-gray-800 shadow-lg">
+          <Card className=" shadow-lg ">
             <CardHeader>
               <CardTitle className="text-xl font-bold">Payment Trend</CardTitle>
               <CardDescription>Your payment history over time</CardDescription>
@@ -362,7 +362,8 @@ export default function Payments() {
             </CardContent>
           </Card>
 
-          <Card className="bg-white dark:bg-gray-800 shadow-lg pb-10">
+            
+          <Card className="bg-white dark:bg-gray-800 shadow-lg   ">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-xl font-bold">Detailed Payment History</CardTitle>
               <Button

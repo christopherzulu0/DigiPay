@@ -1,6 +1,7 @@
 'use client'
 import React, { useState } from 'react'
 import { Home, CreditCard, DollarSign, Plus, UserCog, Coins, FileText, Users, Link, BarChart3, MoreHorizontal } from 'lucide-react'
+import { UserButton } from '@clerk/nextjs';
 
 export default function BottomNavigation(){
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -38,9 +39,12 @@ export default function BottomNavigation(){
                     >
                         <path d="M10 0a10 10 0 1 0 10 10A10.011 10.011 0 0 0 10 0Zm3.982 13.982a1 1 0 0 1-1.414 0l-3.274-3.274A1.012 1.012 0 0 1 9 10V6a1 1 0 0 1 2 0v3.586l2.982 2.982a1 1 0 0 1 0 1.414Z"/>
                     </svg>
-                    <span className="text-sm">12:43 PM</span>
+                   
                 </div>
-                <div className="flex items-center justify-center mx-auto">
+                <div className="flex items-center justify-center mx-auto gap-2">
+               
+              
+               
                     {mainItems.map((item, index) => (
                         <div key={index} className="relative group">
                             <a
@@ -87,6 +91,7 @@ export default function BottomNavigation(){
                             className="py-2 text-sm text-gray-700 dark:text-gray-200"
                             aria-labelledby="moreOptionsDropdownButton"
                         >
+                            
                             {dropdownItems.map((item, index) => (
                                 <li key={index}>
                                     <a
@@ -104,6 +109,7 @@ export default function BottomNavigation(){
                 <div className="items-center justify-center hidden ms-auto md:flex">
                     {dropdownItems.slice(0, 3).map((item, index) => (
                         <div key={index} className="relative group">
+                            
                             <a
                                 href={item.url}
                                 className="p-2.5 group rounded-full hover:bg-gray-100 me-1 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-600 dark:hover:bg-gray-600 inline-block"

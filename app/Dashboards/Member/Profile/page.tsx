@@ -28,6 +28,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { Controller, useForm } from "react-hook-form"
 import * as z from "zod"
 import BottomNavigation from '../components/BottomNavigation'
+import { SkeletonLoader } from '@/app/components/SkeletonLoader'
 
 // Create a client
 const queryClient = new QueryClient()
@@ -241,14 +242,10 @@ function ProfileDashboardContent() {
 
   // Loading and error states
   if (isLoadingDbUser || isLoadingTransactions || isLoadingLoans) {
-    return <div className="flex justify-center items-center h-screen">Loading...</div>;
+    return <SkeletonLoader/>
   }
 
-  if (!dbUser) {
-    return <div className="flex justify-center items-center h-screen">
-      Error: User not found
-    </div>;
-  }
+ 
 
   const userInitials = dbUser?.firstName && dbUser?.lastName
       ? `${dbUser.firstName[0]}${dbUser.lastName[0]}`
@@ -258,7 +255,7 @@ function ProfileDashboardContent() {
     <>
     <div className='flex h-screen mb-40'>
       {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
-      <main className="flex-1 p-8  bg-gray-100 dark:bg-gray-900">
+      <main className="flex-1 p-8  dark:bg-gray-900">
         <div className="max-w-4xl mx-auto ">
 
         

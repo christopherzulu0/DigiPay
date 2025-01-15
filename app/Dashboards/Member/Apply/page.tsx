@@ -7,7 +7,7 @@ export default function page() {
     <>
     
       {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
-      <main className="flex-1 p-8  bg-gray-100 dark:bg-gray-900">
+      <main className="flex-1 p-8  ">
         <div className="max-w-3xl mx-auto ">
 
     <LoanApply/>
