@@ -768,7 +768,7 @@ function Loan() {
               </CardContent>
             </Card>
           </div>
-    <BottomNavigation/>
+  
           <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
             <DialogContent className="sm:max-w-[425px]">
               <DialogHeader>
@@ -872,6 +872,7 @@ export default function Loans() {
       <Loan />
       </div>
       </div>
+  <BottomNavigation/>
     </QueryClientProvider>
    </>
   )
