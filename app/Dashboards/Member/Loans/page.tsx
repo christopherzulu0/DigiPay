@@ -867,7 +867,7 @@ export default function Loans() {
   return (
    <>
     <QueryClientProvider client={queryClient}>
-    <div className='flex h-screen mt-5 '>
+    <div className='flex h-screen mt-5 overflow-none'>
     <div className="max-w-5xl mx-auto ">
       <Loan />
       </div>
