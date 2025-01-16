@@ -857,7 +857,7 @@ function Loan() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        
+        <BottomNavigation/>
       </>
   )
 }
@@ -872,7 +872,7 @@ export default function Loans() {
       <Loan />
       </div>
       </div>
-  <BottomNavigation/>
+  
     </QueryClientProvider>
    </>
   )
