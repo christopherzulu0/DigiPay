@@ -19,11 +19,11 @@ const mockNotifications = [
 
 export default function EnhancedOverview() {
   return (
+    <>
+    <ContributionSummary  />
     <div className="flex flex-col min-h-screen overflow-x-hidden">
       <main className="flex-1 px-3 sm:px-4 lg:px-6 py-4 sm:py-6 mb-12">
         <div className="max-w-[1400px] mx-auto space-y-4 sm:space-y-6">
-          
-          <ContributionSummary />
           <DistributedLoans />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
             <div className="w-full min-w-0">
@@ -73,5 +73,6 @@ export default function EnhancedOverview() {
         </PopoverContent>
       </Popover>
     </div>
+    </>
   )
 }

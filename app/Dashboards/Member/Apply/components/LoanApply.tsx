@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { useUser } from '@clerk/nextjs'
-import { QueryClient, QueryClientProvider, useMutation, useQueryClient } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -17,6 +17,7 @@ import { AlertCircle, HelpCircle, CheckCircle2, Loader2 } from 'lucide-react'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useAvailableLoans } from '@/hooks/useAvailableLoans'
 import { SkeletonLoader } from '@/app/components/SkeletonLoader'
+import axios from 'axios'
 
 interface LoanApplicationData {
   loanId: number
@@ -26,8 +27,14 @@ interface LoanApplicationData {
   purpose: string
 }
 
+interface Contribution {
+  amount: number
+  status: string
+}
+
 function Loan() {
   const { user } = useUser()
+  const queryClient = useQueryClient()
   const { data: availableLoans, isLoading: isLoadingLoans, error: loansError } = useAvailableLoans()
   const [selectedLoan, setSelectedLoan] = useState<number | null>(null)
   const [loanAmount, setLoanAmount] = useState(10000)
@@ -37,7 +44,20 @@ function Loan() {
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
-  
+  // Add query to fetch total contributions
+  const { data: contributionsData } = useQuery<Contribution[]>({
+    queryKey: ['contributions'],
+    queryFn: async () => {
+      const response = await axios.get('/api/contributions')
+      return response.data
+    }
+  })
+
+  const totalContributions = contributionsData
+    ? contributionsData
+        .filter((contrib: Contribution) => contrib.status === 'Approved')
+        .reduce((sum: number, contrib: Contribution) => sum + contrib.amount, 0)
+    : 0
 
   const submitLoanApplication = async (loanData: LoanApplicationData) => {
     const response = await fetch('/api/loans', {
@@ -97,6 +117,12 @@ function Loan() {
 
     if (loanAmount > selectedLoanDetails.amount) {
       setError(`Maximum loan amount for this type is K${selectedLoanDetails.amount}`)
+      return
+    }
+
+    // Add validation for loan amount against contributions
+    if (loanAmount > totalContributions) {
+      setError(`Loan amount cannot exceed your total contributions of K${totalContributions.toFixed(2)}`)
       return
     }
 

@@ -120,9 +120,13 @@ export async function PUT(
       }
     })
 
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
 
-    if (user?.role !== 'ADMIN') {
-      return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+    // Check if user has appropriate role
+    if (user?.role !== 'ADMIN' && user?.role !== 'CONTRIBUTION_APPROVER') {
+      return NextResponse.json({ error: "Not authorized. Requires ADMIN or CONTRIBUTION_APPROVER role." }, { status: 403 });
     }
 
     const contributionId = parseInt(params.id);
@@ -132,6 +136,24 @@ export async function PUT(
 
     const body = await request.json();
     const { status, allocations, remainingAmount } = body;
+
+    // Validate required fields
+    if (!status) {
+      return NextResponse.json({ error: "Status is required" }, { status: 400 });
+    }
+
+    // Validate allocations if provided
+    if (allocations) {
+      if (!Array.isArray(allocations)) {
+        return NextResponse.json({ error: 'Allocations must be an array' }, { status: 400 });
+      }
+      
+      for (const allocation of allocations) {
+        if (!allocation.month || !allocation.amount) {
+          return NextResponse.json({ error: 'Each allocation must have month and amount' }, { status: 400 });
+        }
+      }
+    }
 
     // Fetch the contribution
     const contribution = await prisma.contribution.findUnique({
@@ -152,7 +174,7 @@ export async function PUT(
           status,
           approvedById: user?.id,
           approvedAt: new Date(),
-          remainingAmount,
+          remainingAmount: remainingAmount ? parseFloat(remainingAmount.toString()) : undefined,
         },
         include: {
           user: {
@@ -178,10 +200,11 @@ export async function PUT(
       // Create ContributionAllocation records
       if (allocations && allocations.length > 0) {
         await tx.contributionAllocation.createMany({
-          data: allocations.map(alloc => ({
+          data: allocations.map((alloc: { month: string; amount: number }) => ({
+            userId: user.id,
             contributionId: updated.id,
             month: new Date(alloc.month),
-            amount: alloc.amount,
+            amount: parseFloat(alloc.amount.toString()),
           }))
         });
       }
@@ -193,7 +216,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error updating contribution:', error);
     return NextResponse.json(
-      { error: 'Failed to update contribution' },
+      { error: 'Failed to update contribution', details: error instanceof Error ? error.message : String(error) },
       { status: 500 }
     );
   }

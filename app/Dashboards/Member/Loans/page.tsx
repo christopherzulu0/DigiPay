@@ -303,14 +303,14 @@ function Loan() {
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                <DropdownMenuItem onClick={() => handlePayment(payment)}>
+                <DropdownMenuItem disabled onClick={() => handlePayment(payment)}>
                   Make Payment
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => console.log("View details", payment)}>
+                <DropdownMenuItem disabled onClick={() => console.log("View details", payment)}>
                   View Details
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => handleSetReminder(payment)}>
+                <DropdownMenuItem disabled onClick={() => handleSetReminder(payment)}>
                   Set Reminder
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -516,7 +516,7 @@ function Loan() {
                       {/* <Button variant="outline" onClick={handleBulkPayment}>
                         Pay Selected
                       </Button> */}
-                      <Button variant="outline" onClick={() => setIsReminderDialogOpen(true)}>
+                      <Button  disabled variant="outline" onClick={() => setIsReminderDialogOpen(true)}>
                         Set Reminders
                       </Button>
                     </div>

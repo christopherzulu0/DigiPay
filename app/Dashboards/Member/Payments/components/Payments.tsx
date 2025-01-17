@@ -31,7 +31,12 @@ import ContributionSummary from '../../components/ContributionSummary'
 
 const ClientOnly = dynamic(() => Promise.resolve(({ children }) => <>{children}</>), { ssr: false })
 
-const stableDate = new Date('2023-01-01T00:00:00Z');
+const currentDate = new Date();
+const currentYear = currentDate.getFullYear();
+const previousYear = currentYear - 1;
+
+const initialStartDate = new Date(previousYear, 0, 1); // January 1st of previous year
+const stableDate = new Date(currentYear, 11, 31); // December 31st of current year
 
 export default function Payments() {
   const [paymentHistory, setPaymentHistory] = useState([])
@@ -39,7 +44,7 @@ export default function Payments() {
   const [error, setError] = useState(null)
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'ascending' })
   const [filterLoan, setFilterLoan] = useState('all')
-  const [dateRange, setDateRange] = useState({ from: subDays(stableDate, 30), to: stableDate })
+  const [dateRange, setDateRange] = useState({ from: initialStartDate, to: stableDate })
   const [searchTerm, setSearchTerm] = useState('')
   const [amountRange, setAmountRange] = useState([0, 10000000])
   const [showPaidOnly, setShowPaidOnly] = useState(false)
@@ -226,12 +231,12 @@ export default function Payments() {
       <main className="flex-1 p-4 md:p-8 overflow-auto">
         <div className="max-w-7xl mx-auto space-y-8 mb-20">
           <div className="flex flex-col md:flex-row justify-between items-center mb-8">
-            <h1 className="text-4xl font-bold text-gray-800 dark:text-white mb-4 md:mb-0">Payment Dashboard</h1>
+            <h1 className="text-4xl font-bold text-gray-800 dark:text-white mb-4 md:mb-0">Payments</h1>
             <div className="flex space-x-4">
-              <Button onClick={toggleAutoRefresh} variant="outline" className="bg-white dark:bg-gray-800">
+              {/* <Button onClick={toggleAutoRefresh} variant="outline" className="bg-white dark:bg-gray-800">
                 <RefreshCw className={`mr-2 h-4 w-4 ${refreshInterval ? 'animate-spin' : ''}`} />
                 {refreshInterval ? 'Stop' : 'Start'} Auto-refresh
-              </Button>
+              </Button> */}
               <Button onClick={exportToCSV} className="bg-blue-600 hover:bg-blue-700 text-white">
                 <Download className="mr-2 h-4 w-4" />
                 Export CSV
@@ -370,6 +375,7 @@ export default function Payments() {
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-xl font-bold">Detailed Payment History</CardTitle>
               <Button
+              disabled
                 onClick={() => setShowScheduleDialog(true)}
                 className="bg-green-600 hover:bg-green-700 text-white transition-colors duration-200 flex items-center space-x-2"
               >

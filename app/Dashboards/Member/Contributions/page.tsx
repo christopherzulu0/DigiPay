@@ -611,8 +611,9 @@ function Contributed() {
                       <TableHead>Method</TableHead>
                       <TableHead>Category</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Month Allocated</TableHead>
-                      <TableHead>Total Allocated</TableHead>
+                      <TableHead>Allocated Months</TableHead>
+                      <TableHead>Allocated Amounts</TableHead>
+                      <TableHead>Remaining</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -626,23 +627,24 @@ function Contributed() {
                           <TableCell>{contribution.paymentMethod}</TableCell>
                           <TableCell>{contribution.category}</TableCell>
                           <TableCell>
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            contribution.status === 'Approved'
-                                ? 'bg-green-100 text-green-800'
-                                : contribution.status === 'PENDING'
-                                    ? 'bg-yellow-100 text-yellow-800'
-                                    : 'bg-red-100 text-red-800'
-                        }`}>
-                          {contribution.status}
-                        </span>
+                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                contribution.status === 'Approved'
+                                    ? 'bg-green-100 text-green-800'
+                                    : contribution.status === 'PENDING'
+                                        ? 'bg-yellow-100 text-yellow-800'
+                                        : 'bg-red-100 text-red-800'
+                            }`}>
+                              {contribution.status}
+                            </span>
                           </TableCell>
                           <TableCell>
                             {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
                                 <div className="space-y-1">
-                                  {/* Display only the first allocated month */}
-                                  <div className="text-sm">
-                                    <span>{contribution.allocations[0].month}</span>
-                                  </div>
+                                  {contribution.allocations.map((allocation, index) => (
+                                    <div key={index} className="text-sm">
+                                      {allocation.month}
+                                    </div>
+                                  ))}
                                 </div>
                             ) : (
                                 <span className="text-muted-foreground">Not allocated</span>
@@ -650,13 +652,26 @@ function Contributed() {
                           </TableCell>
                           <TableCell>
                             {contribution.status === 'Approved' && contribution.allocations?.length > 0 ? (
-                                <>
-                                  {contribution.remainingAmount > 0 && (
-                                      <div className="text-sm flex justify-between text-muted-foreground">
-                                        <span className="font-medium">ZMW {contribution.remainingAmount.toFixed(2)}</span>
-                                      </div>
+                                <div className="space-y-1">
+                                  {contribution.allocations.map((allocation, index) => (
+                                    <div key={index} className="text-sm">
+                                      ZMW {allocation.amount.toFixed(2)}
+                                    </div>
+                                  ))}
+                                </div>
+                            ) : (
+                                <span className="text-muted-foreground">N/A</span>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            {contribution.status === 'Approved' ? (
+                                <div className="text-sm">
+                                  {contribution.remainingAmount > 0 ? (
+                                    <span>ZMW {contribution.remainingAmount.toFixed(2)}</span>
+                                  ) : (
+                                    <span className="text-green-600">Fully Allocated</span>
                                   )}
-                                </>
+                                </div>
                             ) : (
                                 <span className="text-muted-foreground">N/A</span>
                             )}

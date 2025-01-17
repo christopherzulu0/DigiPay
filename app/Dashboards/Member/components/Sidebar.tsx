@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useUser, useClerk } from '@clerk/nextjs';
+import { useUser, useClerk, UserButton } from '@clerk/nextjs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -127,7 +127,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
       <div className={`flex items-center ${isCollapsed ? 'justify-center' : 'space-x-4'} mb-6`}>
         <Popover>
           <PopoverTrigger asChild>
-            <Avatar className="cursor-pointer">
+            {/* <Avatar className="cursor-pointer">
               {user ? (
                 <>
                   <AvatarImage
@@ -143,7 +143,8 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
                   <User className="h-4 w-4" />
                 </AvatarFallback>
               )}
-            </Avatar>
+            </Avatar> */}
+            <UserButton/>
           </PopoverTrigger>
           <PopoverContent className="w-80">
             <div className="grid gap-4">

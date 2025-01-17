@@ -183,16 +183,29 @@ export async function PUT(request: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // Check if user is admin
-    if (user?.role !== 'ADMIN') {
-      return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+    // Check if user has appropriate role
+    if (user?.role !== 'ADMIN' && user?.role !== 'CONTRIBUTION_APPROVER') {
+      return NextResponse.json({ error: "Not authorized. Requires ADMIN or CONTRIBUTION_APPROVER role." }, { status: 403 });
     }
 
     const body = await request.json();
-    const { id, status, notes, nextPaymentDate, nextPaymentAmount, tags } = body;
+    const { id, status, notes, nextPaymentDate, nextPaymentAmount, allocations } = body;
 
     if (!id) {
       return NextResponse.json({ error: 'Contribution ID is required' }, { status: 400 });
+    }
+
+    // Validate allocations if provided
+    if (allocations) {
+      if (!Array.isArray(allocations)) {
+        return NextResponse.json({ error: 'Allocations must be an array' }, { status: 400 });
+      }
+      
+      for (const allocation of allocations) {
+        if (!allocation.month || !allocation.amount) {
+          return NextResponse.json({ error: 'Each allocation must have month and amount' }, { status: 400 });
+        }
+      }
     }
 
     const contribution = await prisma.contribution.update({
@@ -202,7 +215,15 @@ export async function PUT(request: Request) {
         notes: notes || undefined,
         nextPaymentDate: nextPaymentDate ? new Date(nextPaymentDate) : undefined,
         nextPaymentAmount: nextPaymentAmount ? parseFloat(nextPaymentAmount) : undefined,
-        tags: tags || null,
+        allocations: allocations ? {
+          createMany: {
+            data: allocations.map((allocation: { month: string; amount: number }) => ({
+              userId: user.id,
+              month: new Date(allocation.month),
+              amount: parseFloat(allocation.amount.toString())
+            }))
+          }
+        } : undefined,
         ...(status === 'APPROVED' ? {
           approvedById: user?.id,
           approvedAt: new Date()
@@ -224,6 +245,7 @@ export async function PUT(request: Request) {
             lastName: true
           }
         },
+        allocations: true,
         goal: {
           select: {
             id: true,
@@ -239,7 +261,7 @@ export async function PUT(request: Request) {
   } catch (error) {
     console.error('Error updating contribution:', error);
     return NextResponse.json(
-      { error: 'Failed to update contribution' },
+      { error: 'Failed to update contribution', details: error instanceof Error ? error.message : String(error) },
       { status: 500 }
     );
   }

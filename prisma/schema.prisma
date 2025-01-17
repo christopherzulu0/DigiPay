@@ -41,6 +41,7 @@ model User {
   dependents            Dependent[]
   issues                Issue[]
   kyc                   KYC?
+  allocations           ContributionAllocation[]
   approvedApplications  LoanApplication[]    @relation("LoanApprovedBy")
   loanApplications      LoanApplication[]
   approvedDisbursements LoanDisbursement[]   @relation("ApprovedBy")
@@ -298,10 +299,12 @@ model ContributionGoal {
 
 model ContributionAllocation {
   id             Int          @id @default(autoincrement())
+   userId        Int
   contributionId Int
   month          DateTime
   amount         Float
   contribution   Contribution @relation(fields: [contributionId], references: [id])
+  user          User           @relation(fields: [userId], references: [id])
 }
 
 model GlobalSetting {
