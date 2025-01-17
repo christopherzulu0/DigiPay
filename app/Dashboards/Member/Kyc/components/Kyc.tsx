@@ -8,6 +8,7 @@ import { CalendarIcon, CameraIcon, ArrowLeftIcon, ArrowRightIcon, CheckCircle2, 
 import { Mail, Hash, Phone, MapPin, CreditCard, User, Briefcase, DollarSign } from 'lucide-react'
 import { useUser } from "@clerk/nextjs"
 import { useQuery, useMutation, useQueryClient, QueryClientProvider, QueryClient } from "@tanstack/react-query"
+import { format } from "date-fns"
 
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -277,8 +278,8 @@ function Data() {
   }
 
   return (
-      < >
-        <div className="max-w-4xl mx-auto p-6 mb-20">
+      <>
+        <div className="w-full px-4 sm:px-6 lg:px-8">
           <Tabs defaultValue="existing" className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-6">
               <TabsTrigger value="existing">Existing KYC</TabsTrigger>
@@ -292,9 +293,9 @@ function Data() {
                   </div>
               ) : existingKyc && existingKyc.status !== 'REJECTED' ? (
                   <Card>
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle>Your KYC Information</CardTitle>
+                    <CardHeader className="p-4 sm:p-6">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <CardTitle className="text-xl sm:text-2xl">Your KYC Information</CardTitle>
                         <Badge variant={
                           existingKyc.status === 'APPROVED' ? 'success' :
                               existingKyc.status === 'REJECTED' ? 'destructive' :
@@ -322,29 +323,23 @@ function Data() {
                           </Alert>
                       )}
                     </CardHeader>
-                    <CardContent className="p-6 space-y-8">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-4">
+                    <CardContent className="p-4 sm:p-6 space-y-8">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="flex flex-col sm:flex-row items-center gap-4">
                           <Avatar className="w-16 h-16">
                             <AvatarImage src={`https://api.dicebear.com/6.x/initials/svg?seed=${existingKyc.user.firstName} ${existingKyc.user.lastName}`} />
                             <AvatarFallback>{existingKyc.user.firstName[0]}{existingKyc.user.lastName[0]}</AvatarFallback>
                           </Avatar>
-                          <div>
+                          <div className="text-center sm:text-left">
                             <h2 className="text-2xl font-bold">{existingKyc.user.firstName} {existingKyc.user.lastName}</h2>
                             <p className="text-sm text-gray-500">Member ID: {existingKyc.user.memberId}</p>
                           </div>
                         </div>
-                        <Badge
-                            variant={existingKyc.status === 'APPROVED' ? "success" : existingKyc.status === 'REJECTED' ? "destructive" : "default"}
-                            className="text-sm px-3 py-1"
-                        >
-                          {existingKyc.status}
-                        </Badge>
                       </div>
 
                       <div>
                         <h3 className="text-lg font-semibold mb-4">Personal Information</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {renderInfoItem(<Mail className="w-5 h-5 text-blue-500" />, "Email", existingKyc.user.email)}
                           {renderInfoItem(<Hash className="w-5 h-5 text-green-500" />, "NRC/Passport", existingKyc.user.nrcPassportNumber)}
                           {renderInfoItem(<Phone className="w-5 h-5 text-indigo-500" />, "Contact", existingKyc.user.primaryContact)}
@@ -358,7 +353,7 @@ function Data() {
 
                       <div>
                         <h3 className="text-lg font-semibold mb-4">Employment Details</h3>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                           {renderInfoItem(<Briefcase className="w-5 h-5 text-gray-500" />, "Employment Status", existingKyc.employmentStatus)}
                           {renderInfoItem(<DollarSign className="w-5 h-5 text-emerald-500" />, "Annual Income", `ZMK ${existingKyc.annualIncome.toLocaleString()}`)}
                           {existingKyc.employerName && renderInfoItem(<User className="w-5 h-5 text-cyan-500" />, "Employer Name", existingKyc.employerName)}
@@ -370,51 +365,42 @@ function Data() {
 
                       <div>
                         <h3 className="text-lg font-semibold mb-4">Documents</h3>
-                        <div className="space-y-4">
+                        <div className="space-y-6">
                           <div>
                             <p className="text-sm font-medium text-gray-500 mb-2">ID Document</p>
-                            <div className="relative aspect-video rounded-lg overflow-hidden">
+                            <div className="relative w-full max-w-md mx-auto aspect-video rounded-lg overflow-hidden">
                               <img
                                   src={existingKyc.idImage}
                                   alt="ID Document"
-                                  className="absolute inset-0 w-full h-full object-cover"
+                                  className="absolute inset-0 w-full h-full object-contain bg-gray-100"
                               />
                             </div>
                           </div>
-                          <div>
-                            <p className="text-sm font-medium text-gray-500 mb-2">Payslips</p>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                              {existingKyc.payslips.map((url, index) => (
-                                  renderDocumentLink(url, `Payslip ${index + 1}`)
-                              ))}
+                          <div className="space-y-4">
+                            <div>
+                              <p className="text-sm font-medium text-gray-500 mb-2">Payslips</p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {existingKyc.payslips.map((url, index) => (
+                                    renderDocumentLink(url, `Payslip ${index + 1}`)
+                                ))}
+                              </div>
                             </div>
-                          </div>
-                          <div>
-                            <p className="text-sm font-medium text-gray-500 mb-2">Bank Statements</p>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                              {existingKyc.bankStatements.map((url, index) => (
-                                  renderDocumentLink(url, `Bank Statement ${index + 1}`)
-                              ))}
+                            <div>
+                              <p className="text-sm font-medium text-gray-500 mb-2">Bank Statements</p>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {existingKyc.bankStatements.map((url, index) => (
+                                    renderDocumentLink(url, `Bank Statement ${index + 1}`)
+                                ))}
+                              </div>
                             </div>
                           </div>
                         </div>
                       </div>
-
-                      {existingKyc.status === 'REJECTED' && (
-                          <div className="mt-6">
-                            <Button
-                                onClick={() => setExistingKyc(null)}
-                                className="w-full"
-                            >
-                              Submit New KYC Application
-                            </Button>
-                          </div>
-                      )}
                     </CardContent>
                   </Card>
               ) : (
                   <Card>
-                    <CardContent className="p-6">
+                    <CardContent className="p-4 sm:p-6">
                       <div className="text-center">
                         <h3 className="text-lg font-semibold mb-2">No KYC Application Found</h3>
                         <p className="text-gray-500 mb-4">Please submit a new KYC application to proceed.</p>
@@ -426,15 +412,15 @@ function Data() {
 
             <TabsContent value="new">
               <Card>
-                <CardContent className="p-6">
+                <CardContent className="p-4 sm:p-6">
                   {existingKyc && existingKyc.status !== 'REJECTED' ? (
-                      <div className="text-center p-6">
+                      <div className="text-center p-4 sm:p-6">
                         <h3 className="text-lg font-semibold mb-2">KYC Already Submitted</h3>
                         <p className="text-gray-500">You already have an active KYC application.</p>
                       </div>
                   ) : (
                       <>
-                        <h2 className="text-2xl font-bold mb-6">New KYC Application</h2>
+                        <h2 className="text-xl sm:text-2xl font-bold mb-6">New KYC Application</h2>
                         <div className="mb-8">
                           <div className="flex justify-between">
                             {steps.map((step, index) => (
@@ -445,7 +431,7 @@ function Data() {
                                   )}>
                                     {index + 1}
                                   </div>
-                                  <span className="text-xs mt-1">{step.title}</span>
+                                  <span className="text-xs mt-1 text-center">{step.title}</span>
                                 </div>
                             ))}
                           </div>
@@ -457,7 +443,7 @@ function Data() {
                           </div>
                         </div>
                         <Form {...form}>
-                          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+                          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                             {currentFields.includes("idType") && (
                                 <FormField
                                     control={form.control}
@@ -578,11 +564,25 @@ function Data() {
                                     name="employmentDuration"
                                     render={({ field }) => (
                                         <FormItem>
-                                          <FormLabel>Employment Duration</FormLabel>
-                                          <FormControl>
-                                            <Input placeholder="e.g., 2 years" {...field} />
-                                          </FormControl>
-                                          <FormMessage />
+                                            <FormLabel>Employment Duration</FormLabel>
+                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                    <FormControl>
+                                                    <SelectTrigger>
+                                                            <SelectValue placeholder="Select duration" />
+                                                        </SelectTrigger>
+                                                </FormControl>
+                                                        <SelectContent>
+                                                            <SelectItem value="0-1">Less than 1 year</SelectItem>
+                                                            <SelectItem value="1-2">1-2 years</SelectItem>
+                                                            <SelectItem value="2-5">2-5 years</SelectItem>
+                                                            <SelectItem value="5-10">5-10 years</SelectItem>
+                                                            <SelectItem value="10+">More than 10 years</SelectItem>
+                                                        </SelectContent>
+                                                    </Select>
+                                            <FormDescription>
+                                                How long have you been with your current employer?
+                                            </FormDescription>
+                                            <FormMessage />
                                         </FormItem>
                                     )}
                                 />
@@ -695,22 +695,65 @@ function Data() {
                                     )}
                                 />
                             )}
-                            <div className="flex justify-between mt-8">
+                            {currentFields.includes("startDate") && (
+                                <FormField
+                                    control={form.control}
+                                    name="startDate"
+                                    render={({ field }) => (
+                                        <FormItem className="flex flex-col">
+                                            <FormLabel>Start Date</FormLabel>
+                                            <Popover>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button
+                                                            variant={"outline"}
+                                                            className={cn(
+                                                                "w-full pl-3 text-left font-normal",
+                                                                !field.value && "text-muted-foreground"
+                                                            )}
+                                                        >
+                                                            {field.value ? format(new Date(field.value), "PPP") : <span>Pick a date</span>}
+                                                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-auto p-0" align="start">
+                                                    <Calendar
+                                                        mode="single"
+                                                        selected={field.value ? new Date(field.value) : undefined}
+                                                        onSelect={field.onChange}
+                                                        disabled={(date) =>
+                                                            date > new Date() || date < new Date("1900-01-01")
+                                                        }
+                                                        initialFocus
+                                                    />
+                                                </PopoverContent>
+                                            </Popover>
+                                            <FormDescription>
+                                                When did you start your current employment?
+                                            </FormDescription>
+                                            <FormMessage />
+                                        </FormItem>
+                                    )}
+                                />
+                            )}
+                            <div className="flex flex-col sm:flex-row justify-between gap-4 mt-8">
                               <Button
                                   type="button"
                                   onClick={prevStep}
                                   disabled={currentStep === 0}
                                   variant="outline"
+                                  className="w-full sm:w-auto"
                               >
                                 <ArrowLeftIcon className="mr-2 h-4 w-4" /> Previous
                               </Button>
                               {currentStep === steps.length - 1 ? (
                                   <Button
                                       type="submit"
-                                      className="w-full"
-                                      disabled={submitKycMutation.isLoading}
+                                      className="w-full sm:w-auto"
+                                      disabled={submitKycMutation.isPending}
                                   >
-                                    {submitKycMutation.isLoading ? (
+                                    {submitKycMutation.isPending ? (
                                         <>
                                           <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                           Submitting...
@@ -720,7 +763,7 @@ function Data() {
                                     )}
                                   </Button>
                               ) : (
-                                  <Button type="button" onClick={nextStep}>
+                                  <Button type="button" onClick={nextStep} className="w-full sm:w-auto">
                                     Next <ArrowRightIcon className="ml-2 h-4 w-4" />
                                   </Button>
                               )}

@@ -241,7 +241,7 @@ export default function ImprovedLoanDashboard() {
             {/* <Contributions /> */}
           
         </div>
-        <BottomNavigation/>
+       
       </main>
     </div>
       </QueryClientProvider>

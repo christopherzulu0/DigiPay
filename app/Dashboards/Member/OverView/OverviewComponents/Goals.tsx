@@ -24,20 +24,22 @@ export default function Goals() {
   }, [])
 
   return (
-    <Card className="w-full mt-7">
-      <CardHeader className="p-4">
-        <CardTitle className="text-lg">Financial Goals</CardTitle>
-        <CardDescription className="text-sm">Track your progress towards your goals</CardDescription>
+    <Card className="w-full mt-4 sm:mt-7 overflow-hidden">
+      <CardHeader className="p-3 sm:p-4">
+        <CardTitle className="text-base sm:text-lg truncate">Financial Goals</CardTitle>
+        <CardDescription className="text-xs sm:text-sm">Track your progress towards your goals</CardDescription>
       </CardHeader>
-      <CardContent className="p-4">
-        <div className="space-y-3">
+      <CardContent className="p-3 sm:p-4">
+        <div className="space-y-2 sm:space-y-3">
           {mockGoals.map((goal) => (
-            <div key={goal.id}>
-              <div className="flex justify-between mb-1">
-                <span className="text-xs font-medium">{goal.category}</span>
-                <span className="text-xs font-medium">ZMW {goal.progress} / ZMW {goal.targetAmount}</span>
+            <div key={goal.id} className="w-full">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-1 sm:mb-2 space-y-1 sm:space-y-0">
+                <span className="text-xs sm:text-sm font-medium truncate">{goal.category}</span>
+                <span className="text-xs sm:text-sm font-medium whitespace-nowrap">
+                  ZMW {goal.progress.toLocaleString()} / ZMW {goal.targetAmount.toLocaleString()}
+                </span>
               </div>
-              <Progress value={(goal.progress / goal.targetAmount) * 100} className="h-2" />
+              <Progress value={(goal.progress / goal.targetAmount) * 100} className="h-1.5 sm:h-2" />
             </div>
           ))}
         </div>

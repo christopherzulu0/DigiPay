@@ -28,7 +28,13 @@ export default function BottomNavigation(){
 
     return(
         <>
-            <div className="fixed bottom-0 left-0 z-50 grid w-full h-16 grid-cols-1 px-8 bg-white border-t border-gray-200 md:grid-cols-3 dark:bg-gray-700 dark:border-gray-600">
+            {isDropdownOpen && (
+                <div 
+                    className="fixed inset-0 bg-black/50 z-[55]" 
+                    onClick={() => setIsDropdownOpen(false)}
+                />
+            )}
+            <div className="fixed bottom-0 left-0 z-[60] grid w-full h-16 grid-cols-1 px-8 bg-white border-t border-gray-200 md:grid-cols-3 dark:bg-gray-700 dark:border-gray-600">
                 <div className="items-center justify-center hidden text-gray-500 dark:text-gray-400 me-auto md:flex">
                     <svg
                         className="w-3 h-3 me-2"
@@ -64,46 +70,43 @@ export default function BottomNavigation(){
                             </div>
                         </div>
                     ))}
-                    <div className="relative group">
+                    <div className="relative">
                         <button
                             id="moreOptionsDropdownButton"
                             onClick={toggleDropdown}
                             type="button"
-                            className="p-2.5 bg-gray-100 group rounded-full hover:bg-gray-200 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-800 dark:bg-gray-600 dark:hover:bg-gray-800"
+                            className="p-2.5 bg-gray-100 rounded-full hover:bg-gray-200 focus:outline-none focus:ring-4 focus:ring-gray-200 dark:focus:ring-gray-800 dark:bg-gray-600 dark:hover:bg-gray-800"
                         >
                             <MoreHorizontal
-                                className="w-4 h-4 text-gray-500 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white"
+                                className="w-4 h-4 text-gray-500 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white"
                                 aria-hidden="true"
                             />
                             <span className="sr-only">Show options</span>
                         </button>
-                        <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 hidden group-hover:block">
-                            <div className="bg-gray-800 text-white text-xs rounded py-1 px-2 whitespace-nowrap">
-                                More options
+                        {isDropdownOpen && (
+                            <div
+                                id="moreOptionsDropdown"
+                                className="fixed bottom-[4.5rem] right-8 bg-white divide-y divide-gray-100 rounded-lg shadow-lg w-44 dark:bg-gray-700 dark:divide-gray-600 z-[70]"
+                            >
+                                <ul
+                                    className="py-2 text-sm text-gray-700 dark:text-gray-200"
+                                    aria-labelledby="moreOptionsDropdownButton"
+                                >
+                                    {dropdownItems.map((item, index) => (
+                                        <li key={index}>
+                                            <a
+                                                href={item.url}
+                                                className="flex items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+                                                onClick={() => setIsDropdownOpen(false)}
+                                            >
+                                                <item.icon className="w-4 h-4 mr-2" />
+                                                {item.name}
+                                            </a>
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
-                        </div>
-                    </div>
-                    <div
-                        id="moreOptionsDropdown"
-                        className={`z-10 ${isDropdownOpen ? 'block' : 'hidden'} absolute bottom-16 right-8 bg-white divide-y divide-gray-100 rounded-lg shadow w-44 dark:bg-gray-700 dark:divide-gray-600`}
-                    >
-                        <ul
-                            className="py-2 text-sm text-gray-700 dark:text-gray-200"
-                            aria-labelledby="moreOptionsDropdownButton"
-                        >
-                            
-                            {dropdownItems.map((item, index) => (
-                                <li key={index}>
-                                    <a
-                                        href={item.url}
-                                        className="flex items-center px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
-                                    >
-                                        <item.icon className="w-4 h-4 mr-2" />
-                                        {item.name}
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
+                        )}
                     </div>
                 </div>
                 <div className="items-center justify-center hidden ms-auto md:flex">

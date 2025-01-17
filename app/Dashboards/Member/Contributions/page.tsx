@@ -843,7 +843,7 @@ function Contributed() {
           </Dialog>
         </div>
         </div>
-      <BottomNavigation/>
+     
         </main>
         </div>
      

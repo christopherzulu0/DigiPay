@@ -49,9 +49,9 @@ const navItems: NavItem[] = [
     href: "/loans", 
     icon: CreditCardIcon,
     submenu: [
-      { title: "Active Loans", href: "/loans/active", icon: CreditCardIcon, badge: "5" },
-      { title: "Loan Requests", href: "/loans/requests", icon: CreditCardIcon, badge: "3" },
-      { title: "Loan History", href: "/loans/history", icon: CreditCardIcon },
+      // { title: "Active Loans", href: "/loans/active", icon: CreditCardIcon, badge: "5" },
+      // { title: "Loan Requests", href: "/loans/requests", icon: CreditCardIcon, badge: "3" },
+      // { title: "Loan History", href: "/loans/history", icon: CreditCardIcon },
     ]
   },
   { 

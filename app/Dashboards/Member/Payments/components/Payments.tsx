@@ -563,7 +563,7 @@ export default function Payments() {
             </CardFooter>
           </Card>
         </div>
-        <BottomNavigation/>
+       
       </main>
     </div>
     <Dialog open={showScheduleDialog} onOpenChange={setShowScheduleDialog}>

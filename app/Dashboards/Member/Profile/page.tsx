@@ -253,214 +253,210 @@ function ProfileDashboardContent() {
 
   return (
     <>
-    <div className='flex h-screen mb-40'>
-      {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
-      <main className="flex-1 p-8  dark:bg-gray-900">
-        <div className="max-w-4xl mx-auto ">
+      <div className='flex flex-col min-h-screen px-4 sm:px-6 lg:px-8 pb-20'>
+        <main className="w-full max-w-4xl mx-auto py-6 space-y-6">
+          <Tabs defaultValue="profile" className="w-full">
+            <TabsList className="grid w-full grid-cols-3 mb-4">
+              <TabsTrigger value="profile">Profile</TabsTrigger>
+              <TabsTrigger value="transactions">Transactions</TabsTrigger>
+              <TabsTrigger value="security">Security</TabsTrigger>
+            </TabsList>
+            <TabsContent value="profile">
+              <Card>
+                <CardHeader className="p-4 sm:p-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <CardTitle className="text-xl sm:text-2xl">Profile Information</CardTitle>
+                    <Button variant="outline" onClick={() => {
+                      if (isEditing) {
+                        form.reset();
+                      }
+                      setIsEditing(!isEditing);
+                    }}>
+                      {isEditing ? 'Cancel' : 'Edit Profile'}
+                    </Button>
+                  </div>
+                </CardHeader>
+                <form onSubmit={form.handleSubmit(onSubmit)}>
+                  <CardContent className="p-4 sm:p-6">
+                    <div className="grid gap-6 sm:grid-cols-2">
+                      <div className="flex flex-col items-center space-y-2 sm:col-span-2">
+                        <Avatar className="h-24 w-24">
+                          <AvatarImage src={avatar} alt="Profile picture" />
+                          <AvatarFallback>{userInitials}</AvatarFallback>
+                        </Avatar>
+                      </div>
 
-        
-    <Tabs defaultValue="profile" className="w-full">
-      <TabsList className="grid w-full grid-cols-3">
-        <TabsTrigger value="profile">Profile</TabsTrigger>
-        <TabsTrigger value="transactions">Transactions</TabsTrigger>
-        <TabsTrigger value="security">Security</TabsTrigger>
-      </TabsList>
-      <TabsContent value="profile">
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-2xl">Profile Information</CardTitle>
-              <Button variant="outline" onClick={() => {
-                if (isEditing) {
-                  form.reset();
-                }
-                setIsEditing(!isEditing);
-              }}>
-                {isEditing ? 'Cancel' : 'Edit Profile'}
-              </Button>
-            </div>
-          </CardHeader>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <CardContent>
-              <div className="grid gap-6 sm:grid-cols-2">
-                <div className="flex flex-col items-center space-y-2 sm:col-span-2">
-                  <Avatar className="h-24 w-24">
-                    <AvatarImage src={avatar} alt="Profile picture" />
-                    <AvatarFallback>{userInitials}</AvatarFallback>
-                  </Avatar>
-                </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="firstName">First Name</Label>
+                        <Input
+                          {...form.register("firstName")}
+                          readOnly={!isEditing}
+                          className={cn(form.formState.errors.firstName && "border-red-500")}
+                        />
+                        {form.formState.errors.firstName && (
+                          <p className="text-sm text-red-500">{form.formState.errors.firstName.message}</p>
+                        )}
+                      </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="firstName">First Name</Label>
-                  <Input
-                    {...form.register("firstName")}
-                    readOnly={!isEditing}
-                    className={cn(form.formState.errors.firstName && "border-red-500")}
-                  />
-                  {form.formState.errors.firstName && (
-                    <p className="text-sm text-red-500">{form.formState.errors.firstName.message}</p>
-                  )}
-                </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="lastName">Last Name</Label>
+                        <Input
+                          {...form.register("lastName")}
+                          readOnly={!isEditing}
+                          className={cn(form.formState.errors.lastName && "border-red-500")}
+                        />
+                        {form.formState.errors.lastName && (
+                          <p className="text-sm text-red-500">{form.formState.errors.lastName.message}</p>
+                        )}
+                      </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="lastName">Last Name</Label>
-                  <Input
-                    {...form.register("lastName")}
-                    readOnly={!isEditing}
-                    className={cn(form.formState.errors.lastName && "border-red-500")}
-                  />
-                  {form.formState.errors.lastName && (
-                    <p className="text-sm text-red-500">{form.formState.errors.lastName.message}</p>
-                  )}
-                </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="email">Email</Label>
+                        <Input
+                          {...form.register("email")}
+                          type="email"
+                          readOnly={!isEditing}
+                          className={cn(form.formState.errors.email && "border-red-500")}
+                        />
+                        {form.formState.errors.email && (
+                          <p className="text-sm text-red-500">{form.formState.errors.email.message}</p>
+                        )}
+                      </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    {...form.register("email")}
-                    type="email"
-                    readOnly={!isEditing}
-                    className={cn(form.formState.errors.email && "border-red-500")}
-                  />
-                  {form.formState.errors.email && (
-                    <p className="text-sm text-red-500">{form.formState.errors.email.message}</p>
-                  )}
-                </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="primaryContact">Phone</Label>
+                        <Input
+                          {...form.register("primaryContact")}
+                          readOnly={!isEditing}
+                          className={cn(form.formState.errors.primaryContact && "border-red-500")}
+                        />
+                        {form.formState.errors.primaryContact && (
+                          <p className="text-sm text-red-500">{form.formState.errors.primaryContact.message}</p>
+                        )}
+                      </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="primaryContact">Phone</Label>
-                  <Input
-                    {...form.register("primaryContact")}
-                    readOnly={!isEditing}
-                    className={cn(form.formState.errors.primaryContact && "border-red-500")}
-                  />
-                  {form.formState.errors.primaryContact && (
-                    <p className="text-sm text-red-500">{form.formState.errors.primaryContact.message}</p>
-                  )}
-                </div>
+                      <div className="space-y-2 sm:col-span-2">
+                        <Label htmlFor="residentialAddress">Address</Label>
+                        <Textarea
+                          {...form.register("residentialAddress")}
+                          readOnly={!isEditing}
+                          className={cn(form.formState.errors.residentialAddress && "border-red-500")}
+                        />
+                        {form.formState.errors.residentialAddress && (
+                          <p className="text-sm text-red-500">{form.formState.errors.residentialAddress.message}</p>
+                        )}
+                      </div>
 
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="residentialAddress">Address</Label>
-                  <Textarea
-                    {...form.register("residentialAddress")}
-                    readOnly={!isEditing}
-                    className={cn(form.formState.errors.residentialAddress && "border-red-500")}
-                  />
-                  {form.formState.errors.residentialAddress && (
-                    <p className="text-sm text-red-500">{form.formState.errors.residentialAddress.message}</p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="dob">Date of Birth</Label>
-                  <Controller
-                    control={form.control}
-                    name="dob"
-                    render={({ field }) => (
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <Button
-                            variant={"outline"}
-                            className={cn(
-                              "w-full justify-start text-left font-normal",
-                              !field.value && "text-muted-foreground"
-                            )}
-                            disabled={!isEditing}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                          </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                          <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={field.onChange}
-                            disabled={(date) =>
-                              date > new Date() || date < new Date("1900-01-01")
-                            }
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <div className="space-y-2">
+                        <Label htmlFor="dob">Date of Birth</Label>
+                        <Controller
+                          control={form.control}
+                          name="dob"
+                          render={({ field }) => (
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <Button
+                                  variant={"outline"}
+                                  className={cn(
+                                    "w-full justify-start text-left font-normal",
+                                    !field.value && "text-muted-foreground"
+                                  )}
+                                  disabled={!isEditing}
+                                >
+                                  <CalendarIcon className="mr-2 h-4 w-4" />
+                                  {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                </Button>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-auto p-0">
+                                <Calendar
+                                  mode="single"
+                                  selected={field.value}
+                                  onSelect={field.onChange}
+                                  disabled={(date) =>
+                                    date > new Date() || date < new Date("1900-01-01")
+                                  }
+                                  initialFocus
+                                />
+                              </PopoverContent>
+                            </Popover>
+                          )}
+                        />
+                        {form.formState.errors.dob && (
+                          <p className="text-sm text-red-500">{form.formState.errors.dob.message}</p>
+                        )}
+                      </div>
+                    </div>
+                  </CardContent>
+                  <CardFooter className="flex justify-end p-4 sm:p-6">
+                    {isEditing && (
+                      <Button
+                        type="submit"
+                        disabled={updateProfileMutation.isPending}
+                      >
+                        {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
+                      </Button>
                     )}
-                  />
-                  {form.formState.errors.dob && (
-                    <p className="text-sm text-red-500">{form.formState.errors.dob.message}</p>
-                  )}
-                </div>
-              </div>
-            </CardContent>
-            <CardFooter className="flex justify-end">
-              {isEditing && (
-                <Button
-                  type="submit"
-                  disabled={updateProfileMutation.isPending}
-                >
-                  {updateProfileMutation.isPending ? "Saving..." : "Save Changes"}
-                </Button>
-              )}
-            </CardFooter>
-          </form>
-        </Card>
-      </TabsContent>
-      <TabsContent value="transactions">
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent Transactions</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Transaction Type</TableHead>
-                  <TableHead>Reference Number</TableHead>
-                  <TableHead>Amount</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {transactions?.map((transaction) => (
-                  <TableRow key={transaction.id}>
-                    <TableCell>
-                      {transaction.transactionDate ? format(new Date(transaction.transactionDate), 'MMM dd, yyyy') : 'N/A'}
-                    </TableCell>
-                    <TableCell>{transaction.transactionType?.name || 'N/A'}</TableCell>
-                    <TableCell>{transaction.referenceNumber || 'N/A'}</TableCell>
-                    <TableCell className={transaction.amount > 0 ? "text-green-600" : "text-red-600"}>
-                      ZMW {transaction.amount ? Math.abs(transaction.amount).toFixed(2) : '0.00'}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </TabsContent>
-      <TabsContent value="security">
-        <Card>
-          <CardHeader>
-            <CardTitle>Security Settings</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <Label htmlFor="two-factor">Two-Factor Authentication</Label>
-                  <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
-                </div>
-                <Switch id="two-factor" />
-              </div>
-              <Button variant="outline">Change Password</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </TabsContent>
-    </Tabs>
-    </div>
-    <BottomNavigation/>
+                  </CardFooter>
+                </form>
+              </Card>
+            </TabsContent>
+            <TabsContent value="transactions">
+              <Card>
+                <CardHeader className="p-4 sm:p-6">
+                  <CardTitle className="text-xl sm:text-2xl">Recent Transactions</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 sm:p-6 overflow-x-auto">
+                  <div className="min-w-[600px]">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Transaction Type</TableHead>
+                          <TableHead>Reference Number</TableHead>
+                          <TableHead>Amount</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {transactions?.map((transaction) => (
+                          <TableRow key={transaction.id}>
+                            <TableCell>
+                              {transaction.transactionDate ? format(new Date(transaction.transactionDate), 'MMM dd, yyyy') : 'N/A'}
+                            </TableCell>
+                            <TableCell>{transaction.transactionType?.name || 'N/A'}</TableCell>
+                            <TableCell>{transaction.referenceNumber || 'N/A'}</TableCell>
+                            <TableCell className={transaction.amount > 0 ? "text-green-600" : "text-red-600"}>
+                              ZMW {transaction.amount ? Math.abs(transaction.amount).toFixed(2) : '0.00'}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+            <TabsContent value="security">
+              <Card>
+                <CardHeader className="p-4 sm:p-6">
+                  <CardTitle className="text-xl sm:text-2xl">Security Settings</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 sm:p-6">
+                  <div className="space-y-4">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div>
+                        <Label htmlFor="two-factor">Two-Factor Authentication</Label>
+                        <p className="text-sm text-muted-foreground">Add an extra layer of security to your account</p>
+                      </div>
+                      <Switch id="two-factor" />
+                    </div>
+                    <Button variant="outline">Change Password</Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
         </main>
-        </div>
+      </div>
     </>
   );
 }

@@ -461,9 +461,9 @@ function Loan() {
   return (
       <>
        
-          <Card className="w-full mb-10">
-            <CardHeader>
-              <CardTitle className="text-2xl font-bold">Payment Schedule</CardTitle>
+          <Card className="w-full mb-6">
+            <CardHeader className="flex flex-col space-y-1.5 p-4 sm:p-6">
+              <CardTitle className="text-xl sm:text-2xl font-bold">Payment Schedule</CardTitle>
               <CardDescription>Manage and track your upcoming loan payments</CardDescription>
             </CardHeader>
             <CardContent>
@@ -474,7 +474,7 @@ function Loan() {
                 </TabsList>
                 <TabsContent value="table" className="space-y-4">
                   <div className="flex items-center justify-between">
-                    <div className="flex flex-1 items-center space-x-2">
+                    <div className="flex flex-1 items-center space-x-2 flex-wrap gap-2">
                       <Input
                           placeholder="Filter loans..."
                           value={(table.getColumn("loanName")?.getFilterValue() as string) ?? ""}
@@ -511,10 +511,10 @@ function Loan() {
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </div>
-                    <div className="flex items-center space-x-2">
-                      <Button variant="outline" onClick={handleBulkPayment}>
+                    <div className="flex items-center space-x-2 flex-wrap gap-2 mt-2 sm:mt-0">
+                      {/* <Button variant="outline" onClick={handleBulkPayment}>
                         Pay Selected
-                      </Button>
+                      </Button> */}
                       <Button variant="outline" onClick={() => setIsReminderDialogOpen(true)}>
                         Set Reminders
                       </Button>
@@ -584,7 +584,7 @@ function Loan() {
                 </TabsContent>
               </Tabs>
             </CardContent>
-            <CardFooter className="flex justify-between">
+            <CardFooter className="flex flex-col sm:flex-row justify-between gap-2 p-4 sm:p-6">
               <Button variant="outline" onClick={() => {
                 const headers = [
                   'Loan Name',
@@ -625,7 +625,7 @@ function Loan() {
             </CardFooter>
           </Card>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 mb-5">
+          <div className="grid gap-4 sm:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6">
             {loans?.map((loan) => (
                 <Card key={loan.id} className="relative overflow-hidden">
                   <CardHeader className="pb-2">
@@ -712,52 +712,56 @@ function Loan() {
             ))}
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2  ">
-            <Card  className='mb-20'>
-              <CardHeader>
-                <CardTitle>Loan Comparison</CardTitle>
+          <div className="grid gap-4 sm:gap-6 grid-cols-1 md:grid-cols-2 mb-20">
+            <Card className="w-full">
+              <CardHeader className="p-4 sm:p-6">
+                <CardTitle className="text-lg sm:text-xl">Loan Comparison</CardTitle>
                 <CardDescription>Compare your current loans</CardDescription>
               </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <BarChart data={loanComparison}>
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
-                    <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
-                    <RechartsTooltip />
-                    <Bar yAxisId="left" dataKey="amount" fill="#8884d8" name="Loan Amount" />
-                    <Bar yAxisId="right" dataKey="interestRate" fill="#82ca9d" name="Interest Rate (%)" />
-                  </BarChart>
-                </ResponsiveContainer>
+              <CardContent className="p-4 sm:p-6">
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={loanComparison}>
+                      <CartesianGrid strokeDasharray="3 3" />
+                      <XAxis dataKey="name" />
+                      <YAxis yAxisId="left" orientation="left" stroke="#8884d8" />
+                      <YAxis yAxisId="right" orientation="right" stroke="#82ca9d" />
+                      <RechartsTooltip />
+                      <Bar yAxisId="left" dataKey="amount" fill="#8884d8" name="Loan Amount" />
+                      <Bar yAxisId="right" dataKey="interestRate" fill="#82ca9d" name="Interest Rate (%)" />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
               </CardContent>
             </Card>
 
-            <Card className='mb-20'>
-              <CardHeader>
-                <CardTitle>Loan Distribution</CardTitle>
+            <Card className="w-full">
+              <CardHeader className="p-4 sm:p-6">
+                <CardTitle className="text-lg sm:text-xl">Loan Distribution</CardTitle>
                 <CardDescription>Breakdown of your loans by amount</CardDescription>
               </CardHeader>
-              <CardContent>
-                <ResponsiveContainer width="100%" height={300}>
-                  <PieChart>
-                    <Pie
-                        data={loanDistribution}
-                        cx="50%"
-                        cy="50%"
-                        labelLine={false}
-                        outerRadius={80}
-                        fill="#8884d8"
-                        dataKey="value"
-                    >
-                      {loanDistribution.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <RechartsTooltip />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="mt-4 grid grid-cols-2 gap-2">
+              <CardContent className="p-4 sm:p-6">
+                <div className="h-[300px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                          data={loanDistribution}
+                          cx="50%"
+                          cy="50%"
+                          labelLine={false}
+                          outerRadius={80}
+                          fill="#8884d8"
+                          dataKey="value"
+                      >
+                        {loanDistribution.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                        ))}
+                      </Pie>
+                      <RechartsTooltip />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+                <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {loanDistribution.map((entry, index) => (
                       <div key={entry.name} className="flex items-center">
                         <div className="w-3 h-3 mr-2" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
@@ -857,7 +861,7 @@ function Loan() {
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        <BottomNavigation/>
+       
       </>
   )
 }
@@ -867,12 +871,11 @@ export default function Loans() {
   return (
    <>
     <QueryClientProvider client={queryClient}>
-    <div className='flex h-screen mt-5 overflow-none'>
-    <div className="max-w-5xl mx-auto ">
-      <Loan />
+      <div className='flex flex-col min-h-screen px-4 sm:px-6 lg:px-8'>
+        <div className="w-full max-w-7xl mx-auto space-y-6 py-6">
+          <Loan />
+        </div>
       </div>
-      </div>
-  
     </QueryClientProvider>
    </>
   )

@@ -11,7 +11,7 @@ export default function page() {
         
     <Dependents/>
     </div>
-    <BottomNavigation/>
+   
        
         </div>
     

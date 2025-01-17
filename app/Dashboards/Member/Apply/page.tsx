@@ -12,7 +12,6 @@ export default function page() {
 
     <LoanApply/>
     </div>
-    <BottomNavigation/>
         </main>
        
     </>
