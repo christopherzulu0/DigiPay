@@ -1,11 +1,40 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useUser, useClerk } from '@clerk/nextjs';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { Briefcase, CreditCard, DollarSign, HelpCircle, Home, Moon, Plus, Settings, Sun, User, Users, Bell, LogOut, ChevronRight, ChevronLeft, Search, Calendar, MessageCircle, Star, Globe, Loader2, HandCoins, UserPen, Link, NotebookTabs } from 'lucide-react';
+import { 
+  Briefcase, 
+  CreditCard, 
+  DollarSign, 
+  HelpCircle, 
+  Home, 
+  Moon, 
+  Plus, 
+  Settings, 
+  Sun, 
+  User, 
+  Users, 
+  Bell, 
+  LogOut, 
+  ChevronRight, 
+  ChevronLeft, 
+  Search, 
+  Calendar, 
+  MessageCircle, 
+  Star, 
+  Globe, 
+  Loader2, 
+  HandCoins, 
+  UserPen, 
+  Link as LucideLink, 
+  NotebookTabs 
+} from 'lucide-react';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
@@ -15,7 +44,6 @@ import { Input } from '@/components/ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar as CalendarComponent } from '@/components/ui/calendar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useUser, useClerk } from '@clerk/nextjs'; // Replace NextAuth with Clerk
 
 interface SidebarProps {
   activeTab: string;
@@ -34,6 +62,8 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
   const [selectedDate, setSelectedDate] = useState<Date | undefined>(new Date());
   const [language, setLanguage] = useState('en');
   const [isLoading, setIsLoading] = useState(false);
+
+  const pathname = usePathname()
 
   useEffect(() => {
     const fetchUserDetails = async () => {
@@ -59,18 +89,21 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
     }
   }, [darkMode]);
 
-  const sidebarItems = [
-    { name: 'Overview', icon: Home, tab: 'overview' },
-    { name: 'My Loans', icon: CreditCard, tab: 'loans' },
-    { name: 'Payments', icon: DollarSign, tab: 'payments' },
-    { name: 'Apply for Loan', icon: Plus, tab: 'apply' },
-    { name: 'Profile', icon: UserPen, tab: 'profile' },
-    { name: 'Contributions', icon: HandCoins, tab: 'contributions' },
-    { name: 'Kyc', icon: NotebookTabs, tab: 'kyc' },
-    { name: 'Dependents', icon: Users, tab: 'dependents' },
-    { name: 'Linked Accounts', icon: Link, tab: 'accounts' },
-    { name: 'Credit Rating', icon: CreditCard, tab: 'credit' },
-  ];
+  const mainItems = [
+    { name: 'Overview', icon: Home, url: '/Dashboards/Member' },
+    { name: 'My Loans', icon: CreditCard, url: '/Dashboards/Member/Loans' },
+    { name: 'Payments', icon: DollarSign, url: '/Dashboards/Member/Payments' },
+    { name: 'Apply for Loan', icon: Plus, url: '/Dashboards/Member/Apply' },
+  ]
+
+  const additionalItems = [
+    { name: 'Profile', icon: UserPen, url: '/Dashboards/Member/Profile' },
+    { name: 'Contributions', icon: HandCoins, url: '/Dashboards/Member/Contributions' },
+    { name: 'Kyc', icon: NotebookTabs, url: '/Dashboards/Member/Kyc' },
+    { name: 'Dependents', icon: Users, url: '/Dashboards/Member/Dependents' },
+    { name: 'Linked Accounts', icon: LucideLink, url: '/Dashboards/Member/Accounts' },
+    { name: 'Credit Rating', icon: CreditCard, url: '/Dashboards/Member/Rating' },
+  ]
 
   const quickActions = [
     { name: 'Make a Payment', icon: DollarSign, action: () => console.log('Make a Payment') },
@@ -133,7 +166,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
                     <Badge
                       variant={
                         userDetails.status === 'APPROVED' ? 'success' :
-                        userDetails.status === 'PENDING' ? 'warning' : 'destructive'
+                        userDetails.status === 'PENDING' ? 'default' : 'destructive'
                       }
                     >
                       {userDetails.status}
@@ -203,18 +236,42 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
 
       <ScrollArea className="flex-grow">
         <nav className="space-y-1">
-          {sidebarItems.map((item) => (
-            <TooltipProvider key={item.tab}>
+          {mainItems.map((item) => (
+            <TooltipProvider key={item.url}>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button
-                    variant={activeTab === item.tab ? 'secondary' : 'ghost'}
-                    className={`w-full justify-start ${isCollapsed ? 'px-2' : ''}`}
-                    onClick={() => setActiveTab(item.tab)}
-                  >
-                    <item.icon className={`h-4 w-4 ${isCollapsed ? '' : 'mr-2'}`} />
-                    {!isCollapsed && item.name}
-                  </Button>
+                  <Link href={item.url}>
+                    <Button
+                      variant={pathname === item.url ? 'secondary' : 'ghost'}
+                      className={`w-full justify-start ${isCollapsed ? 'px-2' : ''}`}
+                    >
+                      <item.icon className={`h-4 w-4 ${isCollapsed ? '' : 'mr-2'}`} />
+                      {!isCollapsed && item.name}
+                    </Button>
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right">
+                  <p>{item.name}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ))}
+
+          <Separator className="my-4" />
+
+          {additionalItems.map((item) => (
+            <TooltipProvider key={item.url}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link href={item.url}>
+                    <Button
+                      variant={pathname === item.url ? 'secondary' : 'ghost'}
+                      className={`w-full justify-start ${isCollapsed ? 'px-2' : ''}`}
+                    >
+                      <item.icon className={`h-4 w-4 ${isCollapsed ? '' : 'mr-2'}`} />
+                      {!isCollapsed && item.name}
+                    </Button>
+                  </Link>
                 </TooltipTrigger>
                 <TooltipContent side="right">
                   <p>{item.name}</p>
@@ -224,7 +281,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
           ))}
         </nav>
 
-        {!isCollapsed && (
+        {/* {!isCollapsed && (
           <>
             <Separator className="my-4" />
             <div className="space-y-4">
@@ -263,10 +320,10 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
               </div>
             </div>
           </>
-        )}
+        )} */}
       </ScrollArea>
 
-      <div className="mt-auto pt-4 border-t border-gray-200 dark:border-gray-700">
+      {/* <div className="mt-auto pt-4 border-t border-gray-200 dark:border-gray-700">
         <div className={`flex items-center ${isCollapsed ? 'flex-col space-y-2' : 'justify-between'}`}>
           <TooltipProvider>
             <Tooltip>
@@ -324,7 +381,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
             </Tooltip>
           </TooltipProvider>
         </div>
-      </div>
+      </div> */}
     </aside>
   );
 }

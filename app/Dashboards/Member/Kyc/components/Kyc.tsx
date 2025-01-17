@@ -279,7 +279,7 @@ function Data() {
 
   return (
       <>
-        <div className="w-full px-4 sm:px-6 lg:px-8">
+        <div className="w-full px-4 mt-5 sm:px-6 lg:px-8">
           <Tabs defaultValue="existing" className="w-full">
             <TabsList className="grid w-full grid-cols-2 mb-6">
               <TabsTrigger value="existing">Existing KYC</TabsTrigger>

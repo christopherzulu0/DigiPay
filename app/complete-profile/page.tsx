@@ -6,8 +6,9 @@ import { useUser } from "@clerk/nextjs"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
-import { format } from "date-fns"
-import { CalendarIcon, Loader2 } from 'lucide-react'
+import { format, set } from "date-fns"
+import { CalendarIcon, Loader2, Upload } from 'lucide-react'
+import { useUploadThing } from "@/lib/uploadthing"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -62,6 +63,9 @@ export default function CompleteProfile() {
   const router = useRouter()
   const { user } = useUser()
   const [error, setError] = useState("")
+  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear())
+  const [isUploading, setIsUploading] = useState(false)
+  const { startUpload } = useUploadThing("nrcUpload")
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -103,6 +107,24 @@ export default function CompleteProfile() {
       setError(err instanceof Error ? err.message : "Something went wrong")
     }
   }
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!e.target.files?.[0]) return
+
+    setIsUploading(true)
+    try {
+      const uploadedFiles = await startUpload([e.target.files[0]])
+      if (uploadedFiles && uploadedFiles[0]) {
+        form.setValue("nrcPassportImage", uploadedFiles[0].url)
+      }
+    } catch (err) {
+      setError("Failed to upload file")
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  const years = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i)
 
   return (
     <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
@@ -181,10 +203,33 @@ export default function CompleteProfile() {
                 name="nrcPassportImage"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>NRC/Passport Image URL</FormLabel>
+                    <FormLabel>NRC/Passport Image</FormLabel>
                     <FormControl>
-                      <Input {...field} />
+                      <div className="flex flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleFileUpload}
+                            disabled={isUploading}
+                            className="flex-1"
+                          />
+                          {isUploading && <Loader2 className="h-4 w-4 animate-spin" />}
+                        </div>
+                        {field.value && (
+                          <div className="relative w-full h-32 rounded-lg overflow-hidden border">
+                            <img
+                              src={field.value}
+                              alt="NRC/Passport"
+                              className="w-full h-full object-contain"
+                            />
+                          </div>
+                        )}
+                      </div>
                     </FormControl>
+                    <FormDescription>
+                      Upload a clear image of your NRC or Passport
+                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -230,42 +275,73 @@ export default function CompleteProfile() {
                 <FormField
                   control={form.control}
                   name="dob"
-                  render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>Date of birth</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant={"outline"}
-                              className={`w-full pl-3 text-left font-normal ${
-                                !field.value && "text-muted-foreground"
-                              }`}
+                  render={({ field }) => {
+                    const currentDate = field.value || new Date();
+                    return (
+                      <FormItem className="flex flex-col">
+                        <FormLabel>Date of birth</FormLabel>
+                        <div className="grid gap-2">
+                          <div className="grid grid-cols-2 gap-2">
+                            <Select
+                              value={currentDate.getMonth().toString()}
+                              onValueChange={(month) => {
+                                const newDate = set(currentDate, { month: parseInt(month) });
+                                field.onChange(newDate);
+                              }}
                             >
-                              {field.value ? (
-                                format(field.value, "PPP")
-                              ) : (
-                                <span>Pick a date</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
+                              <SelectTrigger>
+                                <SelectValue>
+                                  {format(currentDate, "MMMM")}
+                                </SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Array.from({ length: 12 }, (_, i) => (
+                                  <SelectItem key={i} value={i.toString()}>
+                                    {format(new Date(2000, i), "MMMM")}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
+                            <Select
+                              value={currentDate.getFullYear().toString()}
+                              onValueChange={(year) => {
+                                const newDate = set(currentDate, { year: parseInt(year) });
+                                field.onChange(newDate);
+                              }}
+                            >
+                              <SelectTrigger>
+                                <SelectValue>{currentDate.getFullYear()}</SelectValue>
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Array.from(
+                                  { length: new Date().getFullYear() - 1900 + 1 },
+                                  (_, i) => new Date().getFullYear() - i
+                                ).map((year) => (
+                                  <SelectItem key={year} value={year.toString()}>
+                                    {year}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+
                           <Calendar
                             mode="single"
                             selected={field.value}
                             onSelect={field.onChange}
+                            month={currentDate}
                             disabled={(date) =>
                               date > new Date() || date < new Date("1900-01-01")
                             }
                             initialFocus
+                            showOutsideDays={false}
                           />
-                        </PopoverContent>
-                      </Popover>
-                      <FormMessage />
-                    </FormItem>
-                  )}
+                        </div>
+                        <FormMessage />
+                      </FormItem>
+                    );
+                  }}
                 />
               </div>
 

@@ -1,6 +1,7 @@
 import React from 'react'
 import BottomNavigation from '../components/BottomNavigation'
 import Dependents from './components/Dependants'
+import ContributionSummary from '../components/ContributionSummary'
 
 export default function page() {
   return (

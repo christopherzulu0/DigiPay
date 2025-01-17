@@ -29,6 +29,7 @@ import { Controller, useForm } from "react-hook-form"
 import * as z from "zod"
 import BottomNavigation from '../components/BottomNavigation'
 import { SkeletonLoader } from '@/app/components/SkeletonLoader'
+import ContributionSummary from '../components/ContributionSummary'
 
 // Create a client
 const queryClient = new QueryClient()
@@ -477,6 +478,7 @@ const fetchLoanApplications = async (userId: string): Promise<LoanApplication[]>
 export default function Profile() {
   return (
     <QueryClientProvider client={queryClient}>
+     
       <ProfileDashboardContent />
     </QueryClientProvider>
   )

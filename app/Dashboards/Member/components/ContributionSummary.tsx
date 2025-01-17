@@ -9,8 +9,16 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { format } from 'date-fns';
 import { Progress } from "@/components/ui/progress";
 
+// First, let's add type definition for contributions
+interface Contribution {
+  amount: number;
+  status: string;
+  nextPaymentAmount?: number;
+  nextPaymentDate?: string;
+}
+
 function Summary() {
-  const [contributions, setContributions] = useState([]);
+  const [contributions, setContributions] = useState<Contribution[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { toast } = useToast();
@@ -59,7 +67,9 @@ function Summary() {
     );
   }
 
-  const totalContributions = contributions.reduce((sum, contrib) => sum + contrib.amount, 0);
+  const totalContributions = contributions
+    .filter(contrib => contrib.status === 'Approved')
+    .reduce((sum, contrib) => sum + contrib.amount, 0);
   const activeContributions = contributions.filter(contrib => contrib.status === 'Approved').length;
   const nextPayment = contributions.find(contrib => contrib.status === 'Approved');
 
@@ -84,9 +94,9 @@ function Summary() {
             <CalendarIcon className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">ZMK {nextPayment.nextPaymentAmount?.toFixed(2)}</div>
+            <div className="text-2xl font-bold">ZMK {nextPayment?.nextPaymentAmount?.toFixed(2) || '0.00'}</div>
             <p className="text-xs text-muted-foreground">
-              Due on {new Date(nextPayment.nextPaymentDate).toLocaleDateString()}
+              Due on {nextPayment?.nextPaymentDate ? new Date(nextPayment.nextPaymentDate).toLocaleDateString() : 'Not scheduled'}
             </p>
           </CardContent>
         </Card>

@@ -102,6 +102,37 @@ export const ourFileRouter = {
     .onUploadComplete(async ({ metadata, file }) => {
       return { url: file.url };
     }),
+
+  nrcUpload: f({
+    image: { maxFileSize: "4MB", maxFileCount: 1 }
+  })
+    .middleware(async ({ req }) => {
+      const session = await auth();
+
+      if (!session || session.userId === null) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
+
+      let user = await prisma.user.findUnique({
+        where: {
+          clerkUserId: session?.userId
+        },
+        select: {
+          id: true,
+          role: true,
+          clerkUserId: true,
+        }
+      });
+      
+      if (!user) {
+        return NextResponse.json({ error: "User not found" }, { status: 404 });
+      }
+      
+      return { userId: user?.clerkUserId };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      return { url: file.url };
+    }),
 } satisfies FileRouter;
 
 export type OurFileRouter = typeof ourFileRouter;

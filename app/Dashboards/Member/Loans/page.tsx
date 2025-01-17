@@ -26,6 +26,7 @@ import { useUser } from '@clerk/nextjs'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/react-query'
 import BottomNavigation from '../components/BottomNavigation'
+import ContributionSummary from '../components/ContributionSummary'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
