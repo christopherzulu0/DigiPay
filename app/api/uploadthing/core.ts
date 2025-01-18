@@ -73,8 +73,8 @@ export const ourFileRouter = {
     }),
 
   kycDocuments: f({
-    image: { maxFileSize: "4MB" },
-    pdf: { maxFileSize: "8MB" }
+    image: { maxFileSize: "32MB" },
+    pdf: { maxFileSize: "32MB" }
   })
     .middleware(async ({ req }) => {
         const session = await auth();

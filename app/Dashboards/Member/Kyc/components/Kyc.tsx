@@ -597,7 +597,7 @@ function Data() {
                                           <FormControl>
                                             <Input type="number" placeholder="50000" {...field} />
                                           </FormControl>
-                                          <FormDescription>Please enter your annual income in USD.</FormDescription>
+                                          <FormDescription>Please enter your annual income in ZMW.</FormDescription>
                                           <FormMessage />
                                         </FormItem>
                                     )}
