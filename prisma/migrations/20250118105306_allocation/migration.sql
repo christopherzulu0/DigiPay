@@ -291,6 +291,7 @@ CREATE TABLE "ContributionGoal" (
 -- CreateTable
 CREATE TABLE "ContributionAllocation" (
     "id" SERIAL NOT NULL,
+    "userId" INTEGER NOT NULL,
     "contributionId" INTEGER NOT NULL,
     "month" TIMESTAMP(3) NOT NULL,
     "amount" DOUBLE PRECISION NOT NULL,
@@ -488,6 +489,9 @@ ALTER TABLE "ContributionGoal" ADD CONSTRAINT "ContributionGoal_userId_fkey" FOR
 
 -- AddForeignKey
 ALTER TABLE "ContributionAllocation" ADD CONSTRAINT "ContributionAllocation_contributionId_fkey" FOREIGN KEY ("contributionId") REFERENCES "Contribution"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ContributionAllocation" ADD CONSTRAINT "ContributionAllocation_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "Account" ADD CONSTRAINT "Account_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;

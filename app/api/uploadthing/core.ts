@@ -8,8 +8,8 @@ const f = createUploadthing();
 
 export const ourFileRouter = {
   dependentDocument: f({
-    image: { maxFileSize: "32MB" },
-    pdf: { maxFileSize: "32MB" }
+    image: { maxFileSize: "2MB",maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
         const session = await auth();
@@ -43,7 +43,8 @@ export const ourFileRouter = {
     }),
 
   kycIdImage: f({
-    image: { maxFileSize: "4MB", maxFileCount: 1 }
+    image: { maxFileSize: "2MB",maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
         const session = await auth();
@@ -73,8 +74,8 @@ export const ourFileRouter = {
     }),
 
   kycDocuments: f({
-    image: { maxFileSize: "32MB" },
-    pdf: { maxFileSize: "32MB" }
+    image: { maxFileSize: "2MB",maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
         const session = await auth();
@@ -104,8 +105,8 @@ export const ourFileRouter = {
     }),
 
   nrcUpload: f({
-    image: { maxFileSize: "4MB", maxFileCount: 1 },
-    pdf: { maxFileSize: "32MB", maxFileCount:1}
+    image: { maxFileSize: "2MB",maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
       const session = await auth();

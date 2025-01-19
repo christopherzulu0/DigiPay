@@ -44,6 +44,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { Progress } from "@/components/ui/progress"
 
 const formSchema = z.object({
   firstName: z.string().min(2, "First name must be at least 2 characters"),
@@ -65,6 +66,7 @@ export default function CompleteProfile() {
   const [error, setError] = useState("")
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear())
   const [isUploading, setIsUploading] = useState(false)
+  const [uploadProgress, setUploadProgress] = useState(0)
   const { startUpload } = useUploadThing("nrcUpload")
 
   const form = useForm<z.infer<typeof formSchema>>({
@@ -112,15 +114,33 @@ export default function CompleteProfile() {
     if (!e.target.files?.[0]) return
 
     setIsUploading(true)
+    setUploadProgress(0)
+    
+    // Simulate progress
+    const progressInterval = setInterval(() => {
+      setUploadProgress(prev => {
+        if (prev >= 95) {
+          clearInterval(progressInterval)
+          return prev
+        }
+        return prev + 5
+      })
+    }, 100)
+
     try {
       const uploadedFiles = await startUpload([e.target.files[0]])
       if (uploadedFiles && uploadedFiles[0]) {
+        setUploadProgress(100)
         form.setValue("nrcPassportImage", uploadedFiles[0].url)
       }
     } catch (err) {
       setError("Failed to upload file")
     } finally {
-      setIsUploading(false)
+      clearInterval(progressInterval)
+      setTimeout(() => {
+        setIsUploading(false)
+        setUploadProgress(0)
+      }, 500)
     }
   }
 
@@ -216,6 +236,12 @@ export default function CompleteProfile() {
                           />
                           {isUploading && <Loader2 className="h-4 w-4 animate-spin" />}
                         </div>
+                        {isUploading && (
+                          <div className="space-y-2">
+                            <Progress value={uploadProgress} className="w-full h-2" />
+                            <p className="text-sm text-muted-foreground text-center">{uploadProgress}% uploaded</p>
+                          </div>
+                        )}
                         {field.value && (
                           <div className="relative w-full h-32 rounded-lg overflow-hidden border">
                             <img

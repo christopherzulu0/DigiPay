@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
-import { format } from 'date-fns'
+import { format, set } from 'date-fns'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -353,34 +353,77 @@ function ProfileDashboardContent() {
                         <Controller
                           control={form.control}
                           name="dob"
-                          render={({ field }) => (
-                            <Popover>
-                              <PopoverTrigger asChild>
-                                <Button
-                                  variant={"outline"}
-                                  className={cn(
-                                    "w-full justify-start text-left font-normal",
-                                    !field.value && "text-muted-foreground"
-                                  )}
-                                  disabled={!isEditing}
-                                >
-                                  <CalendarIcon className="mr-2 h-4 w-4" />
-                                  {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                                </Button>
-                              </PopoverTrigger>
-                              <PopoverContent className="w-auto p-0">
-                                <Calendar
-                                  mode="single"
-                                  selected={field.value}
-                                  onSelect={field.onChange}
-                                  disabled={(date) =>
-                                    date > new Date() || date < new Date("1900-01-01")
-                                  }
-                                  initialFocus
-                                />
-                              </PopoverContent>
-                            </Popover>
-                          )}
+                          render={({ field }) => {
+                            const currentDate = field.value || new Date();
+                            return (
+                              <div className="grid gap-2">
+                                {isEditing ? (
+                                  <>
+                                    <div className="grid grid-cols-2 gap-2">
+                                      <Select
+                                        value={currentDate.getMonth().toString()}
+                                        onValueChange={(month) => {
+                                          const newDate = set(currentDate, { month: parseInt(month) });
+                                          field.onChange(newDate);
+                                        }}
+                                      >
+                                        <SelectTrigger>
+                                          <SelectValue>
+                                            {format(currentDate, "MMMM")}
+                                          </SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {Array.from({ length: 12 }, (_, i) => (
+                                            <SelectItem key={i} value={i.toString()}>
+                                              {format(new Date(2000, i), "MMMM")}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+
+                                      <Select
+                                        value={currentDate.getFullYear().toString()}
+                                        onValueChange={(year) => {
+                                          const newDate = set(currentDate, { year: parseInt(year) });
+                                          field.onChange(newDate);
+                                        }}
+                                      >
+                                        <SelectTrigger>
+                                          <SelectValue>{currentDate.getFullYear()}</SelectValue>
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                          {Array.from(
+                                            { length: new Date().getFullYear() - 1900 + 1 },
+                                            (_, i) => new Date().getFullYear() - i
+                                          ).map((year) => (
+                                            <SelectItem key={year} value={year.toString()}>
+                                              {year}
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                    </div>
+
+                                    <Calendar
+                                      mode="single"
+                                      selected={field.value}
+                                      onSelect={field.onChange}
+                                      month={currentDate}
+                                      disabled={(date) =>
+                                        date > new Date() || date < new Date("1900-01-01")
+                                      }
+                                      initialFocus
+                                      showOutsideDays={false}
+                                    />
+                                  </>
+                                ) : (
+                                  <div className="p-2 bg-muted rounded-md">
+                                    {format(currentDate, "MMMM d, yyyy")}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }}
                         />
                         {form.formState.errors.dob && (
                           <p className="text-sm text-red-500">{form.formState.errors.dob.message}</p>

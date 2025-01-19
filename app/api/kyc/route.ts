@@ -67,6 +67,8 @@ export async function POST(request: Request) {
         id:true,
         role:true,
         clerkUserId:true,
+        nrcPassportNumber:true,
+        nrcPassportImage:true
 
       }
     })
@@ -75,13 +77,17 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json()
+
+     const nrcPassportNumber = user?.nrcPassportNumber;
+     const nrcPassportImage = user?.nrcPassportImage;
+     
     const kyc = await prisma.kYC.create({
       data: {
         userId: user?.id,
         status: 'PENDING',
         idType: body.idType,
-        idNumber: body.idNumber,
-        idImage: body.idImage,
+        idNumber: nrcPassportNumber,
+        idImage: nrcPassportImage ,
         employmentStatus: body.employmentStatus,
         employerName: body.employerName || null,
         employmentDuration: body.employmentDuration || null,

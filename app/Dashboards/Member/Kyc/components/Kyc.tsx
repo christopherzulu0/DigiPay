@@ -47,15 +47,12 @@ import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { queryClient } from "@/lib/react-query"
+import { Progress } from "@/components/ui/progress"
 
 const formSchema = z.object({
   idType: z.enum(["passport", "driverLicense", "nationalId"], {
     required_error: "Please select an ID type.",
   }),
-  idNumber: z.string().min(5, {
-    message: "ID number must be at least 5 characters.",
-  }),
-  idImage: z.string().optional(),
   employmentStatus: z.enum(["employed", "selfEmployed", "unemployed", "student"], {
     required_error: "Please select an employment status.",
   }),
@@ -77,7 +74,7 @@ const formSchema = z.object({
 })
 
 const steps = [
-  { title: "Personal Information", fields: ["idType", "idNumber", "idImage"] },
+  { title: "Personal Information", fields: ["idType"] },
   { title: "Employment Details", fields: ["employmentStatus", "employerName", "employmentDuration", "annualIncome"] },
   { title: "Financial Documents", fields: ["payslips", "bankStatements"] },
 ]
@@ -140,13 +137,16 @@ function Data() {
   const [currentStep, setCurrentStep] = useState(0)
   const [uploadingId, setUploadingId] = useState(false)
   const [uploadingDocs, setUploadingDocs] = useState(false)
+  const [idUploadProgress, setIdUploadProgress] = useState(0)
+  const [fileUploads, setFileUploads] = useState<{ [key: string]: number }>({})
 
   const queryClient = useQueryClient()
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      idNumber: "",
+      idType: undefined,
+      employmentStatus: undefined,
       employerName: "",
       employmentDuration: "",
       annualIncome: "",
@@ -227,9 +227,23 @@ function Data() {
 
   const handleIdImageUpload = async (file: File) => {
     setUploadingId(true)
+    setIdUploadProgress(0)
+    
+    // Simulate progress
+    const progressInterval = setInterval(() => {
+      setIdUploadProgress(prev => {
+        if (prev >= 95) {
+          clearInterval(progressInterval)
+          return prev
+        }
+        return prev + 5
+      })
+    }, 100)
+
     try {
       const [res] = await uploadId([file])
       if (res) {
+        setIdUploadProgress(100)
         form.setValue('idImage', res.url)
       }
     } catch (err) {
@@ -239,16 +253,51 @@ function Data() {
         variant: "destructive",
       })
     } finally {
-      setUploadingId(false)
+      clearInterval(progressInterval)
+      setTimeout(() => {
+        setUploadingId(false)
+        setIdUploadProgress(0)
+      }, 500)
     }
   }
 
   const handleDocumentUpload = async (files: File[], fieldName: "payslips" | "bankStatements") => {
     setUploadingDocs(true)
+    
+    // Initialize progress for each file
+    const newUploads = files.reduce((acc, file, index) => {
+      acc[`${fieldName}-${index}`] = 0
+      return acc
+    }, {} as { [key: string]: number })
+    
+    setFileUploads(prev => ({ ...prev, ...newUploads }))
+
     try {
-      const res = await uploadDocs(files)
-      if (res) {
-        const urls = res.map(r => r.url)
+      // Upload each file individually to show separate progress
+      const uploadPromises = files.map(async (file, index) => {
+        const progressKey = `${fieldName}-${index}`
+        
+        // Simulate progress for individual file
+        const progressInterval = setInterval(() => {
+          setFileUploads(prev => ({
+            ...prev,
+            [progressKey]: prev[progressKey] >= 95 ? prev[progressKey] : prev[progressKey] + 5
+          }))
+        }, 100)
+
+        try {
+          const [res] = await uploadDocs([file])
+          if (res) {
+            setFileUploads(prev => ({ ...prev, [progressKey]: 100 }))
+            return res.url
+          }
+        } finally {
+          clearInterval(progressInterval)
+        }
+      })
+
+      const urls = (await Promise.all(uploadPromises)).filter(Boolean) as string[]
+      if (urls.length) {
         form.setValue(fieldName, [...form.getValues(fieldName), ...urls])
       }
     } catch (err) {
@@ -258,7 +307,10 @@ function Data() {
         variant: "destructive",
       })
     } finally {
-      setUploadingDocs(false)
+      setTimeout(() => {
+        setUploadingDocs(false)
+        setFileUploads({})
+      }, 500)
     }
   }
 
@@ -357,7 +409,11 @@ function Data() {
                           {renderInfoItem(<Briefcase className="w-5 h-5 text-gray-500" />, "Employment Status", existingKyc.employmentStatus)}
                           {renderInfoItem(<DollarSign className="w-5 h-5 text-emerald-500" />, "Annual Income", `ZMK ${existingKyc.annualIncome.toLocaleString()}`)}
                           {existingKyc.employerName && renderInfoItem(<User className="w-5 h-5 text-cyan-500" />, "Employer Name", existingKyc.employerName)}
-                          {existingKyc.employmentDuration && renderInfoItem(<Calendar className="w-5 h-5 text-pink-500" />, "Employment Duration", existingKyc.employmentDuration)}
+                          {renderInfoItem(
+                            <Briefcase className="w-5 h-5 text-gray-500" />,
+                            "Employment Duration",
+                            existingKyc.employmentDuration ? `${existingKyc.employmentDuration} years` : 'Not provided'
+                          )}
                         </div>
                       </div>
 
@@ -468,56 +524,6 @@ function Data() {
                                     )}
                                 />
                             )}
-                            {currentFields.includes("idNumber") && (
-                                <FormField
-                                    control={form.control}
-                                    name="idNumber"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                          <FormLabel>ID Number</FormLabel>
-                                          <FormControl>
-                                            <Input placeholder="ID Number" {...field} />
-                                          </FormControl>
-                                          <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            )}
-                            {currentFields.includes("idImage") && (
-                                <FormField
-                                    control={form.control}
-                                    name="idImage"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                          <FormLabel>ID Image Upload</FormLabel>
-                                          <FormControl>
-                                            <div className="flex items-center space-x-4">
-                                              <Input
-                                                  type="file"
-                                                  accept="image/*"
-                                                  onChange={(e) => {
-                                                    const file = e.target.files?.[0];
-                                                    if (file) handleIdImageUpload(file);
-                                                  }}
-                                                  disabled={uploadingId}
-                                              />
-                                              {uploadingId && <Loader2 className="h-4 w-4 animate-spin" />}
-                                            </div>
-                                          </FormControl>
-                                          {field.value && (
-                                              <div className="mt-2">
-                                                <img
-                                                    src={field.value}
-                                                    alt="ID"
-                                                    className="w-32 h-32 object-cover rounded-lg"
-                                                />
-                                              </div>
-                                          )}
-                                          <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
-                            )}
                             {currentFields.includes("employmentStatus") && (
                                 <FormField
                                     control={form.control}
@@ -611,7 +617,7 @@ function Data() {
                                         <FormItem>
                                           <FormLabel>Payslips</FormLabel>
                                           <FormControl>
-                                            <div className="space-y-2">
+                                            <div className="space-y-4">
                                               <div className="flex items-center space-x-4">
                                                 <Input
                                                     type="file"
@@ -623,8 +629,20 @@ function Data() {
                                                     multiple
                                                     disabled={uploadingDocs}
                                                 />
-                                                {uploadingDocs && <Loader2 className="h-4 w-4 animate-spin" />}
+                                                {/* {uploadingDocs && <Loader2 className="h-4 w-4 animate-spin" />} */}
                                               </div>
+                                              {/* Show individual progress bars for payslips */}
+                                              {Object.entries(fileUploads)
+                                                .filter(([key]) => key.startsWith('payslips-'))
+                                                .map(([key, progress]) => (
+                                                  <div key={key} className="space-y-2">
+                                                    <Progress value={progress} className="w-full h-2" />
+                                                    <p className="text-sm text-muted-foreground text-center">
+                                                      File {parseInt(key.split('-')[1]) + 1}: {progress}% uploaded
+                                                    </p>
+                                                  </div>
+                                                ))
+                                              }
                                               {field.value.length > 0 && (
                                                   <div className="space-y-2">
                                                     {field.value.map((url, index) => (
@@ -657,7 +675,7 @@ function Data() {
                                         <FormItem>
                                           <FormLabel>Bank Statements</FormLabel>
                                           <FormControl>
-                                            <div className="space-y-2">
+                                            <div className="space-y-4">
                                               <div className="flex items-center space-x-4">
                                                 <Input
                                                     type="file"
@@ -669,8 +687,20 @@ function Data() {
                                                     multiple
                                                     disabled={uploadingDocs}
                                                 />
-                                                {uploadingDocs && <Loader2 className="h-4 w-4 animate-spin" />}
+                                                {/* {uploadingDocs && <Loader2 className="h-4 w-4 animate-spin" />} */}
                                               </div>
+                                              {/* Show individual progress bars for bank statements */}
+                                              {Object.entries(fileUploads)
+                                                .filter(([key]) => key.startsWith('bankStatements-'))
+                                                .map(([key, progress]) => (
+                                                  <div key={key} className="space-y-2">
+                                                    <Progress value={progress} className="w-full h-2" />
+                                                    <p className="text-sm text-muted-foreground text-center">
+                                                      File {parseInt(key.split('-')[1]) + 1}: {progress}% uploaded
+                                                    </p>
+                                                  </div>
+                                                ))
+                                              }
                                               {field.value.length > 0 && (
                                                   <div className="space-y-2">
                                                     {field.value.map((url, index) => (
