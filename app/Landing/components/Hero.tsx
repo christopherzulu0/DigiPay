@@ -4,12 +4,19 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { Button } from "@/components/ui/button"
 import { ArrowRight, ChevronDown } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 
 export function Hero() {
+  const router = useRouter()
+  
   const fadeInUp = {
     initial: { opacity: 0, y: 20 },
     animate: { opacity: 1, y: 0 },
     transition: { duration: 0.6 }
+  }
+
+  const handleGetStarted = () => {
+    router.push('/sign-in')
   }
 
   return (
@@ -36,8 +43,12 @@ export function Hero() {
             </p>
           </motion.div>
           <motion.div {...fadeInUp} className="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4">
-            <Button className="inline-flex items-center justify-center text-lg bg-primary text-white hover:bg-primary/90" size="lg">
-              Get Started
+            <Button 
+              className="inline-flex items-center justify-center text-lg bg-primary text-white hover:bg-primary/90" 
+              size="lg"
+              onClick={handleGetStarted}
+            >
+              Login/Signup
               <ArrowRight className="ml-2 h-5 w-5" />
             </Button>
             <Button variant="outline" size="lg" className="inline-flex items-center justify-center text-lg">

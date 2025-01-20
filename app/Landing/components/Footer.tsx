@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { PiggyBank, Facebook, Twitter, Instagram, Linkedin } from 'lucide-react'
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import Image from 'next/image'
 
 export function Footer() {
   const fadeInUp = {
@@ -19,8 +20,14 @@ export function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <motion.div {...fadeInUp} className="space-y-4">
             <div className="flex items-center space-x-2">
-              <PiggyBank className="h-6 w-6 text-primary" />
-              <span className="text-xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600">SaveLend</span>
+            <Image
+          src="/logo.jpg"
+          width={55}
+          height={55}
+          className='mt-53'
+          alt="DigiPay Logo"
+          />
+          <span className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600">DigiPay</span>
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400">Empowering your financial future, one smart decision at a time.</p>
           </motion.div>
@@ -52,7 +59,7 @@ export function Footer() {
         </div>
         <motion.div {...fadeInUp} className="mt-8 pt-8 border-t border-gray-200 dark:border-gray-700">
           <div className="flex flex-col md:flex-row justify-between items-center">
-            <p className="text-sm text-gray-600 dark:text-gray-400">© 2023 SaveLend. All rights reserved.</p>
+            <p className="text-sm text-gray-600 dark:text-gray-400">© 2025 DigiPay. All rights reserved.</p>
             <div className="flex space-x-4 mt-4 md:mt-0">
               <a href="#" className="text-gray-600 hover:text-primary dark:text-gray-400"><Facebook className="h-5 w-5" /></a>
               <a href="#" className="text-gray-600 hover:text-primary dark:text-gray-400"><Twitter className="h-5 w-5" /></a>

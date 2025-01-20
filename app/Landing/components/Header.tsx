@@ -5,9 +5,12 @@ import { motion, useAnimation } from 'framer-motion'
 import { Button } from "@/components/ui/button"
 import { PiggyBank, Menu, X } from 'lucide-react'
 import Link from 'next/link'
+import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 
 export function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const router = useRouter()
   const controls = useAnimation()
 
   useEffect(() => {
@@ -22,6 +25,10 @@ export function Header() {
 
   const navItems = ["Features", "Loans", "Savings", "Testimonials", "FAQ"]
 
+  const handleGetStarted = () => {
+    router.push('/sign-in')
+  }
+
   return (
     <header className="sticky top-0 z-40 w-full">
       <motion.div 
@@ -31,8 +38,14 @@ export function Header() {
       />
       <div className="container flex h-16 items-center justify-between px-4">
         <Link href="/" className="flex items-center justify-center space-x-2 z-10">
-          <PiggyBank className="h-8 w-8 text-primary" />
-          <span className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600">SaveLend</span>
+          <Image
+          src="/logo.jpg"
+          width={55}
+          height={55}
+          className='mt-53'
+          alt="DigiPay Logo"
+          />
+          <span className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-primary to-purple-600">DigiPay</span>
         </Link>
         <nav className="hidden md:flex space-x-8 z-10">
           {navItems.map((item) => (
@@ -58,7 +71,7 @@ export function Header() {
           whileTap={{ scale: 0.95 }}
           className="z-10"
         >
-          <Button className="hidden md:inline-flex bg-primary text-white hover:bg-primary/90">Get Started</Button>
+          <Button  onClick={handleGetStarted} className="hidden md:inline-flex bg-primary text-white hover:bg-primary/90">Login/Signup</Button>
         </motion.div>
         <button className="md:hidden z-10" onClick={() => setIsMenuOpen(!isMenuOpen)}>
           {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -75,7 +88,9 @@ export function Header() {
             {navItems.map((item) => (
               <a key={item} className="text-sm font-medium hover:text-primary transition-colors" href={`#${item.toLowerCase()}`}>{item}</a>
             ))}
-            <Button className="w-full bg-primary text-white hover:bg-primary/90">Get Started</Button>
+            <Button 
+             onClick={handleGetStarted}
+            className="w-full bg-primary text-white hover:bg-primary/90">Login/Signup</Button>
           </nav>
         </motion.div>
       )}
