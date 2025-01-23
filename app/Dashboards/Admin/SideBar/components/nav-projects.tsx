@@ -25,15 +25,16 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar"
 
-export function NavProjects({
-  projects,
-}: {
+interface NavProjectsProps {
   projects: {
     name: string
     url: string
     icon: LucideIcon
+    allowedRoles?: string[]
   }[]
-}) {
+}
+
+export function NavProjects({ projects }: NavProjectsProps) {
   const { isMobile } = useSidebar()
 
   return (

@@ -37,7 +37,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       where: { id: loanId },
       data: {
         status: 'REJECTED',
-        approvedById: parseInt(session.user.id),
+        approvedById: parseInt(user?.id),
         approvedAt: new Date(),
       },
       include: {

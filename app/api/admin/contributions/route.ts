@@ -33,7 +33,7 @@ export async function GET(request: Request) {
     }
 
 
-    if (user?.role !== 'ADMIN') {
+    if (!['ADMIN', 'CONTRIBUTION_APPROVER'].includes(user?.role)) {
       return NextResponse.json({ error: "Not authorized" }, { status: 403 });
     }
 

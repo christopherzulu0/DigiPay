@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@clerk/nextjs/server'
 
+const VALID_ROLES = ['ADMIN', 'MEMBER', 'KYC_APPROVER', 'LOAN_APPROVER', 'CONTRIBUTION_APPROVER']
+
 export async function GET() {
   try {
     const session = await auth()
     
-    if (!session || !session.userId) {
+    if (!session || !session?.userId) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
@@ -31,14 +33,15 @@ export async function GET() {
       )
     }
 
-    // Only allow ADMIN or MEMBER roles
-    if (user.role !== 'ADMIN' && user.role !== 'MEMBER' && user.role !== 'KYC_APPROVER' && user.role !== 'LOAN_APPROVER'  && user.role !=='CONTRIBUTION_APPROVER') {
+    // Validate that the user has a valid role
+    if (!VALID_ROLES.includes(user?.role)) {
       return NextResponse.json(
-        { error: 'Forbidden: Insufficient permissions' },
+        { error: 'Forbidden: Invalid role' },
         { status: 403 }
       )
     }
 
+    console.log('Returning user role:', user.role)
     return NextResponse.json({
       id: user.id,
       role: user.role,
