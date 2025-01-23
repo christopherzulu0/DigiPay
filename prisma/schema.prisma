@@ -27,7 +27,7 @@ model User {
   email                 String               @unique
   joinedDate            DateTime             @default(now())
   status                UserStatus           @default(PENDING)
-  role                  UserRole             @default(MEMBER)
+  role                  UserRole             @default(GUEST)
   password              String
   clerkUserId           String?              @unique // Add this field
   accounts              Account[]
@@ -353,6 +353,7 @@ enum UserRole {
   KYC_APPROVER
   LOAN_APPROVER
   CONTRIBUTION_APPROVER
+  GUEST
 }
 
 enum UserStatus {

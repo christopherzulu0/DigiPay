@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from 'react-query'
 import { ReactNode, useState, useEffect } from 'react'
 import { ClerkProvider } from '@clerk/nextjs'
+import { Toaster } from "@/components/ui/toaster"
 
 export default function ClientLayout({
   children,
@@ -26,8 +27,9 @@ export default function ClientLayout({
     <ClerkProvider>
       <QueryClientProvider client={queryClient}>
         {children}
+        <Toaster />
       </QueryClientProvider>
-      </ClerkProvider>
+    </ClerkProvider>
   )
 }
 

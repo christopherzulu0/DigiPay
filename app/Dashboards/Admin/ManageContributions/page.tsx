@@ -6,10 +6,12 @@ import { Separator } from '@/components/ui/separator'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 
 import Contributions from './components/Contribution'
+import AdminProtection from '@/app/components/AdminProtection'
 
 
 export default function page() {
   return (
+    <AdminProtection>
     <SidebarProvider>
     <AppSidebar />
     <SidebarInset>
@@ -39,5 +41,6 @@ export default function page() {
       </div>
     </SidebarInset>
   </SidebarProvider>
+  </AdminProtection>
   )
 }

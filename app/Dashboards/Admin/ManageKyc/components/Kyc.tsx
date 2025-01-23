@@ -19,10 +19,11 @@ import { Loader2, User, Briefcase, CreditCard, Mail, Hash, DollarSign } from 'lu
 import { Alert,  AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
-import { toast } from "@/hooks/use-toast"
+import { useToast } from "@/hooks/use-toast"
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Separator } from '@/components/ui/separator'
+import axios from 'axios'
 
 // Define colors for the pie chart
 const COLORS = {
@@ -83,6 +84,7 @@ interface KycVerification {
 }
 
 export default function Kyc() {
+  const { toast } = useToast()
   const [kycSearchTerm, setKycSearchTerm] = useState('')
   const [kycFilterStatus, setKycFilterStatus] = useState('all')
   const [kycDateRange, setKycDateRange] = useState<DateRange | undefined>({ 
@@ -206,7 +208,8 @@ export default function Kyc() {
 
   const handleUpdateStatus = async (id: number, status: string) => {
     try {
-      setActionLoading(status)
+      setActionLoading(status);
+
       const response = await fetch('/api/kyc', {
         method: 'PUT',
         headers: {
@@ -215,8 +218,10 @@ export default function Kyc() {
         body: JSON.stringify({ id, status }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        throw new Error('Failed to update KYC status');
+        throw new Error(data.error);
       }
 
       setKycVerifications(prevKycs => 
@@ -232,15 +237,14 @@ export default function Kyc() {
 
       setIsDetailsOpen(false);
 
-    } catch (error) {
-      console.error('Error updating KYC:', error);
+    } catch (error: any) {
       toast({
-        title: "Error",
-        description: "Failed to update KYC status",
         variant: "destructive",
+        title: "Error",
+        description: error.message,
       });
     } finally {
-      setActionLoading(null)
+      setActionLoading(null);
     }
   };
 
@@ -593,12 +597,12 @@ export default function Kyc() {
           <DialogHeader className="space-y-4">
             <div className="flex items-center justify-between">
               <DialogTitle className="text-2xl font-bold">KYC Details</DialogTitle>
-              {selectedKyc && (
+              {/* {selectedKyc && (
                 <Badge variant={selectedKyc.status === 'APPROVED' ? "success" : selectedKyc.status === 'REJECTED' ? "destructive" : "default"} className="text-sm px-3 py-1">
                   {selectedKyc.status}
                 </Badge>
-              )}
-              {selectedKyc && selectedKyc.status === 'PENDING' && (
+              )} */}
+              {/* {selectedKyc && selectedKyc.status === 'PENDING' && (
                 <div className="flex space-x-2">
                   <Button 
                     variant="destructive" 
@@ -637,7 +641,7 @@ export default function Kyc() {
                     )}
                   </Button>
                 </div>
-              )}
+              )} */}
             </div>
             {selectedKyc && (
               <div className="flex items-center space-x-4">

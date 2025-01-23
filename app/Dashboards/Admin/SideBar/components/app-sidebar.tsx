@@ -48,12 +48,10 @@ const data = {
         },
         {
           title: "Manage User Roles",
-          url: "#",
+          // url: "/Dashboards/Admin/manage-roles",
+          url:"#"
         },
-        {
-          title: "User Activity",
-          url: "#",
-        },
+        
       ],
     },
     {
@@ -68,15 +66,18 @@ const data = {
           },
         {
           title: "Active Loans",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageLoans/active",
+          url:"#"
         },
         {
           title: "Loan Requests",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageLoans/requests",
+          url:"#"
         },
         {
           title: "Loan History",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageLoans/history",
+          url:"#"
         },
         {
             title: "Loan Disbursements",
@@ -95,19 +96,23 @@ const data = {
           },
         {
           title: "Contribution History",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageContributions/history",
+          url:"#"
         },
         {
           title: "Set Monthly Limit",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageContributions/monthly-limit",
+          url:"#"
         },
         {
           title: "Pending Contributions",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageContributions/pending",
+          url:"#"
         },
         {
           title: "Contribution Payments",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageContributions/payments",
+          url:"#"
         },
       ],
     },
@@ -122,15 +127,18 @@ const data = {
         },
         {
           title: "KYC Approvals",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageKyc/approvals",
+          url:"#"
         },
         {
           title: "Pending Kyc's",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageKyc/pending",
+          url:"#"
         },
         {
           title: "Rejected Kyc's",
-          url: "#",
+          // url: "/Dashboards/Admin/ManageKyc/rejected",
+          url:"#"
         },
         {
             title: "Kyc Reports",
@@ -207,14 +215,9 @@ const data = {
   ],
   navSecondary: [
     {
-      title: "Support",
-      url: "#",
-      icon: LifeBuoy,
-    },
-    {
-      title: "Feedback",
-      url: "#",
-      icon: Send,
+      title: "Member Dashboard",
+      url: "/Dashboards/Member",
+      icon:SquareTerminal,
     },
   ],
   System: [

@@ -1,5 +1,5 @@
 -- CreateEnum
-CREATE TYPE "UserRole" AS ENUM ('MEMBER', 'ADMIN', 'KYC_APPROVER', 'LOAN_APPROVER', 'CONTRIBUTION_APPROVER');
+CREATE TYPE "UserRole" AS ENUM ('MEMBER', 'ADMIN', 'KYC_APPROVER', 'LOAN_APPROVER', 'CONTRIBUTION_APPROVER', 'GUEST');
 
 -- CreateEnum
 CREATE TYPE "UserStatus" AS ENUM ('APPROVED', 'REJECTED', 'PENDING');
@@ -19,7 +19,7 @@ CREATE TABLE "User" (
     "email" TEXT NOT NULL,
     "joinedDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "status" "UserStatus" NOT NULL DEFAULT 'PENDING',
-    "role" "UserRole" NOT NULL DEFAULT 'MEMBER',
+    "role" "UserRole" NOT NULL DEFAULT 'GUEST',
     "password" TEXT NOT NULL,
     "clerkUserId" TEXT,
     "twoFactorEnabled" BOOLEAN NOT NULL DEFAULT false,

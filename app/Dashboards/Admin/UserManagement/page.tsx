@@ -5,9 +5,11 @@ import { AppSidebar } from '../SideBar/components/app-sidebar'
 import { Separator } from '@/components/ui/separator'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
 import Users from './components/Users'
+import AdminProtection from '@/app/components/AdminProtection'
 
 export default function Page() {
   return (
+    <AdminProtection>
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
@@ -34,6 +36,7 @@ export default function Page() {
         </div>
       </SidebarInset>
     </SidebarProvider>
+    </AdminProtection>
   )
 }
 

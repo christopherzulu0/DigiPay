@@ -30,6 +30,7 @@ import * as z from "zod"
 import BottomNavigation from '../components/BottomNavigation'
 import { SkeletonLoader } from '@/app/components/SkeletonLoader'
 import ContributionSummary from '../components/ContributionSummary'
+import RoleProtection from '@/app/components/RoleProtection'
 
 // Create a client
 const queryClient = new QueryClient()
@@ -521,8 +522,9 @@ const fetchLoanApplications = async (userId: string): Promise<LoanApplication[]>
 export default function Profile() {
   return (
     <QueryClientProvider client={queryClient}>
-     
-      <ProfileDashboardContent />
+      <RoleProtection>
+        <ProfileDashboardContent />
+      </RoleProtection>
     </QueryClientProvider>
   )
 }

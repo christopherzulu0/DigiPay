@@ -94,6 +94,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
     { name: 'My Loans', icon: CreditCard, url: '/Dashboards/Member/Loans' },
     { name: 'Payments', icon: DollarSign, url: '/Dashboards/Member/Payments' },
     { name: 'Apply for Loan', icon: Plus, url: '/Dashboards/Member/Apply' },
+    { name: 'Switch to Admin', icon: User, url: '/Dashboards/Admin' },
   ]
 
   const additionalItems = [

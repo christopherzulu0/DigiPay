@@ -2,6 +2,7 @@
 import React, { useState } from 'react'
 import { Home, CreditCard, DollarSign, Plus, UserCog, Coins, FileText, Users, Link, BarChart3, MoreHorizontal } from 'lucide-react'
 import { UserButton } from '@clerk/nextjs';
+import { DashIcon } from '@radix-ui/react-icons';
 
 export default function BottomNavigation(){
     const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -24,6 +25,7 @@ export default function BottomNavigation(){
         { name: 'Dependents', icon: Users, url: '/Dashboards/Member/Dependents' },
         { name: 'Linked Accounts', icon: Link, url: '/Dashboards/Member/Accounts' },
         { name: 'Credit Rating', icon: BarChart3, url: '/Dashboards/Member/Rating' },
+        { name: 'Swicth to Admin', icon: DashIcon, url: '/Dashboards/Admin' },
     ];
 
     return(

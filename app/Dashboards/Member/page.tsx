@@ -30,6 +30,7 @@ import Kyc from "@/app/Dashboards/Member/components/Kyc";
 import Dependants from './Dependents/components/Dependants';
 import Accounts from "@/app/Dashboards/Member/Accounts/components/Accounts";
 import BottomNavigation from "@/app/Dashboards/Member/components/BottomNavigation";
+import RoleProtection from '@/app/components/RoleProtection';
 
 // Mock data (same as before)
 const mockUserData = {
@@ -222,28 +223,16 @@ export default function ImprovedLoanDashboard() {
   }
 
   return (
-      <QueryClientProvider client={queryClient}>
-
-      <div className={`flex h-screen ${darkMode ? 'dark' : ''}`}>
-      {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
-      <main className="flex-1 p-8 ">
-        <div className="max-w-6xl mx-auto">
-          {/* Quick Actions */}
-            <Overview />
-            {/* <Loans />
-            <Payments />
-            <LoanApply />
-            <Profile />
-            <Kyc/>
-            <Dependants />
-            <Accounts /> */}
-            {/*<CreditScore />*/}
-            {/* <Contributions /> */}
-          
+    <QueryClientProvider client={queryClient}>
+      <RoleProtection>
+        <div className={`flex h-screen ${darkMode ? 'dark' : ''}`}>
+          <main className="flex-1 p-8 ">
+            <div className="max-w-6xl mx-auto">
+              <Overview />
+            </div>
+          </main>
         </div>
-       
-      </main>
-    </div>
-      </QueryClientProvider>
+      </RoleProtection>
+    </QueryClientProvider>
   );
 }

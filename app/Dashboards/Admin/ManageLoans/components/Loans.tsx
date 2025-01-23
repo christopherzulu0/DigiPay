@@ -20,6 +20,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useToast } from "@/hooks/use-toast"
 import { format } from 'date-fns'
 import Image from 'next/image'
+import axios from 'axios'
 
 interface LoanApplication {
   id: number
@@ -73,6 +74,7 @@ function KpiItem({ label, value }: { label: string; value: string }) {
 
 
 export default function Loans() {
+  const { toast } = useToast()
   const [loanApplications, setLoanApplications] = useState<LoanApplication[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -87,7 +89,6 @@ export default function Loans() {
   const [sortDirection, setSortDirection] = useState('desc')
   const [isLoanDetailsOpen, setIsLoanDetailsOpen] = useState(false)
   const [selectedLoan, setSelectedLoan] = useState<any>(null)
-  const { toast } = useToast()
 
   const filteredApplications = loanApplications.filter(app => {
     const fullName = `${app.user.firstName} ${app.user.lastName}`.toLowerCase()
@@ -162,10 +163,9 @@ export default function Loans() {
     } catch (err) {
       setError('Failed to fetch loan applications')
       toast({
+        variant: "destructive",
         title: "Error",
         description: "Failed to fetch loan applications. Please try again.",
-        variant: "destructive",
-        duration: 5000,
       })
     } finally {
       setIsLoading(false)
@@ -174,6 +174,19 @@ export default function Loans() {
 
   const handleApproveLoan = async (loan: LoanApplication) => {
     try {
+      // Get the current user's ID
+      const currentUserResponse = await axios.get('/api/auth/user-role')
+      
+      // Check if the current user is trying to approve their own loan
+      if (loan.user.id === currentUserResponse.data.id) {
+        toast({
+          variant: "destructive",
+          title: "Access Denied",
+          description: "You cannot approve/reject your own loan application",
+        })
+        return;
+      }
+
       const response = await fetch(`/api/loans/${loan.id}/approve`, {
         method: 'POST',
       })
@@ -183,21 +196,33 @@ export default function Loans() {
       toast({
         title: "Success",
         description: "Loan application approved successfully",
-        duration: 3000,
       })
-      fetchLoanApplications() // Refresh the list
-    } catch (error) {
+      await fetchLoanApplications() // Refresh the list
+    } catch (error: any) {
+      console.error('Error approving loan:', error)
       toast({
-        title: "Error",
-        description: "Failed to approve loan application",
         variant: "destructive",
-        duration: 5000,
+        title: "Error",
+        description: error.message || "Failed to approve loan application",
       })
     }
   }
 
   const handleRejectLoan = async (loan: LoanApplication) => {
     try {
+      // Get the current user's ID
+      const currentUserResponse = await axios.get('/api/auth/user-role')
+      
+      // Check if the current user is trying to reject their own loan
+      if (loan.user.id === currentUserResponse.data.id) {
+        toast({
+          variant: "destructive",
+          title: "Access Denied",
+          description: "You cannot approve/reject your own loan application",
+        })
+        return;
+      }
+
       const response = await fetch(`/api/loans/${loan.id}/reject`, {
         method: 'POST',
       })
@@ -207,15 +232,14 @@ export default function Loans() {
       toast({
         title: "Success",
         description: "Loan application rejected successfully",
-        duration: 3000,
       })
-      fetchLoanApplications() // Refresh the list
-    } catch (error) {
+      await fetchLoanApplications() // Refresh the list
+    } catch (error: any) {
+      console.error('Error rejecting loan:', error)
       toast({
-        title: "Error",
-        description: "Failed to reject loan application",
         variant: "destructive",
-        duration: 5000,
+        title: "Error",
+        description: error.message || "Failed to reject loan application",
       })
     }
   }

@@ -15,9 +15,11 @@ import {
 } from "@/components/ui/sidebar"
 import { AppSidebar } from "./components/app-sidebar"
 import Overview from "../Components/Overview"
+import AdminProtection from "@/app/components/AdminProtection"
 
 export default function Page() {
   return (
+    <AdminProtection>
     <SidebarProvider>
       <AppSidebar />
       <SidebarInset>
@@ -47,5 +49,6 @@ export default function Page() {
         </div>
       </SidebarInset>
     </SidebarProvider>
+    </AdminProtection>
   )
 }

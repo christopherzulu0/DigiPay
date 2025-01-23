@@ -81,6 +81,9 @@ export default async function LandingPage() {
     case "MEMBER":
       redirect("/Dashboards/Member");
       break;
+      case "GUEST":
+        redirect("/pending-approval");
+        break;
     default:
       // Redirect to a default page if the role is not recognized
       redirect("/Dashboards/Member");
