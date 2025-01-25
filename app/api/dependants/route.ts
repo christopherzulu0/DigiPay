@@ -108,7 +108,7 @@ export async function GET(request: Request) {
 
     // Build the where clause based on user role and userId parameter
     let whereClause: { userId?: number } = {};
-    if (user.role !== 'ADMIN') {
+    if (user.role !== 'GUEST') {
       // Regular users can only see their own dependents
       whereClause = { userId: user.id };
     } else if (userId) {

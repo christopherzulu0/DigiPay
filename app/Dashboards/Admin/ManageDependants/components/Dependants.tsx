@@ -65,7 +65,7 @@ const fetchUsers = async (): Promise<User[]> => {
 }
 
 const fetchDependents = async (userId: number | null): Promise<Dependent[]> => {
-  const url = userId ? `/api/dependants?userId=${userId}` : '/api/dependants'
+  const url = userId ? `/api/admin/dependants?userId=${userId}` : '/api/admin/dependants'
   const response = await fetch(url)
   if (!response.ok) throw new Error('Failed to fetch dependents')
   return response.json()
@@ -82,7 +82,7 @@ const createDependent = async (data: Omit<Dependent, 'id' | 'userId' | 'profileC
 }
 
 const updateDependent = async (dependent: Dependent): Promise<Dependent> => {
-  const response = await fetch('/api/dependants', {
+  const response = await fetch('/api/admin/dependants', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(dependent),
