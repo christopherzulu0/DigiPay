@@ -72,7 +72,7 @@ const fetchDependents = async (userId: number | null): Promise<Dependent[]> => {
 }
 
 const createDependent = async (data: Omit<Dependent, 'id' | 'userId' | 'profileCompleteness'>): Promise<Dependent> => {
-  const response = await fetch('/api/dependants', {
+  const response = await fetch('/api/admin/dependants', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -92,7 +92,7 @@ const updateDependent = async (dependent: Dependent): Promise<Dependent> => {
 }
 
 const deleteDependent = async (id: number): Promise<void> => {
-  const response = await fetch(`/api/dependants/${id}`, {
+  const response = await fetch(`/api/admin/dependants/${id}`, {
     method: 'DELETE',
   })
   if (!response.ok) throw new Error('Failed to delete dependent')
