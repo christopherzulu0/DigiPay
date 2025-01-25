@@ -683,7 +683,7 @@ function DependentsContent() {
 // Helper function to fetch dependents
 const fetchDependents = async (email: string): Promise<Dependent[]> => {
   if (!email) throw new Error('Email is required')
-  const { data } = await axios.get(`/api/dependants`)
+  const { data } = await axios.get(`/api/dependants/${id}`)
   return data
 }
 
