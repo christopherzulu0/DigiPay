@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { format } from "date-fns"
 import { CalendarIcon, Download, Upload, History, DollarSign, Users, Clock, CheckCircle, Tag, User, Loader2, AlertCircle } from 'lucide-react'
@@ -23,6 +23,7 @@ import { Slider } from "@/components/ui/slider"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { toast } from '@/hooks/use-toast'
 import { allocateContribution } from '../../../Member/utils/contributionAllocation'
+import { MonthlyContributionSettings } from './MonthlyContributionSettings'
 
 
 interface User {
@@ -138,6 +139,7 @@ export default function EnhancedAdminContributionSection() {
   const [error, setError] = useState<string | null>(null)
   const [monthlyContribution, setMonthlyContribution] = useState("")
   const [isSettingMonthlyContribution, setIsSettingMonthlyContribution] = useState(false)
+  const [currentMonthlyContribution, setCurrentMonthlyContribution] = useState<string | null>(null)
 
   useEffect(() => {
     const fetchContributions = async () => {
@@ -159,6 +161,27 @@ export default function EnhancedAdminContributionSection() {
     }
 
     fetchContributions()
+  }, [])
+
+  // Fetch current monthly contribution
+  useEffect(() => {
+    const fetchMonthlyContribution = async () => {
+      try {
+        const response = await fetch('/api/admin/monthly-contribution')
+        if (!response.ok) throw new Error('Failed to fetch monthly contribution')
+        const data = await response.json()
+        setCurrentMonthlyContribution(data.value)
+      } catch (error) {
+        console.error('Error fetching monthly contribution:', error)
+        toast({
+          title: "Error",
+          description: "Failed to fetch current monthly contribution",
+          variant: "destructive",
+        })
+      }
+    }
+
+    fetchMonthlyContribution()
   }, [])
 
   const handleApprove = async (id: number) => {
@@ -502,13 +525,16 @@ export default function EnhancedAdminContributionSection() {
         throw new Error('Failed to set monthly contribution')
       }
 
+      const data = await response.json()
+      setCurrentMonthlyContribution(monthlyContribution)
       toast({
-        title: "Monthly Contribution Set",
-        description: `Monthly contribution has been set to ZMW ${monthlyContribution}.`,
+        title: "Success",
+        description: `Monthly contribution has been set to ZMW ${monthlyContribution}`,
       })
       setIsSettingMonthlyContribution(false)
-    } catch (err) {
-      console.error('Error setting monthly contribution:', err)
+      setMonthlyContribution("")
+    } catch (error) {
+      console.error('Error setting monthly contribution:', error)
       toast({
         title: "Error",
         description: "Failed to set monthly contribution. Please try again.",
@@ -627,22 +653,7 @@ export default function EnhancedAdminContributionSection() {
           </Card>
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Set Monthly Contribution</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center space-x-2">
-              <Input
-                type="number"
-                placeholder="Enter monthly contribution amount"
-                value={monthlyContribution}
-                onChange={(e) => setMonthlyContribution(e.target.value)}
-              />
-              <Button onClick={() => setIsSettingMonthlyContribution(true)}>Set Monthly Contribution</Button>
-            </div>
-          </CardContent>
-        </Card>
+        <MonthlyContributionSettings />
 
         <Tabs defaultValue="list" className="space-y-4">
           <TabsList>
@@ -977,19 +988,6 @@ export default function EnhancedAdminContributionSection() {
                 </div>
               </div>
             )}
-          </DialogContent>
-        </Dialog>
-
-        <Dialog open={isSettingMonthlyContribution} onOpenChange={setIsSettingMonthlyContribution}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Confirm Monthly Contribution</DialogTitle>
-            </DialogHeader>
-            <p>Are you sure you want to set the monthly contribution to ZMW {monthlyContribution}?</p>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setIsSettingMonthlyContribution(false)}>Cancel</Button>
-              <Button onClick={handleSetMonthlyContribution}>Confirm</Button>
-            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

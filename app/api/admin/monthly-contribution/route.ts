@@ -117,3 +117,49 @@ export async function POST(request: Request) {
   }
 }
 
+export async function DELETE() {
+  try {
+    // Get the session using Clerk's auth function
+    const session = await auth();
+
+    // Check if the user is authenticated
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Fetch the user from the database using the clerkUserId
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session.userId,
+      },
+      select: {
+        id: true,
+        role: true,
+      },
+    });
+
+    // Check if the user exists
+    if (!user) {
+      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    }
+
+    // Check if user has ADMIN role
+    if (user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
+    }
+
+    // Delete the monthly contribution setting
+    await prisma.globalSetting.delete({
+      where: { key: 'monthlyContribution' }
+    });
+
+    return NextResponse.json({ message: 'Monthly contribution deleted successfully' });
+  } catch (error) {
+    console.error('Error deleting monthly contribution:', error);
+    return NextResponse.json(
+      { error: 'Failed to delete monthly contribution' },
+      { status: 500 }
+    );
+  }
+}
+
