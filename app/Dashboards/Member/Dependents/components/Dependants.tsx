@@ -64,10 +64,12 @@ function DependentsContent() {
   const queryClient = useQueryClient()
 
   // Query for fetching dependents
-  const { data: dependents, isLoading } = useQuery({
+  const { data: dependents, isLoading, refetch } = useQuery({
     queryKey: ['dependents', userEmail],
     queryFn: () => fetchDependents(userEmail!),
-    enabled: !!userEmail
+    enabled: !!userEmail,
+    refetchOnMount: true,
+    refetchOnWindowFocus: true
   })
 
   // Upload hooks
@@ -97,8 +99,9 @@ function DependentsContent() {
   const addDependentMutation = useMutation({
     mutationFn: (newDependent: Omit<Dependent, 'id' | 'userId' | 'dependentMemberId'>) =>
         axios.post('/api/dependants', newDependent),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['dependents', userEmail])
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['dependents', userEmail] })
+      await queryClient.refetchQueries({ queryKey: ['dependents', userEmail] })
       setIsAddingDependent(false)
       setNewDependent({
         firstName: '',
@@ -130,8 +133,10 @@ function DependentsContent() {
   const editDependentMutation = useMutation({
     mutationFn: (dependent: Dependent) =>
         axios.put(`/api/dependants/${dependent.id}`, dependent),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['dependents', userEmail])
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['dependents', userEmail] })
+      await queryClient.refetchQueries({ queryKey: ['dependents', userEmail] })
+      setEditingDependent(null)
       toast({
         title: "Success",
         description: "Dependent updated successfully",
@@ -150,8 +155,9 @@ function DependentsContent() {
   const deleteDependentMutation = useMutation({
     mutationFn: (id: number) =>
         axios.delete(`/api/dependants/${id}`),
-    onSuccess: () => {
-      queryClient.invalidateQueries(['dependents', userEmail])
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['dependents', userEmail] })
+      await queryClient.refetchQueries({ queryKey: ['dependents', userEmail] })
       toast({
         title: "Success",
         description: "Dependent removed successfully",
@@ -208,7 +214,7 @@ function DependentsContent() {
             Edit
           </Button>
         </DialogTrigger>
-        <DialogContent>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Dependent</DialogTitle>
             <DialogDescription>
@@ -285,35 +291,20 @@ function DependentsContent() {
                   <Label htmlFor="edit-dob" className="text-right">
                     Date of Birth
                   </Label>
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                          variant={"outline"}
-                          className={cn(
-                              "col-span-3 justify-start text-left font-normal",
-                              !editingDependent?.dob && "text-muted-foreground"
-                          )}
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {editingDependent?.dob ? format(new Date(editingDependent.dob), "PPP") : <span>Pick a date</span>}
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                          mode="single"
-                          selected={editingDependent?.dob ? new Date(editingDependent.dob) : undefined}
-                          onSelect={(date) => {
-                            if (date && editingDependent) {
-                              setEditingDependent({...editingDependent, dob: date})
-                            }
-                          }}
-                          disabled={(date) =>
-                              date > new Date() || date < new Date("1900-01-01")
-                          }
-                          initialFocus
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <div className="col-span-3">
+                    <Input
+                      id="edit-dob"
+                      type="date"
+                      value={editingDependent?.dob ? format(new Date(editingDependent.dob), 'yyyy-MM-dd') : ''}
+                      onChange={(e) => {
+                        if (editingDependent && e.target.value) {
+                          setEditingDependent({...editingDependent, dob: new Date(e.target.value)});
+                        }
+                      }}
+                      max={format(new Date(), 'yyyy-MM-dd')}
+                      min="1900-01-01"
+                    />
+                  </div>
                 </div>
               </div>
             </TabsContent>
@@ -385,6 +376,16 @@ function DependentsContent() {
       </Dialog>
   )
 
+  // Add this function to handle form submission
+  const handleAddDependent = async () => {
+    try {
+      await addDependentMutation.mutateAsync(newDependent)
+      await refetch() // Explicitly refetch after mutation
+    } catch (error) {
+      console.error('Error adding dependent:', error)
+    }
+  }
+
   if (isLoading) {
     return <SkeletonLoader/>
   }
@@ -407,7 +408,7 @@ function DependentsContent() {
               Add Dependent
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-[425px]">
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Add New Dependent</DialogTitle>
               <DialogDescription>
@@ -484,36 +485,20 @@ function DependentsContent() {
                     <Label htmlFor="dob" className="text-right">
                       Date of Birth
                     </Label>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <Button
-                          id="dob"
-                          variant={"outline"}
-                          className={cn(
-                            "col-span-3 justify-start text-left font-normal",
-                            !newDependent.dob && "text-muted-foreground"
-                          )}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {newDependent.dob ? format(newDependent.dob, "PPP") : <span>Pick a date</span>}
-                        </Button>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={newDependent.dob || undefined}
-                          onSelect={(date) => {
-                            if (date) {
-                              setNewDependent({...newDependent, dob: date})
-                            }
-                          }}
-                          disabled={(date) =>
-                            date > new Date() || date < new Date("1900-01-01")
+                    <div className="col-span-3">
+                      <Input
+                        id="dob"
+                        type="date"
+                        value={newDependent.dob ? format(newDependent.dob, 'yyyy-MM-dd') : ''}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            setNewDependent({...newDependent, dob: new Date(e.target.value)});
                           }
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                        }}
+                        max={format(new Date(), 'yyyy-MM-dd')}
+                        min="1900-01-01"
+                      />
+                    </div>
                   </div>
                   <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="nrcPassportBirthRecordImage" className="text-right">
@@ -590,14 +575,10 @@ function DependentsContent() {
             <DialogFooter>
               <Button
                 type="submit"
-                onClick={() => {
-                  if (newDependent.firstName && newDependent.lastName && newDependent.relationship) {
-                    addDependentMutation.mutate(newDependent)
-                  }
-                }}
-                disabled={addDependentMutation.isPending || !newDependent.firstName || !newDependent.lastName || !newDependent.relationship}
+                onClick={handleAddDependent}
+                disabled={addDependentMutation.isPending}
               >
-                {addDependentMutation.isPending ? 'Saving...' : 'Save changes'}
+                {addDependentMutation.isPending ? 'Adding...' : 'Add Dependent'}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -683,8 +664,13 @@ function DependentsContent() {
 // Helper function to fetch dependents
 const fetchDependents = async (email: string): Promise<Dependent[]> => {
   if (!email) throw new Error('Email is required')
-  const { data } = await axios.get(`/api/dependants`)
-  return data
+  try {
+    const { data } = await axios.get('/api/dependants')
+    return data
+  } catch (error) {
+    console.error('Error fetching dependents:', error)
+    throw error
+  }
 }
 
 export default function Dependents() {
