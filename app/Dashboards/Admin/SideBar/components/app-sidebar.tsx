@@ -39,7 +39,7 @@ const data = {
   navMain: [
     {
       title: "User Management",
-      url: "#",
+      // url: "#",
       icon: SquareTerminal,
       isActive: true,
       allowedRoles: ['ADMIN'],
@@ -51,8 +51,8 @@ const data = {
         },
         {
           title: "Manage User Roles",
-          // url: "/Dashboards/Admin/manage-roles",
-          url: "#",
+          url: "/Dashboards/Admin/manage-roles",
+          // url: "#",
 
           allowedRoles: ['ADMIN'],
         },
@@ -60,44 +60,39 @@ const data = {
     },
     {
       title: "Loans",
-      url: "#",
+      // url: "#",
       icon: Bot,
       allowedRoles: ['ADMIN', 'LOAN_APPROVER'],
       items: [
         {
-          title: "Manage Loans",
+          title: "Loan Requests",
           url: "/Dashboards/Admin/ManageLoans",
           allowedRoles: ['ADMIN', 'LOAN_APPROVER'],
         },
         {
           title: "Active Loans",
-          // url: "/Dashboards/Admin/ManageLoans/active",
-          url: "#",
+          url: "/Dashboards/Admin/ManageLoans/active",
+          // url: "#",
           allowedRoles: ['ADMIN', 'LOAN_APPROVER'],
         },
-        {
-          title: "Loan Requests",
-          // url: "/Dashboards/Admin/ManageLoans/requests",
-          url: "#",
-          allowedRoles: ['ADMIN', 'LOAN_APPROVER'],
-        },
+     
         {
           title: "Loan History",
-          // url: "/Dashboards/Admin/ManageLoans/history",
-          url: "#",
+          url: "/Dashboards/Admin/ManageLoans/history",
+          // url: "#",
           allowedRoles: ['ADMIN', 'LOAN_APPROVER'],
         },
         {
           title: "Loan Disbursements",
-          // url: "/Dashboards/Admin/ManageLoans/Disbursements",
-          url: "#",
+          url: "/Dashboards/Admin/ManageLoans/Disbursements",
+          // url: "#",
           allowedRoles: ['ADMIN', 'LOAN_APPROVER'],
         },
       ],
     },
     {
       title: "Contributions",
-      url: "#",
+      // url: "#",
       icon: BookOpen,
       allowedRoles: ['ADMIN', 'CONTRIBUTION_APPROVER'],
       items: [
@@ -108,33 +103,22 @@ const data = {
         },
         {
           title: "Contribution History",
-          // url: "/Dashboards/Admin/ManageContributions/history",
-          url: "#",
+          url: "/Dashboards/Admin/ManageContributions/history",
+          // url: "#",
           allowedRoles: ['ADMIN', 'CONTRIBUTION_APPROVER'],
         },
-        {
-          title: "Set Monthly Limit",
-          // url: "/Dashboards/Admin/ManageContributions/monthly-limit",
-          url: "#",
-          allowedRoles: ['ADMIN', 'CONTRIBUTION_APPROVER'],
-        },
-        {
-          title: "Pending Contributions",
-          // url: "/Dashboards/Admin/ManageContributions/pending",
-          url: "#",
-          allowedRoles: ['ADMIN', 'CONTRIBUTION_APPROVER'],
-        },
+        
         {
           title: "Contribution Payments",
-          // url: "/Dashboards/Admin/ManageContributions/payments",
-          url: "#",
+          url: "/Dashboards/Admin/ManageContributions/payments",
+          // url: "#",
           allowedRoles: ['ADMIN', 'CONTRIBUTION_APPROVER'],
         },
       ],
     },
     {
       title: "KYC",
-      url: "#",
+      //url: "/Dashboards/Admin/ManageKyc",
       icon: Settings2,
       allowedRoles: ['ADMIN', 'KYC_APPROVER'],
       items: [
@@ -143,34 +127,34 @@ const data = {
           url: "/Dashboards/Admin/ManageKyc",
           allowedRoles: ['ADMIN', 'KYC_APPROVER'],
         },
-        {
-          title: "KYC Approvals",
-          // url: "/Dashboards/Admin/ManageKyc/approvals",
-          url: "#",
-          allowedRoles: ['ADMIN', 'KYC_APPROVER'],
-        },
-        {
-          title: "Pending Kyc's",
-          // url: "/Dashboards/Admin/ManageKyc/pending",
-          url: "#",
-          allowedRoles: ['ADMIN', 'KYC_APPROVER'],
-        },
+        // {
+        //   title: "KYC Approvals",
+        //   url: "/Dashboards/Admin/ManageKyc/approvals",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN', 'KYC_APPROVER'],
+        // },
+        // {
+        //   title: "Pending Kyc's",
+        //   url: "/Dashboards/Admin/ManageKyc/pending",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN', 'KYC_APPROVER'],
+        // },
         {
           title: "Rejected Kyc's",
-          // url: "/Dashboards/Admin/ManageKyc/rejected",
-          url: "#",
+          url: "/Dashboards/Admin/ManageKyc/rejected",
+          // url: "#",
           allowedRoles: ['ADMIN', 'KYC_APPROVER'],
         },
-        {
-          title: "Kyc Reports",
-          url: "#",
-          allowedRoles: ['ADMIN', 'KYC_APPROVER'],
-        },
+        // {
+        //   title: "Kyc Reports",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN', 'KYC_APPROVER'],
+        // },
       ],
     },
     {
       title: "Dependants",
-      url: "#",
+      // url: "#",
       icon: BookOpen,
       allowedRoles: ['ADMIN'],
       items: [
@@ -179,16 +163,16 @@ const data = {
           url: "/Dashboards/Admin/ManageDependants",
           allowedRoles: ['ADMIN'],
         },
-        {
-          title: "Dependant Reports",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
+        // {
+        //   title: "Dependant Reports",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
       ],
     },
     {
       title: "Reports",
-      url: "#",
+      // url: "#",
       icon: BookOpen,
       allowedRoles: ['ADMIN'],
       items: [
@@ -197,26 +181,26 @@ const data = {
           url: '/Dashboards/Admin/ManageReports',
           allowedRoles: ['ADMIN'],
         },
-        {
-          title: "Financial Reports",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
-        {
-          title: "User Reports",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
-        {
-          title: "Loan Reports",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
-        {
-          title: "Contribution Reports",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
+        // {
+        //   title: "Financial Reports",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
+        // {
+        //   title: "User Reports",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
+        // {
+        //   title: "Loan Reports",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
+        // {
+        //   title: "Contribution Reports",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
       ],
     },
     {
@@ -225,26 +209,26 @@ const data = {
       icon: BookOpen,
       allowedRoles: ['ADMIN'],
       items: [
-        {
-          title: "User Analytics",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
-        {
-          title: "Loan Analytics",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
-        {
-          title: "Kyc Analytics",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
-        {
-          title: "Contribution Analytics",
-          url: "#",
-          allowedRoles: ['ADMIN'],
-        },
+        // {
+        //   title: "User Analytics",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
+        // {
+        //   title: "Loan Analytics",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
+        // {
+        //   title: "Kyc Analytics",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
+        // {
+        //   title: "Contribution Analytics",
+        //   // url: "#",
+        //   allowedRoles: ['ADMIN'],
+        // },
       ],
     },
   ],
@@ -257,18 +241,18 @@ const data = {
     },
   ],
   System: [
-    {
-      name: "Payment Gateways",
-      url: "#",
-      icon: Frame,
-      allowedRoles: ['ADMIN'],
-    },
-    {
-      name: "Auth Providers",
-      url: "#",
-      icon: PieChart,
-      allowedRoles: ['ADMIN'],
-    },
+    // {
+    //   name: "Payment Gateways",
+    //   // url: "#",
+    //   icon: Frame,
+    //   allowedRoles: ['ADMIN'],
+    // },
+    // {
+    //   name: "Auth Providers",
+    //   // url: "#",
+    //   icon: PieChart,
+    //   allowedRoles: ['ADMIN'],
+    // },
   ],
 }
 

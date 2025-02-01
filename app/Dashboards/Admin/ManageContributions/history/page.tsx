@@ -1,38 +1,44 @@
-import { prisma } from "@/lib/prisma"
+import AdminProtection from '@/app/components/AdminProtection'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import React from 'react'
+import { AppSidebar } from '../../SideBar/components/app-sidebar'
+import { Separator } from '@/components/ui/separator'
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
+import { ContributionHistory } from './components/ContributionHistory'
 
-export default async function ContributionHistory() {
-  const contributions = await prisma.contribution.findMany({
-    include: { user: true },
-  })
 
+export default function page() {
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-4">Contribution History</h1>
-      <table className="min-w-full">
-        <thead>
-          <tr>
-            <th>User</th>
-            <th>Amount</th>
-            <th>Date</th>
-            <th>Payment Method</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {contributions.map((contribution) => (
-            <tr key={contribution.id}>
-              <td>
-                {contribution.user.firstName} {contribution.user.lastName}
-              </td>
-              <td>${contribution.amount.toFixed(2)}</td>
-              <td>{contribution.contributionDate.toLocaleDateString()}</td>
-              <td>{contribution.paymentMethod}</td>
-              <td>{contribution.status}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <AdminProtection>
+    <SidebarProvider>
+    <AppSidebar />
+    <SidebarInset>
+      <header className="flex h-16 shrink-0 items-center gap-2">
+        <div className="flex items-center gap-2 px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4" />
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem className="hidden md:block">
+                <BreadcrumbLink href="#">
+                 Manage Active Loans
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator className="hidden md:block" />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Active Loans</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        </div>
+      </header>
+
+      
+      <div className="flex flex-1 flex-col gap-4 p-4 pt-2">
+      <ContributionHistory />
+      </div>
+    </SidebarInset>
+  </SidebarProvider>
+  </AdminProtection>
   )
 }
-

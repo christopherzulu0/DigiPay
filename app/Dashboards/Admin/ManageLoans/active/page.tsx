@@ -1,64 +1,43 @@
-import { Suspense } from "react"
-import { prisma } from "@/lib/prisma"
-import { ActiveLoansDataTable } from "./data-table"
-import { columns } from "./columns"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { DollarSign } from "lucide-react"
-import { Skeleton } from "@/components/ui/skeleton"
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { AppSidebar } from "../../SideBar/components/app-sidebar"
+import AdminProtection from '@/app/components/AdminProtection'
+import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import React from 'react'
+import { AppSidebar } from '../../SideBar/components/app-sidebar'
+import { Separator } from '@/components/ui/separator'
+import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
+import { EnhancedActiveLoanManagement } from './components/EnhancedActiveLoanManagement'
 
-export default async function ActiveLoans() {
-  const activeLoans = await prisma.loanApplication.findMany({
-    where: { status: "APPROVED" },
-    include: { user: true, loan: true },
-  })
-
-  const totalActiveAmount = activeLoans.reduce((sum, loan) => sum + loan.remainingBalance, 0)
-
+export default function page() {
   return (
-   
+    <AdminProtection>
     <SidebarProvider>
     <AppSidebar />
     <SidebarInset>
+      <header className="flex h-16 shrink-0 items-center gap-2">
+        <div className="flex items-center gap-2 px-4">
+          <SidebarTrigger className="-ml-1" />
+          <Separator orientation="vertical" className="mr-2 h-4" />
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem className="hidden md:block">
+                <BreadcrumbLink href="#">
+                 Manage Active Loans
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator className="hidden md:block" />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Active Loans</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        </div>
+      </header>
 
-   
-    <div className="space-y-6">
-      <h1 className="text-3xl font-bold tracking-tight">Active Loans</h1>
-
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-          <CardTitle className="text-sm font-medium">Total Active Loan Amount</CardTitle>
-          <DollarSign className="h-4 w-4 text-muted-foreground" />
-        </CardHeader>
-        <CardContent>
-          <div className="text-2xl font-bold">ZMW {totalActiveAmount.toFixed(2)}</div>
-        </CardContent>
-      </Card>
-
-      <Suspense fallback={<TableSkeleton />}>
-        <ActiveLoansDataTable columns={columns} data={activeLoans} />
-      </Suspense>
-    </div>
+      
+      <div className="flex flex-1 flex-col gap-4 p-4 pt-2">
+      <EnhancedActiveLoanManagement />
+      </div>
     </SidebarInset>
-    </SidebarProvider>
+  </SidebarProvider>
+  </AdminProtection>
   )
 }
-
-function TableSkeleton() {
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <Skeleton className="h-8 w-[250px]" />
-        <Skeleton className="h-8 w-[200px]" />
-      </div>
-      <div className="border rounded-md">
-        <Skeleton className="h-10 w-full" />
-        {[...Array(5)].map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full" />
-        ))}
-      </div>
-    </div>
-  )
-}
-

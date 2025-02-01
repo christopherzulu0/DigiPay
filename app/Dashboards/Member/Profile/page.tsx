@@ -405,15 +405,15 @@ function ProfileDashboardContent() {
                                       </Select>
                                     </div>
 
-                                    <Calendar
-                                      mode="single"
-                                      selected={field.value}
-                                      onSelect={field.onChange}
+                                <Calendar
+                                  mode="single"
+                                  selected={field.value}
+                                  onSelect={field.onChange}
                                       month={currentDate}
-                                      disabled={(date) =>
-                                        date > new Date() || date < new Date("1900-01-01")
-                                      }
-                                      initialFocus
+                                  disabled={(date) =>
+                                    date > new Date() || date < new Date("1900-01-01")
+                                  }
+                                  initialFocus
                                       showOutsideDays={false}
                                     />
                                   </>
@@ -523,7 +523,7 @@ export default function Profile() {
   return (
     <QueryClientProvider client={queryClient}>
       <RoleProtection>
-        <ProfileDashboardContent />
+      <ProfileDashboardContent />
       </RoleProtection>
     </QueryClientProvider>
   )

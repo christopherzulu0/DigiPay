@@ -1,0 +1,140 @@
+import { NextResponse } from "next/server"
+import { getAuth } from "@clerk/nextjs/server"
+import prisma from "@/lib/prisma"
+import { NextRequest } from "next/server"
+
+export async function GET(request: NextRequest) {
+  try {
+    const { userId } = getAuth(request)
+
+    if (!userId) {
+      return new NextResponse("Unauthorized", { status: 401 })
+    }
+
+    // Get the user from the database
+    const user = await prisma.user.findFirst({
+      where: { 
+        clerkUserId: userId 
+      },
+      select: {
+        id: true,
+        memberId: true,
+        firstName: true,
+        lastName: true,
+        email: true,
+      },
+    })
+
+    if (!user) {
+      return new NextResponse("User not found", { status: 404 })
+    }
+
+    // Get all loans for the user with related data
+    const loans = await prisma.loanApplication.findMany({
+      where: { userId: user.id },
+      include: {
+        loan: {
+          select: {
+            id: true,
+            categoryId: true,
+            name: true,
+            amount: true,
+            duration: true,
+            percentage: true,
+            description: true,
+          },
+        },
+        transactions: {
+          select: {
+            amount: true,
+            transactionDate: true,
+          },
+          orderBy: {
+            transactionDate: 'desc',
+          },
+        },
+      },
+      orderBy: {
+        applicationDate: 'desc',
+      },
+    })
+
+    // Transform the data to match the expected format
+    const transformedLoans = loans.map(loan => {
+      // Calculate payment schedule based on loan details
+      const totalAmount = loan.amount * (1 + (loan.loan.percentage / 100))
+      const monthlyPayment = totalAmount / loan.duration
+      const paymentSchedule = Array.from({ length: loan.duration }, (_, index) => {
+        const dueDate = new Date(loan.applicationDate)
+        dueDate.setMonth(dueDate.getMonth() + index + 1)
+        return {
+          dueDate: dueDate.toISOString(),
+          amount: monthlyPayment,
+          status: "PENDING"
+        }
+      })
+
+      return {
+        ...loan,
+        applicationDate: loan.applicationDate.toISOString(),
+        approvedAt: loan.approvedAt?.toISOString(),
+        lastPaymentDate: loan.lastPaymentDate?.toISOString(),
+        paymentSchedule,
+        loan: {
+          ...loan.loan,
+        },
+      }
+    })
+
+    return NextResponse.json({
+      user,
+      loans: transformedLoans,
+    })
+  } catch (error) {
+    console.error("[LOANS_HISTORY_GET]", error)
+    return new NextResponse("Internal Server Error", { status: 500 })
+  }
+}
+
+export async function DELETE(
+  request: NextRequest,
+  { params }: { params: { loanId: string } }
+) {
+  try {
+    const { userId } = getAuth(request)
+
+    if (!userId) {
+      return new NextResponse("Unauthorized", { status: 401 })
+    }
+
+    const { loanId } = params
+
+    if (!loanId) {
+      return new NextResponse("Loan ID is required", { status: 400 })
+    }
+
+    // Get the user from the database
+    const user = await prisma.user.findFirst({
+      where: { 
+         clerkUserId  : userId 
+      },
+    })
+
+    if (!user) {
+      return new NextResponse("User not found", { status: 404 })
+    }
+
+    // Delete the loan
+    await prisma.loanApplication.delete({
+      where: {
+        id: parseInt(loanId),
+        userId: user.id,
+      },
+    })
+
+    return NextResponse.json({ message: "Loan deleted successfully" })
+  } catch (error) {
+    console.error("[LOAN_DELETE]", error)
+    return new NextResponse("Internal Server Error", { status: 500 })
+  }
+} 
