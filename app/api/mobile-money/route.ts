@@ -31,12 +31,12 @@ export async function POST(request: Request) {
     }
 
     const body = await request.json();
-    const { phoneNumber, amount, referenceNumber } = body;
+    const { phoneNumber, amount, referenceNumber, paymentMethod } = body;
 
     // Validate required fields
-    if (!phoneNumber || !amount || !referenceNumber) {
+    if (!phoneNumber || !amount || !referenceNumber || !paymentMethod) {
       return NextResponse.json({ 
-        error: 'Missing required fields: phoneNumber, amount, referenceNumber' 
+        error: 'Missing required fields: phoneNumber, amount, referenceNumber, paymentMethod' 
       }, { status: 400 });
     }
 
@@ -112,7 +112,7 @@ export async function POST(request: Request) {
           ${referenceNumber},
           ${formattedPhone},
           ${parseFloat(amount)},
-          'Approved',
+          'PENDING',
           'MOBILE_MONEY',
           ${JSON.stringify(data)},
           NOW(),

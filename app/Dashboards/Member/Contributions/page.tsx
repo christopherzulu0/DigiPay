@@ -323,7 +323,8 @@ function Contributed() {
       const response = await axios.post('/api/mobile-money', {
         phoneNumber: mobileMoneyData.phoneNumber,
         amount: mobileMoneyData.amount,
-        referenceNumber
+        referenceNumber,
+        paymentMethod: formData.paymentMethod
       });
 
       if (response.data.success) {
@@ -347,7 +348,7 @@ function Contributed() {
                 await submitContribution.mutateAsync({
                   ...formData,
                   amount: mobileMoneyData.amount,
-                  paymentMethod: 'mobileMoney',
+                  paymentMethod: formData.paymentMethod,
                   status: 'PENDING'
                 });
 
