@@ -3,65 +3,77 @@ import prisma from '@/lib/prisma';
 import { auth } from '@clerk/nextjs/server';
 import { clerkClient } from '@clerk/nextjs/server';
 
-// GET: Get user by ID 
-export async function GET(request: Request, { params }: { params: { id: string } }) {
-  console.log('GET: Attempting to fetch user data');
+// GET all users (no restrictions)
+export async function GET(request: Request) {
+  // Check if this is a request for a specific user
+  const url = new URL(request.url)
+  const userId = url.searchParams.get('userId')
+
   try {
-    // Get the session using Clerk's auth function
-    const session = await auth();
+    if (userId) {
+      // Get specific user (requires auth)
+      const session = await auth();
+      if (!session || session.userId === null) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      }
 
-    // Check if the user is authenticated
-    if (!session || session.userId === null) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+      const user = await prisma.user.findUnique({
+        where: {
+          clerkUserId: session.userId,
+        },
+        select: {
+          id: true,
+          role: true,
+          clerkUserId: true,
+          nrcPassportImage: true,
+        },
+      });
+
+      if (!user) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 });
+      }
+
+      const transformedUser = {
+        ...user,
+        nrcPassportImage: user.nrcPassportImage?.length > 0
+          ? Buffer.from(user.nrcPassportImage).toString('base64')
+          : null,
+      };
+
+      return NextResponse.json(transformedUser);
+    } else {
+      // Get all users (no auth required)
+      const users = await prisma.user.findMany({
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          email: true,
+          role: true,
+          status: true,
+          memberId: true
+        },
+        orderBy: {
+          firstName: 'asc'
+        }
+      })
+
+      return NextResponse.json(users)
     }
-
-    // Fetch the user from the database using the clerkUserId
-    const user = await prisma.user.findUnique({
-      where: {
-        clerkUserId: session.userId,
-      },
-      select: {
-        id: true,
-        role: true,
-        clerkUserId: true,
-        nrcPassportImage: true,
-
-      },
-    });
-
-    // Check if the user exists
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
-    }
-
-
-    const transformedUser = {
-      ...user,
-      nrcPassportImage: user.nrcPassportImage?.length > 0
-        ? Buffer.from(user.nrcPassportImage).toString('base64')
-        : null,
-    };
-
-    return NextResponse.json(transformedUser);
   } catch (error) {
-    console.error('GET: Error fetching user:', error);
-    return NextResponse.json({ error: 'Failed to fetch user' }, { status: 500 });
+    console.error('Error:', error);
+    return NextResponse.json({ error: 'Failed to fetch user(s)' }, { status: 500 });
   }
 }
 
 // PUT: Update user by ID
-export async function PUT(request: Request, { params }: { params: { id: string } }) {
-  console.log('PUT: Attempting to update user');
+export async function PUT(request: Request) {
   try {
-    // Get the session using Clerk's auth function
     const session = await auth();
-
-    // Check if the user is authenticated
     if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch the user from the database using the clerkUserId
     const user = await prisma.user.findUnique({
       where: {
         clerkUserId: session.userId,
@@ -73,15 +85,11 @@ export async function PUT(request: Request, { params }: { params: { id: string }
       },
     });
 
-    // Check if the user exists
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-
-
     const body = await request.json();
-    console.log('PUT: Received body:', body);
 
     const updatedUser = await prisma.user.update({
       where: { id: user?.id },
@@ -91,39 +99,31 @@ export async function PUT(request: Request, { params }: { params: { id: string }
         primaryContact: body.primaryContact,
         residentialAddress: body.residentialAddress,
         dob: new Date(body.dob),
-        // Add other fields as needed
       },
     });
 
-    // If updating own profile, sync with Clerk
-    if (updatedUser.clerkUserId ) {
+    if (updatedUser.clerkUserId) {
       await clerkClient.users.updateUser(updatedUser.clerkUserId, {
         firstName: body.firstName,
         lastName: body.lastName,
       });
     }
 
-    console.log('PUT: User updated successfully');
     return NextResponse.json(updatedUser);
   } catch (error) {
-    console.error('PUT: Error updating user:', error);
+    console.error('Error updating user:', error);
     return NextResponse.json({ error: 'Error updating user' }, { status: 500 });
   }
 }
 
 // POST: Create a new user
 export async function POST(request: Request) {
-  console.log('POST: Attempting to create a new user');
   try {
-    // Get the session using Clerk's auth function
     const session = await auth();
-
-    // Check if the user is authenticated
     if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch the user from the database using the clerkUserId
     const user = await prisma.user.findUnique({
       where: {
         clerkUserId: session.userId,
@@ -135,7 +135,6 @@ export async function POST(request: Request) {
       },
     });
 
-    // Check if the user exists
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
@@ -157,32 +156,26 @@ export async function POST(request: Request) {
         joinedDate: new Date(),
         status: 'PENDING',
         role: 'MEMBER',
-        clerkUserId: body.clerkUserId, // If linking to existing Clerk user
-        password: 'defaultPassword123', // Note: Implement proper password handling
+        clerkUserId: body.clerkUserId,
+        password: 'defaultPassword123',
       },
     });
 
-    console.log('POST: User created successfully');
     return NextResponse.json(users);
   } catch (error) {
-    console.error('POST: Error creating user:', error);
+    console.error('Error creating user:', error);
     return NextResponse.json({ error: 'Error creating user' }, { status: 500 });
   }
 }
 
-// DELETE: Delete user by ID
-export async function DELETE(request: Request, { params }: { params: { id: string } }) {
-  console.log('DELETE: Attempting to delete user');
+// DELETE: Delete user
+export async function DELETE(request: Request) {
   try {
-// Get the session using Clerk's auth function
     const session = await auth();
-
-    // Check if the user is authenticated
     if (!session || session.userId === null) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch the user from the database using the clerkUserId
     const user = await prisma.user.findUnique({
       where: {
         clerkUserId: session.userId,
@@ -194,11 +187,9 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
       },
     });
 
-    // Check if the user exists
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
-
 
     const userToDelete = await prisma.user.findUnique({
       where: { id: user?.id },
@@ -208,20 +199,17 @@ export async function DELETE(request: Request, { params }: { params: { id: strin
       return NextResponse.json({ error: 'User to delete not found' }, { status: 404 });
     }
 
-    // Delete user from your database
     await prisma.user.delete({
       where: { id: user?.id },
     });
 
-    // If the user has a Clerk ID, delete from Clerk as well
     if (userToDelete.clerkUserId) {
       await clerkClient.users.deleteUser(userToDelete.clerkUserId);
     }
 
-    console.log('DELETE: User deleted successfully');
     return NextResponse.json({ message: 'User deleted successfully' });
   } catch (error) {
-    console.error('DELETE: Error deleting user:', error);
+    console.error('Error deleting user:', error);
     return NextResponse.json({ error: 'Error deleting user' }, { status: 500 });
   }
 }

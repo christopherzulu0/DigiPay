@@ -266,32 +266,32 @@ export default function Dependents() {
     }
   }
 
-  const handleExportCSV = () => {
-    const headers = ['First Name', 'Last Name', 'Relationship', 'NRC/Passport/Birth Record', 'Gender', 'Date of Birth', 'Primary Contact', 'Email', 'Profile Completeness']
-    const csvContent = [
-      headers.join(','),
-      ...filteredDependents.map(d => 
-        [d.firstName, d.lastName, d.relationship, d.nrcPassportBirthRecordNumber, d.gender, d.dob, d.primaryContact, d.email, d.profileCompleteness].join(',')
-      )
-    ].join('\n')
+  // const handleExportCSV = () => {
+  //   const headers = ['First Name', 'Last Name', 'Relationship', 'NRC/Passport/Birth Record', 'Gender', 'Date of Birth', 'Primary Contact', 'Email', 'Profile Completeness']
+  //   const csvContent = [
+  //     headers.join(','),
+  //     ...filteredDependents.map(d => 
+  //       [d.firstName, d.lastName, d.relationship, d.nrcPassportBirthRecordNumber, d.gender, d.dob, d.primaryContact, d.email, d.profileCompleteness].join(',')
+  //     )
+  //   ].join('\n')
 
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const link = document.createElement('a')
-    if (link.download !== undefined) {
-      const url = URL.createObjectURL(blob)
-      link.setAttribute('href', url)
-      link.setAttribute('download', 'dependents.csv')
-      link.style.visibility = 'hidden'
-      document.body.appendChild(link)
-      link.click()
-      document.body.removeChild(link)
-    }
-  }
+  //   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
+  //   const link = document.createElement('a')
+  //   if (link.download !== undefined) {
+  //     const url = URL.createObjectURL(blob)
+  //     link.setAttribute('href', url)
+  //     link.setAttribute('download', 'dependents.csv')
+  //     link.style.visibility = 'hidden'
+  //     document.body.appendChild(link)
+  //     link.click()
+  //     document.body.removeChild(link)
+  //   }
+  // }
 
-  const handleImportCSV = (file: File) => {
-    // TODO: Implement CSV import functionality
-    toast({ title: "Info", description: "CSV import functionality will be implemented soon" })
-  }
+  // const handleImportCSV = (file: File) => {
+  //   // TODO: Implement CSV import functionality
+  //   toast({ title: "Info", description: "CSV import functionality will be implemented soon" })
+  // }
 
   const dependentStats = useMemo(() => {
     const totalDependents = filteredDependents.length
@@ -429,7 +429,7 @@ export default function Dependents() {
           <div className="flex justify-between items-center">
             <div className="flex space-x-2">
              
-              <Button variant="outline" onClick={handleExportCSV}>
+              {/* <Button variant="outline" onClick={handleExportCSV}>
                 <Download className="mr-2 h-4 w-4" /> Export CSV
               </Button>
               <label htmlFor="import-csv" className="cursor-pointer">
@@ -448,7 +448,7 @@ export default function Dependents() {
                     handleImportCSV(file)
                   }
                 }}
-              />
+              /> */}
               <Button variant="destructive" onClick={handleDeleteDependents} disabled={selectedDependents.length === 0}>
                 <Trash2 className="mr-2 h-4 w-4" /> Delete Selected
               </Button>
