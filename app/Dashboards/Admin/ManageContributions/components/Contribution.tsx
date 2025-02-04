@@ -24,15 +24,14 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { toast } from '@/hooks/use-toast'
 import { allocateContribution } from '../../../Member/utils/contributionAllocation'
 import { MonthlyContributionSettings } from './MonthlyContributionSettings'
-import * as XLSX from 'xlsx'
-import { useQuery } from '@tanstack/react-query'
-import axios from 'axios'
+
 
 interface User {
   id: number
   firstName: string
   lastName: string
   email: string
+  memberId: string
   joinedDate?: string
 }
 
@@ -60,41 +59,20 @@ interface Contribution {
   amount: number
   contributionDate: string
   paymentMethod: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
+  status: string
+  approvedById: number | null
+  approvedAt: string | null
   notes: string
   tags: string[]
-  approvedById?: number
-  approvedAt?: string
-  user?: User
-}
-
-interface ContributionRecord {
-  id: number
-  userId: number
-  amount: number
-  contributionDate: string
-  paymentMethod: string
-  status: 'PENDING' | 'APPROVED' | 'REJECTED'
-  notes?: string
-  approvedById?: number
-  approvedAt?: string
-  userName?: string
-  email?: string
-  joinedDate?: string
-  tags?: string[]
-}
-
-interface ImportResult {
-  success: boolean
-  results: {
-    successful: number
-    failed: number
-    details: Array<{
-      success: boolean
-      error?: string
-      record: any
-    }>
-  }
+  nextPaymentDate?: string
+  nextPaymentAmount?: number
+  user: User
+  accountTransaction: AccountTransaction
+  approvedBy?: ApprovedBy
+  goal?: Goal
+  allocation?: number;
+  remainingAmount?: number;
+  allocations?: {month: string, amount: number}[];
 }
 
 function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; setDate: (date: DateRange | undefined) => void }) {
@@ -140,37 +118,9 @@ function DatePickerWithRange({ date, setDate }: { date: DateRange | undefined; s
   )
 }
 
-// Function to process import records by removing userName
-const processImportRecords = (rawRecords: unknown[]): ContributionRecord[] => {
-  return rawRecords.map(record => {
-    const recordObj = record as Record<string, any>
-    const { userName, ...processedRecord } = recordObj
-    
-    // Ensure status is one of the valid values
-    let status = 'PENDING' as const
-    if (processedRecord.status) {
-      const upperStatus = processedRecord.status.toUpperCase()
-      if (upperStatus === 'APPROVED' || upperStatus === 'REJECTED') {
-        status = upperStatus as 'APPROVED' | 'REJECTED'
-      }
-    }
-
-    return {
-      id: processedRecord.id ? Number(processedRecord.id) : 0,
-      userId: Number(processedRecord.userId),
-      amount: Number(processedRecord.amount),
-      status,
-      approvedById: processedRecord.approvedById ? Number(processedRecord.approvedById) : undefined,
-      contributionDate: processedRecord.contributionDate || new Date().toISOString().split('T')[0],
-      paymentMethod: processedRecord.paymentMethod || 'BANK_TRANSFER',
-      notes: processedRecord.notes || ''
-    } as ContributionRecord
-  })
-}
-
 export default function EnhancedAdminContributionSection() {
-  const [contributions, setContributions] = useState<ContributionRecord[]>([])
-  const [selectedContribution, setSelectedContribution] = useState<ContributionRecord | null>(null)
+  const [contributions, setContributions] = useState<Contribution[]>([])
+  const [selectedContribution, setSelectedContribution] = useState<Contribution | null>(null)
   const [selectedContributions, setSelectedContributions] = useState<number[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -190,18 +140,6 @@ export default function EnhancedAdminContributionSection() {
   const [monthlyContribution, setMonthlyContribution] = useState("")
   const [isSettingMonthlyContribution, setIsSettingMonthlyContribution] = useState(false)
   const [currentMonthlyContribution, setCurrentMonthlyContribution] = useState<string | null>(null)
-  const [isDownloadingExcel, setIsDownloadingExcel] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
-  const [importErrors, setImportErrors] = useState<string[]>([])
-
-  // Fetch users for template
-  const { data: users, isLoading: isLoadingUsers } = useQuery<User[]>({
-    queryKey: ['users-for-template'],
-    queryFn: async () => {
-      const response = await axios.get('/api/users')
-      return response.data
-    }
-  })
 
   useEffect(() => {
     const fetchContributions = async () => {
@@ -605,164 +543,16 @@ export default function EnhancedAdminContributionSection() {
     }
   }
 
-  const downloadTemplate = async () => {
-    try {
-      setIsDownloadingExcel(true)
-      
-      if (isLoadingUsers) {
-        toast({
-          title: "Loading Users",
-          description: "Please wait while we load user data...",
-        })
-        return
-      }
-
-      if (!users || users.length === 0) {
-        toast({
-          variant: "destructive",
-          title: "No Users Available",
-          description: "Could not load user data for the template. Please try again.",
-        })
-        return
-      }
-
-      // Fetch existing contributions
-      const contributionsResponse = await axios.get('/api/contributions/import-export')
-      const existingContributions = contributionsResponse.data || []
-
-      // Create template rows for each user
-      const template = users.map((user: User) => {
-        const userContribution = existingContributions.find((c: any) => String(c.userId) === String(user.id))
-        
-        // Format dates to only show the date part (YYYY-MM-DD)
-        const formatDate = (dateString: string | null | undefined) => {
-          if (!dateString) return ''
-          return new Date(dateString).toISOString().split('T')[0]
-        }
-        
-        return {
-          id: userContribution?.id || '',
-          userId: String(user.id),
-          userName: `${user.firstName} ${user.lastName} `,
-          amount: userContribution?.amount || '',
-          contributionDate: formatDate(userContribution?.contributionDate),
-          paymentMethod: userContribution?.paymentMethod || '',
-          status: userContribution?.status || 'PENDING',
-          notes: userContribution?.notes || '',
-          approvedById: userContribution?.approvedById || '',
-          approvedAt: formatDate(userContribution?.approvedAt)
-        }
-      })
-
-      const ws = XLSX.utils.json_to_sheet(template)
-      const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, ws, 'Template')
-      XLSX.writeFile(wb, 'contribution_import_template.xlsx')
-
-      toast({
-        title: "Template Downloaded",
-        description: `Template includes ${users.length} users. The userName column is for reference only and will be ignored during import.`,
-      })
-    } catch (error) {
-      console.error('Template download error:', error)
-      toast({
-        variant: "destructive",
-        title: "Download Failed",
-        description: "There was an error downloading the template. Please try again.",
-      })
-    } finally {
-      setIsDownloadingExcel(false)
-    }
-  }
-
-  const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0]
-    if (!file) return
-
-    try {
-      setIsUploading(true)
-      setImportErrors([])
-
-      const fileReader = new FileReader()
-      
-      const readFileAsync = () => new Promise((resolve, reject) => {
-        fileReader.onload = (e) => resolve(e.target?.result)
-        fileReader.onerror = (error) => reject(error)
-        fileReader.readAsBinaryString(file)
-      })
-
-      const data = await readFileAsync()
-      
-      // Parse XLSX
-      const workbook = XLSX.read(data, { type: 'binary' })
-      const sheetName = workbook.SheetNames[0]
-      const rawRecords = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName])
-      const records = processImportRecords(rawRecords)
-
-      if (!records || records.length === 0) {
-        toast({
-          variant: "destructive",
-          title: "Import Failed",
-          description: "The file appears to be empty. Please check the file and try again.",
-        })
-        return
-      }
-
-      // Send records to the API
-      const response = await axios.post('/api/contributions/import-export', { 
-        records,
-        mode: 'upsert'
-      })
-      
-      const result: ImportResult = response.data
-
-      if (result.success) {
-        toast({
-          title: "Import Successful",
-          description: `Successfully processed ${result.results.successful} records. ${result.results.failed} records failed.`,
-        })
-
-        // Show errors if any
-        const errors = result.results.details
-          .filter(detail => !detail.success)
-          .map(detail => `Row ${detail.record.id || 'Unknown'}: ${detail.error}`)
-        
-        if (errors.length > 0) {
-          setImportErrors(errors)
-        }
-      }
-    } catch (error) {
-      console.error('Import error:', error)
-      if (axios.isAxiosError(error) && error.response?.data?.error) {
-        toast({
-          variant: "destructive",
-          title: "Import Failed",
-          description: error.response.data.error,
-        })
-      } else {
-        toast({
-          variant: "destructive",
-          title: "Import Failed",
-          description: "There was an error importing the data. Please check the file format and try again.",
-        })
-      }
-    } finally {
-      setIsUploading(false)
-      // Reset the input
-      event.target.value = ''
-    }
-  }
-
   const filteredContributions = contributions.filter(c => 
     (searchTerm === '' || 
      c.userId.toString().includes(searchTerm) || 
      c.amount.toString().includes(searchTerm) ||
-     c.userName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     c.paymentMethod?.toLowerCase().includes(searchTerm.toLowerCase())) &&
+     c.user.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+     c.user.lastName.toLowerCase().includes(searchTerm.toLowerCase())) &&
     (statusFilter === 'all' || c.status === statusFilter) &&
     (paymentMethodFilter === 'all' || c.paymentMethod === paymentMethodFilter) &&
-    (!dateRange?.from || new Date(c.contributionDate || '') >= dateRange.from) &&
-    (!dateRange?.to || new Date(c.contributionDate || '') <= dateRange.to) &&
+    (!dateRange?.from || new Date(c.contributionDate) >= dateRange.from) &&
+    (!dateRange?.to || new Date(c.contributionDate) <= dateRange.to) &&
     (c.amount >= amountRange[0] && c.amount <= amountRange[1])
   )
 
@@ -782,7 +572,7 @@ export default function EnhancedAdminContributionSection() {
   }
 
   const chartData = contributions.reduce((acc, contribution) => {
-    const date = new Date(contribution.contributionDate || '').toLocaleDateString()
+    const date = new Date(contribution.contributionDate).toLocaleDateString()
     if (!acc[date]) {
       acc[date] = { date, totalAmount: 0, count: 0 }
     }
@@ -821,36 +611,6 @@ export default function EnhancedAdminContributionSection() {
           <div className="flex space-x-2">
             <Button onClick={handleExport}><Download className="mr-2 h-4 w-4" />Export</Button>
             <Button onClick={handleBatchUpload}><Upload className="mr-2 h-4 w-4" />Batch Upload</Button>
-          
-          <div className="flex justify-between items-center">
-          <div className="flex space-x-2">
-            <Button
-              variant="outline"
-              onClick={downloadTemplate}
-              disabled={isDownloadingExcel || isLoadingUsers}
-            >
-              {isDownloadingExcel ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="mr-2 h-4 w-4" />
-              )}
-              Download Excel Template
-            </Button>
-            <Input
-              type="file"
-              accept=".xlsx"
-              onChange={handleImport}
-              disabled={isUploading}
-              className="max-w-sm"
-            />
-            {isUploading && (
-              <div className="flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="text-sm text-muted-foreground">Uploading...</span>
-              </div>
-            )}
-          </div>
-        </div>
           </div>
         </div>
         
@@ -1020,7 +780,7 @@ export default function EnhancedAdminContributionSection() {
                                   setUserProfileVisible(true)
                                 }}
                               >
-                                {contribution.userName}
+                                {contribution.user?.firstName} {contribution.user?.lastName}
                               </Button>
                             </TooltipTrigger>
                             <TooltipContent>
@@ -1030,12 +790,12 @@ export default function EnhancedAdminContributionSection() {
                         </TooltipProvider>
                       </TableCell>
                         <TableCell>ZMW {contribution.amount.toFixed(2)}</TableCell>
-                      <TableCell>{new Date(contribution.contributionDate || '').toLocaleDateString()}</TableCell>
+                      <TableCell>{new Date(contribution.contributionDate).toLocaleDateString()}</TableCell>
                       <TableCell>{contribution.paymentMethod}</TableCell>
                       <TableCell>
                         <Badge variant={
-                          contribution.status === 'APPROVED' ? 'success' :
-                          contribution.status === 'PENDING' ? 'outline' :
+                          contribution.status === 'Approved' ? 'success' :
+                          contribution.status === 'Pending' ? 'warning' :
                           'destructive'
                         }>
                           {contribution.status}
@@ -1187,8 +947,8 @@ export default function EnhancedAdminContributionSection() {
                 <div className="flex items-center space-x-4">
                   <User className="h-12 w-12 text-gray-400" />
                   <div>
-                    <h2 className="text-xl font-bold">{contributions.find(c => c.userId === selectedUserId)?.userName}</h2>
-                    <p className="text-sm text-gray500">{contributions.find(c => c.userId === selectedUserId)?.email}</p>
+                    <h2 className="text-xl font-bold">{contributions.find(c => c.userId === selectedUserId)?.user?.firstName} {contributions.find(c => c.userId === selectedUserId)?.user?.lastName}</h2>
+                    <p className="text-sm text-gray500">{contributions.find(c => c.userId === selectedUserId)?.user?.email}</p>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
@@ -1198,7 +958,7 @@ export default function EnhancedAdminContributionSection() {
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-500">Join Date</p>
-                    <p>{new Date(contributions.find(c => c.userId === selectedUserId)?.joinedDate || '').toLocaleDateString()}</p>
+                    <p>{new Date(contributions.find(c => c.userId === selectedUserId)?.user?.joinedDate || '').toLocaleDateString()}</p>
                   </div>
                   <div>
                     <p className="text-sm font-medium text-gray-500">Total Contributions</p>
@@ -1212,7 +972,7 @@ export default function EnhancedAdminContributionSection() {
                       .filter(c => c.userId === selectedUserId)
                       .map(c => (
                         <li key={c.id} className="flex justify-between items-center">
-                          <span>{new Date(c.contributionDate || '').toLocaleDateString()}</span>
+                          <span>{new Date(c.contributionDate).toLocaleDateString()}</span>
                           <span>ZMW {c.amount.toFixed(2)}</span>
                           <span className={`px-2 py-1 rounded-full text-xs font-semibold ${
                             c.status === 'Approved' ? 'bg-green-100 text-green-800' :
@@ -1230,23 +990,6 @@ export default function EnhancedAdminContributionSection() {
             )}
           </DialogContent>
         </Dialog>
-
-        
-
-        {/* Error Display */}
-        {importErrors.length > 0 && (
-          <Alert variant="destructive">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Import Errors</AlertTitle>
-            <AlertDescription>
-              <ul className="list-disc pl-4 mt-2">
-                {importErrors.map((error, index) => (
-                  <li key={index}>{error}</li>
-                ))}
-              </ul>
-            </AlertDescription>
-          </Alert>
-        )}
       </div>
       </>
   )

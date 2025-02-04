@@ -361,3 +361,15 @@ enum UserStatus {
   REJECTED
   PENDING
 }
+
+model Transaction {
+  id              String   @id
+  referenceNumber String   @unique
+  phoneNumber     String?
+  amount          Float
+  status          String   // PENDING, SUCCESS, FAILED
+  type            String   // MOBILE_MONEY, BANK_TRANSFER, etc.
+  rawResponse     String?  // Store the raw API response
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}

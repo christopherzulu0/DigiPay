@@ -126,7 +126,7 @@ export async function POST(request: Request) {
           amount: parsedAmount,
           paymentMethod,
           goalId: goalId ? parseInt(goalId) : undefined,
-          status: 'Pending',
+          status: 'Approved',
           contributionDate: new Date(),
           transactionId: transaction.id
         },
@@ -224,7 +224,7 @@ export async function PUT(request: Request) {
             }))
           }
         } : undefined,
-        ...(status === 'APPROVED' ? {
+        ...(status === 'Approved' ? {
           approvedById: user?.id,
           approvedAt: new Date()
         } : {})

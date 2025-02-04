@@ -60,6 +60,12 @@ interface ContributionFormData {
   status?: string;
 }
 
+interface MobileMoneyPaymentData {
+  phoneNumber: string;
+  amount: string;
+  referenceNumber: string;
+}
+
 interface ContributionGoal {
   id: number
   targetAmount: number
@@ -72,9 +78,10 @@ interface ContributionGoal {
 }
 
 const PAYMENT_METHODS = [
-  { value: 'bankTransfer', label: 'Bank Transfer' },
-  { value: 'mobileMoney', label: 'Mobile Money' },
-  { value: 'cash', label: 'Cash' },
+  // { value: 'bankTransfer', label: 'Bank Transfer' },
+  { value: 'Airtel ZM', label: 'Airtel ZM' },
+  { value: 'MTN ZM', label: 'MTN ZM' },
+  { value: 'Zamtel ZM', label: 'Zamtel ZM' },
 ]
 
 const CONTRIBUTION_CATEGORIES = [
@@ -103,6 +110,15 @@ function Contributed() {
   })
   const [monthlyContribution, setMonthlyContribution] = useState(0)
   const [lastPaidMonth, setLastPaidMonth] = useState<Date | null>(null)
+  const [isMobileMoneyDialogOpen, setIsMobileMoneyDialogOpen] = useState(false)
+  const [mobileMoneyData, setMobileMoneyData] = useState<MobileMoneyPaymentData>({
+    phoneNumber: '',
+    amount: '',
+    referenceNumber: ''
+  })
+  const [isProcessingPayment, setIsProcessingPayment] = useState(false)
+  const [paymentStatus, setPaymentStatus] = useState<string | null>(null)
+  const [statusCheckInterval, setStatusCheckInterval] = useState<NodeJS.Timeout | null>(null)
 
   // Fetch contributions
   const { data: contributions, isLoading: isLoadingContributions, error: contributionsError } = useQuery<Contribution[]>({
@@ -288,6 +304,130 @@ function Contributed() {
     }
   });
 
+  // Add this function to handle mobile money payment
+  const handleMobileMoneyPayment = async () => {
+    try {
+      setIsProcessingPayment(true);
+      setPaymentStatus('PENDING');
+      
+      // Generate reference number
+      const referenceNumber = `CONT${Date.now()}${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+      
+      // Update mobile money data with the reference number
+      setMobileMoneyData(prev => ({
+        ...prev,
+        referenceNumber
+      }));
+
+      // Initiate mobile money payment
+      const response = await axios.post('/api/mobile-money', {
+        phoneNumber: mobileMoneyData.phoneNumber,
+        amount: mobileMoneyData.amount,
+        referenceNumber
+      });
+
+      if (response.data.success) {
+        toast({
+          title: "Payment Initiated",
+          description: "Please check your phone for the payment prompt.",
+        });
+
+        // Start checking payment status
+        const interval = setInterval(async () => {
+          try {
+            const statusResponse = await axios.get(`/api/mobile-money?transactionId=${response.data.transactionId}`);
+            console.log('Payment status check:', statusResponse.data);
+            
+            if (statusResponse.data.status === 'SUCCESS') {
+              clearInterval(interval);
+              setPaymentStatus('SUCCESS');
+              
+              try {
+                // Only create contribution after confirmed successful payment
+                await submitContribution.mutateAsync({
+                  ...formData,
+                  amount: mobileMoneyData.amount,
+                  paymentMethod: 'mobileMoney',
+                  status: 'PENDING'
+                });
+
+                setIsMobileMoneyDialogOpen(false);
+                setMobileMoneyData({
+                  phoneNumber: '',
+                  amount: '',
+                  referenceNumber: ''
+                });
+
+                toast({
+                  title: "Payment Successful",
+                  description: "Your contribution has been recorded.",
+                  variant: "default",
+                  className: "bg-green-500 text-white",
+                });
+              } catch (error) {
+                console.error('Error recording contribution:', error);
+                toast({
+                  title: "Error",
+                  description: "Payment was successful but failed to record contribution. Please contact support.",
+                  variant: "destructive"
+                });
+              }
+              setIsProcessingPayment(false);
+            } else if (statusResponse.data.status === 'FAILED') {
+              clearInterval(interval);
+              setPaymentStatus('FAILED');
+              setIsProcessingPayment(false);
+              toast({
+                title: "Payment Failed",
+                description: "The mobile money payment failed. Please try again.",
+                variant: "destructive"
+              });
+            }
+            // If status is still PENDING, continue checking
+          } catch (error) {
+            console.error('Error checking payment status:', error);
+            clearInterval(interval);
+            setIsProcessingPayment(false);
+            setPaymentStatus('FAILED');
+            toast({
+              title: "Error",
+              description: "Failed to check payment status. Please contact support.",
+              variant: "destructive"
+            });
+          }
+        }, 5000); // Check every 5 seconds
+
+        setStatusCheckInterval(interval);
+      } else {
+        setIsProcessingPayment(false);
+        setPaymentStatus('FAILED');
+        toast({
+          title: "Payment Failed",
+          description: "Failed to initiate payment. Please try again.",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('Mobile money payment error:', error);
+      setIsProcessingPayment(false);
+      setPaymentStatus('FAILED');
+      toast({
+        title: "Payment Failed",
+        description: "Failed to initiate mobile money payment. Please try again.",
+        variant: "destructive"
+      });
+    }
+  };
+
+  // Clean up interval on unmount
+  useEffect(() => {
+    return () => {
+      if (statusCheckInterval) {
+        clearInterval(statusCheckInterval)
+      }
+    }
+  }, [statusCheckInterval])
+
   const handleInputChange = (field: keyof ContributionFormData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
   }
@@ -316,17 +456,25 @@ function Contributed() {
       return
     }
 
+    // Check if payment method is mobile money
+    if (PAYMENT_METHODS.some(method => method.value === formData.paymentMethod)) {
+      setMobileMoneyData(prev => ({
+        ...prev,
+        amount: formData.amount
+      }))
+      setIsMobileMoneyDialogOpen(true)
+      return
+    }
+
+    // Only proceed with direct submission for non-mobile money payments
     try {
-      // Submit the contribution without allocation first
       await submitContribution.mutateAsync({
         ...formData,
         amount: amount.toString(),
-        status: 'PENDING'  // Set initial status as PENDING
-      });
-
+        status: 'PENDING'
+      })
     } catch (error) {
-      // Error is handled by the mutation's onError callback
-      console.error('Error submitting contribution:', error);
+      console.error('Error submitting contribution:', error)
     }
   }
 
@@ -854,6 +1002,68 @@ function Contributed() {
                   </Button>
                 </DialogFooter>
               </form>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={isMobileMoneyDialogOpen} onOpenChange={(open) => {
+            if (!open && statusCheckInterval) {
+              clearInterval(statusCheckInterval);
+            }
+            setIsMobileMoneyDialogOpen(open);
+          }}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Mobile Money Payment</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4 py-4">
+                <div className="space-y-2">
+                  <Label>Phone Number</Label>
+                  <Input
+                    type="tel"
+                    placeholder="Enter phone number (e.g., 0977123456)"
+                    value={mobileMoneyData.phoneNumber}
+                    onChange={(e) => setMobileMoneyData(prev => ({
+                      ...prev,
+                      phoneNumber: e.target.value
+                    }))}
+                    disabled={isProcessingPayment}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Amount</Label>
+                  <Input
+                    type="text"
+                    value={mobileMoneyData.amount || formData.amount}
+                    disabled={true}
+                  />
+                </div>
+                {isProcessingPayment && (
+                  <Alert>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <AlertTitle>Processing Payment</AlertTitle>
+                    <AlertDescription>
+                      {paymentStatus === 'SUCCESS' 
+                        ? 'Payment successful! Recording your contribution...'
+                        : 'Please check your phone for the payment prompt and confirm the transaction.'}
+                    </AlertDescription>
+                  </Alert>
+                )}
+              </div>
+              <DialogFooter>
+                <Button
+                  onClick={handleMobileMoneyPayment}
+                  disabled={isProcessingPayment || !mobileMoneyData.phoneNumber}
+                >
+                  {isProcessingPayment ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Processing Payment...
+                    </>
+                  ) : (
+                    'Pay Now'
+                  )}
+                </Button>
+              </DialogFooter>
             </DialogContent>
           </Dialog>
         </div>

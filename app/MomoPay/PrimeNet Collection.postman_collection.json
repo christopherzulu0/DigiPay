@@ -1,0 +1,198 @@
+{
+	"info": {
+		"_postman_id": "8655177b-8f71-4b58-a18d-745a0277200d",
+		"name": "PrimeNet Collection",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "41743480",
+		"_collection_link": "https://digi-pay.postman.co/workspace/fcbdb0fa-9237-4e99-acc9-b4eab9f5726e/collection/41743480-8655177b-8f71-4b58-a18d-745a0277200d?action=share&source=collection_link&creator=41743480"
+	},
+	"item": [
+		{
+			"name": "Collection",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "X-Authorization",
+						"value": "7XyHpDXvuxNCLPtZHf71F7xb3b4u1fhfmHLF7fuE9twQ5LUalCTwYC5Yq0J2ONRo"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n \"payer_number\": \"260978980500\",\r\n \"external_reference\": \"Hillcrest\",\r\n \"payment_narration\": \"DigiPay\",\r\n \"currency\": \"ZMW\",\r\n \"amount\": \"1.0\",\r\n \"account_number\": \"TEST101\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{BASE}}/api/v2/transaction/collect",
+					"host": [
+						"{{BASE}}"
+					],
+					"path": [
+						"api",
+						"v2",
+						"transaction",
+						"collect"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Fetch Status",
+			"request": {
+				"method": "GET",
+				"header": [
+					{
+						"key": "X-Authorization",
+						"value": "7XyHpDXvuxNCLPtZHf71F7xb3b4u1fhfmHLF7fuE9twQ5LUalCTwYC5Yq0J2ONRo"
+					}
+				],
+				"url": {
+					"raw": "{{BASE}}/api/v2/transaction/status/POL16245776276",
+					"host": [
+						"{{BASE}}"
+					],
+					"path": [
+						"api",
+						"v2",
+						"transaction",
+						"status",
+						"POL16245776276"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "Disbursment",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "X-Authorization",
+						"value": "7XyHpDXvuxNCLPtZHf71F7xb3b4u1fhfmHLF7fuE9twQ5LUalCTwYC5Yq0J2ONRo"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n \"recipient_number\": \"260978980500\",\r\n \"external_reference\": \"POL56412434757\",\r\n \"payment_narration\": \"test transaction\",\r\n \"currency\": \"ZMW\",\r\n \"amount\": \"1.0\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": {
+					"raw": "{{BASE}}/api/v2/transaction/disburse",
+					"host": [
+						"{{BASE}}"
+					],
+					"path": [
+						"api",
+						"v2",
+						"transaction",
+						"disburse"
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "zsic_priment_endpoint",
+			"request": {
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "formdata",
+					"formdata": [
+						{
+							"key": "amount",
+							"value": "1",
+							"type": "text"
+						},
+						{
+							"key": "customerFirstName",
+							"value": "john",
+							"type": "text"
+						},
+						{
+							"key": "customerLastName",
+							"value": "Doe",
+							"type": "text"
+						},
+						{
+							"key": "customerEmail",
+							"value": "johndoe@gmail.com",
+							"type": "text"
+						},
+						{
+							"key": "description",
+							"value": "POL786847567856786",
+							"type": "text"
+						},
+						{
+							"key": "customerPhoneNumber",
+							"value": "+260963676321",
+							"type": "text"
+						},
+						{
+							"key": "nrc",
+							"value": "567059101",
+							"type": "text"
+						}
+					]
+				},
+				"url": {
+					"raw": "https://portals.zsiclife.co.zm:6094/live_apis/primenetCollection/initiate_api.php",
+					"protocol": "https",
+					"host": [
+						"portals",
+						"zsiclife",
+						"co",
+						"zm"
+					],
+					"port": "6094",
+					"path": [
+						"live_apis",
+						"primenetCollection",
+						"initiate_api.php"
+					]
+				}
+			},
+			"response": []
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "BASE",
+			"value": "https://api.primenetpay.com:9001",
+			"type": "string"
+		}
+	]
+}
