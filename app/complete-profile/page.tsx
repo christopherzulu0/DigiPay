@@ -7,7 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import * as z from "zod"
 import { format, set } from "date-fns"
-import { CalendarIcon, Loader2, Upload } from 'lucide-react'
+import { CalendarIcon, Loader2, Upload, FileText } from 'lucide-react'
 import { useUploadThing } from "@/lib/uploadthing"
 
 import { Button } from "@/components/ui/button"
@@ -50,22 +50,36 @@ const formSchema = z.object({
   firstName: z.string().min(2, "First name must be at least 2 characters"),
   lastName: z.string().min(2, "Last name must be at least 2 characters"),
   nrcPassportNumber: z.string().min(1, "NRC/Passport number is required"),
-  email: z.string().min(1, "Email is required"),
-  nrcPassportImage: z.string().url("Must be a valid URL"),
+  email: z.string().email("Invalid email address"),
+  documentType: z.enum(["IMAGE", "PDF"]),
+  nrcFrontImage: z.string().optional(),
+  nrcBackImage: z.string().optional(),
+  nrcPdfDocument: z.string().optional(),
   residentialAddress: z.string().min(1, "Residential address is required"),
   gender: z.enum(["MALE", "FEMALE", "OTHER"]),
   dob: z.date({
     required_error: "Date of birth is required",
   }),
   primaryContact: z.string().min(10, "Contact number must be at least 10 digits"),
-})
+}).refine((data) => {
+  if (data.documentType === "IMAGE") {
+    return !!data.nrcFrontImage && !!data.nrcBackImage;
+  } else if (data.documentType === "PDF") {
+    return !!data.nrcPdfDocument;
+  }
+  return false;
+}, {
+  message: "Please upload the required documents",
+  path: ["documentType"],
+});
 
 export default function CompleteProfile() {
   const router = useRouter()
   const { user } = useUser()
   const [error, setError] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear())
-  const [isUploading, setIsUploading] = useState(false)
+  const [uploadingField, setUploadingField] = useState<'front' | 'back' | 'pdf' | null>(null)
   const [uploadProgress, setUploadProgress] = useState(0)
   const { startUpload } = useUploadThing("nrcUpload")
 
@@ -74,20 +88,26 @@ export default function CompleteProfile() {
     defaultValues: {
       firstName: "",
       lastName: "",
-      email:"",
+      email: "",
       nrcPassportNumber: "",
-      nrcPassportImage: "",
+      documentType: "IMAGE",
+      nrcFrontImage: "",
+      nrcBackImage: "",
+      nrcPdfDocument: "",
       residentialAddress: "",
-      gender: undefined,
-      dob: undefined,
+      gender: "MALE",
+      dob: new Date(),
       primaryContact: "",
     },
   })
 
   const onSubmit = async (values: z.infer<typeof formSchema>) => {
-    setError("")
-
     try {
+      setError("");
+      setIsSubmitting(true);
+      
+      console.log("Form values:", values);
+
       const response = await fetch("/api/users/complete-profile", {
         method: "POST",
         headers: {
@@ -96,53 +116,72 @@ export default function CompleteProfile() {
         body: JSON.stringify({
           ...values,
           clerkUserId: user?.id,
+          dob: values.dob.toISOString(),
         }),
-      })
+      });
+
+      const data = await response.json();
 
       if (!response.ok) {
-        throw new Error("Failed to complete profile")
+        throw new Error(data.message || "Failed to complete profile");
       }
 
-      router.push("/")
-      router.refresh()
+      // Success! Redirect to home page
+      router.push("/");
+      router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong")
+      console.error("Submission error:", err);
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setIsSubmitting(false);
     }
-  }
+  };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (!e.target.files?.[0]) return
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>, type: 'front' | 'back' | 'pdf') => {
+    if (!e.target.files?.[0]) return;
 
-    setIsUploading(true)
-    setUploadProgress(0)
+    setUploadingField(type);
+    setUploadProgress(0);
     
     // Simulate progress
     const progressInterval = setInterval(() => {
       setUploadProgress(prev => {
         if (prev >= 95) {
-          clearInterval(progressInterval)
-          return prev
+          clearInterval(progressInterval);
+          return prev;
         }
-        return prev + 5
-      })
-    }, 100)
+        return prev + 5;
+      });
+    }, 100);
 
     try {
-      const uploadedFiles = await startUpload([e.target.files[0]])
+      const file = e.target.files[0];
+      const uploadedFiles = await startUpload([file]);
+      
       if (uploadedFiles && uploadedFiles[0]) {
-        setUploadProgress(100)
-        form.setValue("nrcPassportImage", uploadedFiles[0].url)
+        setUploadProgress(100);
+        switch (type) {
+          case 'front':
+            form.setValue("nrcFrontImage", uploadedFiles[0].url);
+            break;
+          case 'back':
+            form.setValue("nrcBackImage", uploadedFiles[0].url);
+            break;
+          case 'pdf':
+            form.setValue("nrcPdfDocument", uploadedFiles[0].url);
+            break;
+        }
       }
     } catch (err) {
-      setError("Failed to upload file")
+      setError("Failed to upload file");
     } finally {
-      clearInterval(progressInterval)
+      clearInterval(progressInterval);
       setTimeout(() => {
-        setIsUploading(false)
-        setUploadProgress(0)
-      }, 500)
+        setUploadingField(null);
+        setUploadProgress(0);
+      }, 500);
     }
-  }
+  };
 
   const years = Array.from({ length: 100 }, (_, i) => new Date().getFullYear() - i)
 
@@ -220,46 +259,159 @@ export default function CompleteProfile() {
 
               <FormField
                 control={form.control}
-                name="nrcPassportImage"
+                name="documentType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>NRC/Passport Image</FormLabel>
+                    <FormLabel>Document Type</FormLabel>
                     <FormControl>
-                      <div className="flex flex-col gap-2">
-                        <div className="flex items-center gap-2">
-                          <Input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleFileUpload}
-                            disabled={isUploading}
-                            className="flex-1"
-                          />
-                          {isUploading && <Loader2 className="h-4 w-4 animate-spin" />}
-                        </div>
-                        {isUploading && (
-                          <div className="space-y-2">
-                            <Progress value={uploadProgress} className="w-full h-2" />
-                            <p className="text-sm text-muted-foreground text-center">{uploadProgress}% uploaded</p>
-                          </div>
-                        )}
-                        {field.value && (
-                          <div className="relative w-full h-32 rounded-lg overflow-hidden border">
-                            <img
-                              src={field.value}
-                              alt="NRC/Passport"
-                              className="w-full h-full object-contain"
-                            />
-                          </div>
-                        )}
-                      </div>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select document type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="IMAGE">Image</SelectItem>
+                          <SelectItem value="PDF">PDF</SelectItem>
+                        </SelectContent>
+                      </Select>
                     </FormControl>
-                    <FormDescription>
-                      Upload a clear image of your NRC or Passport
-                    </FormDescription>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+
+              {form.watch("documentType") === "IMAGE" ? (
+                <>
+                  <FormField
+                    control={form.control}
+                    name="nrcFrontImage"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>NRC Front Image</FormLabel>
+                        <FormControl>
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <Input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleFileUpload(e, 'front')}
+                                disabled={uploadingField !== null}
+                                className="flex-1"
+                              />
+                              {uploadingField === 'front' && <Loader2 className="h-4 w-4 animate-spin" />}
+                            </div>
+                            {uploadingField === 'front' && (
+                              <div className="space-y-2">
+                                <Progress value={uploadProgress} className="w-full h-2" />
+                                <p className="text-sm text-muted-foreground text-center">{uploadProgress}% uploaded</p>
+                              </div>
+                            )}
+                            {field.value && (
+                              <div className="relative w-full h-32 rounded-lg overflow-hidden border">
+                                <img
+                                  src={field.value}
+                                  alt="NRC Front"
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </FormControl>
+                        <FormDescription>
+                          Upload a clear image of the front of your NRC
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="nrcBackImage"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>NRC Back Image</FormLabel>
+                        <FormControl>
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-center gap-2">
+                              <Input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleFileUpload(e, 'back')}
+                                disabled={uploadingField !== null}
+                                className="flex-1"
+                              />
+                              {uploadingField === 'back' && <Loader2 className="h-4 w-4 animate-spin" />}
+                            </div>
+                            {uploadingField === 'back' && (
+                              <div className="space-y-2">
+                                <Progress value={uploadProgress} className="w-full h-2" />
+                                <p className="text-sm text-muted-foreground text-center">{uploadProgress}% uploaded</p>
+                              </div>
+                            )}
+                            {field.value && (
+                              <div className="relative w-full h-32 rounded-lg overflow-hidden border">
+                                <img
+                                  src={field.value}
+                                  alt="NRC Back"
+                                  className="w-full h-full object-contain"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </FormControl>
+                        <FormDescription>
+                          Upload a clear image of the back of your NRC
+                        </FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </>
+              ) : (
+                <FormField
+                  control={form.control}
+                  name="nrcPdfDocument"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>NRC Document (PDF)</FormLabel>
+                      <FormControl>
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="file"
+                              accept=".pdf"
+                              onChange={(e) => handleFileUpload(e, 'pdf')}
+                              disabled={uploadingField !== null}
+                              className="flex-1"
+                            />
+                            {uploadingField === 'pdf' && <Loader2 className="h-4 w-4 animate-spin" />}
+                          </div>
+                          {uploadingField === 'pdf' && (
+                            <div className="space-y-2">
+                              <Progress value={uploadProgress} className="w-full h-2" />
+                              <p className="text-sm text-muted-foreground text-center">{uploadProgress}% uploaded</p>
+                            </div>
+                          )}
+                          {field.value && (
+                            <div className="flex items-center gap-2 p-2 border rounded">
+                              <FileText className="h-4 w-4" />
+                              <a href={field.value} target="_blank" rel="noopener noreferrer" className="text-sm text-blue-500 hover:underline">
+                                View uploaded PDF
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      </FormControl>
+                      <FormDescription>
+                        Upload your NRC document in PDF format
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
               <FormField
                 control={form.control}
@@ -385,14 +537,28 @@ export default function CompleteProfile() {
                 )}
               />
 
-              <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? (
+              <Button 
+                type="submit" 
+                className="w-full"
+                disabled={uploadingField !== null || isSubmitting}
+                onClick={() => {
+                  const isValid = form.trigger();
+                  console.log("Form state:", form.formState);
+                  console.log("Form values:", form.getValues());
+                }}
+              >
+                {isSubmitting ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Submitting...
                   </>
+                ) : uploadingField !== null ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Uploading...
+                  </>
                 ) : (
-                  "Complete Profile"
+                  'Complete Profile'
                 )}
               </Button>
             </form>

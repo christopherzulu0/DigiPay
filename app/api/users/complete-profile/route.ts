@@ -13,6 +13,19 @@ export async function POST(req: Request) {
     }
     const data = await req.json();
 
+    // Validate required fields based on document type
+    if (data.documentType === "IMAGE") {
+      if (!data.nrcFrontImage || !data.nrcBackImage) {
+        return new NextResponse("Both front and back NRC images are required", { status: 400 });
+      }
+    } else if (data.documentType === "PDF") {
+      if (!data.nrcPdfDocument) {
+        return new NextResponse("NRC PDF document is required", { status: 400 });
+      }
+    } else {
+      return new NextResponse("Invalid document type", { status: 400 });
+    }
+
     // First check if user exists
     const existingUser = await prisma.user.findUnique({
       where: {
@@ -30,7 +43,9 @@ export async function POST(req: Request) {
           lastName: data.lastName,
           memberId: `MEM${Math.floor(Math.random() * 1000000)}`,
           nrcPassportNumber: data.nrcPassportNumber,
-          nrcPassportImage: data.nrcPassportImage,
+          nrcFrontImage: data.documentType === "IMAGE" ? data.nrcFrontImage : null,
+          nrcBackImage: data.documentType === "IMAGE" ? data.nrcBackImage : null,
+          nrcPdfDocument: data.documentType === "PDF" ? data.nrcPdfDocument : null,
           residentialAddress: data.residentialAddress,
           gender: data.gender,
           dob: new Date(data.dob),
@@ -51,7 +66,9 @@ export async function POST(req: Request) {
         firstName: data.firstName,
         lastName: data.lastName,
         nrcPassportNumber: data.nrcPassportNumber,
-        nrcPassportImage: data.nrcPassportImage,
+        nrcFrontImage: data.documentType === "IMAGE" ? data.nrcFrontImage : null,
+        nrcBackImage: data.documentType === "IMAGE" ? data.nrcBackImage : null,
+        nrcPdfDocument: data.documentType === "PDF" ? data.nrcPdfDocument : null,
         residentialAddress: data.residentialAddress,
         gender: data.gender,
         dob: new Date(data.dob),

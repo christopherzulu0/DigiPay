@@ -135,6 +135,48 @@ export const ourFileRouter = {
     .onUploadComplete(async ({ metadata, file }) => {
       return { url: file.url };
     }),
+
+  nrcFrontImage: f({
+    image: { maxFileSize: "2MB", maxFileCount: 1 }
+  })
+    .middleware(async ({ req }) => {
+      const session = await auth();
+      if (!session || !session.userId) {
+        throw new Error('Unauthorized');
+      }
+      return { userId: session.userId };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      return { url: file.url };
+    }),
+
+  nrcBackImage: f({
+    image: { maxFileSize: "2MB", maxFileCount: 1 }
+  })
+    .middleware(async ({ req }) => {
+      const session = await auth();
+      if (!session || !session.userId) {
+        throw new Error('Unauthorized');
+      }
+      return { userId: session.userId };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      return { url: file.url };
+    }),
+
+  nrcPdfDocument: f({
+    pdf: { maxFileSize: "4MB", maxFileCount: 1 }
+  })
+    .middleware(async ({ req }) => {
+      const session = await auth();
+      if (!session || !session.userId) {
+        throw new Error('Unauthorized');
+      }
+      return { userId: session.userId };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      return { url: file.url };
+    }),
 } satisfies FileRouter;
 
 export type OurFileRouter = typeof ourFileRouter;

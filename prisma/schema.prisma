@@ -18,8 +18,10 @@ model User {
   memberId              String               @unique
   firstName             String
   lastName              String
-  nrcPassportNumber     String               @unique
-  nrcPassportImage      String
+  nrcPassportNumber     String
+  nrcFrontImage         String?
+  nrcBackImage          String?
+  nrcPdfDocument        String?
   residentialAddress    String
   gender                String
   dob                   DateTime
@@ -29,7 +31,7 @@ model User {
   status                UserStatus           @default(PENDING)
   role                  UserRole             @default(GUEST)
   password              String
-  clerkUserId           String?              @unique // Add this field
+  clerkUserId           String?              @unique
   accounts              Account[]
   accountTransactions   AccountTransaction[]
   bankAccounts          BankAccount[]
