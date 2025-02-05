@@ -1,12 +1,11 @@
-'use client'
+import AdminProtection from '@/app/components/AdminProtection'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import React from 'react'
+import { AppSidebar } from '../../SideBar/components/app-sidebar'
 import { Separator } from '@/components/ui/separator'
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb'
-import { AppSidebar } from '../../SideBar/components/app-sidebar'
-import LoanDisbursement from './components/LoanDisbursement'
-import AdminProtection from '@/app/components/AdminProtection'
 
+import { LoanDisbursement } from './components/LoanDisbursement'
 
 
 export default function page() {
@@ -22,13 +21,13 @@ export default function page() {
           <Breadcrumb>
             <BreadcrumbList>
               <BreadcrumbItem className="hidden md:block">
-                <BreadcrumbLink >
-                 Manage Disbursements
+                <BreadcrumbLink href="#">
+                 Manage Loan Disbursements
                 </BreadcrumbLink>
               </BreadcrumbItem>
               <BreadcrumbSeparator className="hidden md:block" />
               <BreadcrumbItem>
-                <BreadcrumbPage>Disbursements</BreadcrumbPage>
+                <BreadcrumbPage>Loan Disbursements</BreadcrumbPage>
               </BreadcrumbItem>
             </BreadcrumbList>
           </Breadcrumb>
@@ -37,7 +36,7 @@ export default function page() {
 
       
       <div className="flex flex-1 flex-col gap-4 p-4 pt-2">
-      <LoanDisbursement/>
+      <LoanDisbursement />
       </div>
     </SidebarInset>
   </SidebarProvider>

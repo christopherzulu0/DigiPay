@@ -22,7 +22,7 @@ export async function GET(request: Request) {
         id: true,
         role: true,
         clerkUserId: true,
-        nrcPassportImage: true,
+        nrcFrontImage: true,
 
       },
     });
@@ -100,7 +100,7 @@ export async function PUT(request: Request) {
         id: true,
         role: true,
         clerkUserId: true,
-        nrcPassportImage: true,
+        nrcFrontImage: true,
 
       },
     });

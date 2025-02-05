@@ -873,12 +873,13 @@ export default function EnhancedAdminContributionSection() {
           </Card>
         </div>
 
-        <MonthlyContributionSettings />
+        
 
         <Tabs defaultValue="list" className="space-y-4">
           <TabsList>
             <TabsTrigger value="list">Contribution List</TabsTrigger>
             <TabsTrigger value="chart">Contribution Trends</TabsTrigger>
+            <TabsTrigger value="monthly">Setup Monthly Contribution</TabsTrigger>
           </TabsList>
 
           <TabsContent value="list" className="space-y-4">
@@ -909,8 +910,9 @@ export default function EnhancedAdminContributionSection() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Methods</SelectItem>
-                    <SelectItem value="Bank Transfer">Bank Transfer</SelectItem>
-                    <SelectItem value="Mobile Money">Mobile Money</SelectItem>
+                    <SelectItem value="Airtel ZM">Airtel ZM</SelectItem>
+                    <SelectItem value="MTN ZM">MTN ZM</SelectItem>
+                    <SelectItem value="Zamtel ZM">Zamtel ZM</SelectItem>
                   </SelectContent>
                 </Select>
                 <DatePickerWithRange date={dateRange} setDate={setDateRange} />
@@ -932,7 +934,7 @@ export default function EnhancedAdminContributionSection() {
               </div>
             </div>
 
-            <div className="flex justify-between items-center">
+            {/* <div className="flex justify-between items-center">
               <div className="space-x-2">
                 <Select value={bulkAction} onValueChange={setBulkAction}>
                   <SelectTrigger className="w-[180px]">
@@ -950,7 +952,7 @@ export default function EnhancedAdminContributionSection() {
               <div>
                 Showing {indexOfFirstItem + 1} to {Math.min(indexOfLastItem, filteredContributions.length)} of {filteredContributions.length} entries
               </div>
-            </div>
+            </div> */}
 
             <div className="rounded-md border">
               <Table>
@@ -1154,6 +1156,12 @@ export default function EnhancedAdminContributionSection() {
                 </div>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value='monthly'>
+            {/**Monthly contribution setting */}
+            <MonthlyContributionSettings />
+            {/**End of Monthly contribution setting */}
           </TabsContent>
         </Tabs>
 

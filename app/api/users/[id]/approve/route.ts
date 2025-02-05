@@ -22,27 +22,24 @@ export async function PUT(
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch the user from the database using the clerkUserId
-    const user = await prisma.user.findUnique({
+    // Fetch the admin user from the database using the clerkUserId
+    const adminUser = await prisma.user.findUnique({
       where: {
         clerkUserId: session.userId,
       },
       select: {
         id: true,
         role: true,
-        clerkUserId: true,
       },
     });
 
-    // Check if the user exists
-    if (!user) {
-      return NextResponse.json({ error: 'User not found' }, { status: 404 });
+    // Check if the admin user exists
+    if (!adminUser) {
+      return NextResponse.json({ error: 'Admin user not found' }, { status: 404 });
     }
 
-
     // Check if user has admin privileges
-    // @ts-ignore - role property exists on session.user
-    if (user?.role !== 'ADMIN') {
+    if (adminUser.role !== 'ADMIN') {
       return NextResponse.json(
         { error: 'Forbidden - Only admins can approve users' }, 
         { status: 403 }
@@ -50,19 +47,19 @@ export async function PUT(
     }
 
     // Convert string ID to integer
-    const userId = parseInt(user?.id, 10);
+    const targetUserId = parseInt(params.id, 10);
 
     // Validate that userId is a valid number
-    if (isNaN(userId)) {
+    if (isNaN(targetUserId)) {
       return NextResponse.json(
         { error: "Invalid user ID format" },
         { status: 400 }
       );
     }
 
-    // Update user status to APPROVED
+    // Update target user status to APPROVED
     const updatedUser = await prisma.user.update({
-      where: { id: user?.id },
+      where: { id: targetUserId },
       data: {
         status: 'APPROVED',
       },

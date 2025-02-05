@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import type {
-  UserContributionHistory,
   Contribution,
   ContributionFilter,
   ContributionStats,
@@ -356,6 +355,9 @@ export function ContributionHistory() {
               <Table>
                 <TableHeader>
                   <TableRow>
+                  <TableHead className="cursor-pointer" onClick={() => handleSort("type")}>
+                      User
+                    </TableHead>
                     <TableHead className="cursor-pointer" onClick={() => handleSort("type")}>
                       Type
                     </TableHead>
@@ -374,6 +376,9 @@ export function ContributionHistory() {
                 <TableBody>
                   {paginatedContributions.map((contribution) => (
                     <TableRow key={contribution.id}>
+                      <TableCell>
+                        <Badge variant="outline">{contribution.user.firstName}</Badge>
+                      </TableCell>
                       <TableCell>
                         <Badge variant="outline">{contribution.type}</Badge>
                       </TableCell>

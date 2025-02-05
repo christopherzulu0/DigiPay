@@ -49,13 +49,13 @@ const data = {
           url: "/Dashboards/Admin/UserManagement",
           allowedRoles: ['ADMIN'],
         },
-        {
-          title: "Manage User Roles",
-          url: "/Dashboards/Admin/manage-roles",
-          // url: "#",
+        // {
+        //   title: "Manage User Roles",
+        //   url: "/Dashboards/Admin/manage-roles",
+        //   // url: "#",
 
-          allowedRoles: ['ADMIN'],
-        },
+        //   allowedRoles: ['ADMIN'],
+        // },
       ],
     },
     {
@@ -201,6 +201,20 @@ const data = {
         //   // url: "#",
         //   allowedRoles: ['ADMIN'],
         // },
+      ],
+    },
+    {
+      title: "Banks",
+      // url: "#",
+      icon: BookOpen,
+      allowedRoles: ['ADMIN'],
+      items: [
+        {
+          title: "Manage Banks",
+          url: '/Dashboards/Admin/Settings/Banks',
+          allowedRoles: ['ADMIN'],
+        },
+        
       ],
     },
     {

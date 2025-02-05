@@ -109,9 +109,21 @@ model BankAccount {
   userId        Int
   accountName   String
   accountNumber String @unique
-  bankName      String
-  sortCode      String
+  bankId        Int
   user          User   @relation(fields: [userId], references: [id])
+  bank          Bank   @relation(fields: [bankId], references: [id])
+}
+
+model Bank {
+  id           Int           @id @default(autoincrement())
+  name         String
+  sortCode     String
+  isActive     Boolean       @default(true)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  bankAccounts BankAccount[]
+
+  @@unique([name, sortCode])
 }
 
 model LoanCategory {

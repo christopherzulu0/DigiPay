@@ -18,6 +18,8 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { CheckCircleIcon, ChevronDownIcon, DownloadIcon, EditIcon, EyeIcon, LockIcon, MoreHorizontalIcon, PlusIcon, SearchIcon, ShieldIcon, TrashIcon, UserIcon, UsersIcon, XCircleIcon, Loader2 } from 'lucide-react'
 import { Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, XAxis, YAxis } from 'recharts'
 import { TooltipProvider } from '@radix-ui/react-tooltip'
+import { toast } from '@/hooks/use-toast'
+
 
 type User = {
   id: number;
@@ -34,14 +36,6 @@ type User = {
   twoFAEnabled?: boolean;
 };
 
-const userActivityData = [
-  { date: '2023-05-10', logins: 120, transactions: 45, support: 5 },
-  { date: '2023-05-11', logins: 135, transactions: 52, support: 3 },
-  { date: '2023-05-12', logins: 128, transactions: 48, support: 7 },
-  { date: '2023-05-13', logins: 142, transactions: 60, support: 4 },
-  { date: '2023-05-14', logins: 150, transactions: 55, support: 6 },
-  { date: '2023-05-15', logins: 160, transactions: 58, support: 2 },
-];
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
@@ -147,13 +141,25 @@ export default function Users() {
         },
       });
       if (!response.ok) {
-        throw new Error('Failed to approve user');
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to approve user');
       }
       return response.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      toast({
+        title: "Success",
+        description: "User approved successfully",
+      });
     },
+    onError: (error: Error) => {
+      toast({
+        title: "Error",
+        description: error.message || "Failed to approve user",
+        variant: "destructive",
+      });
+    }
   });
 
   const { data: users = [], isLoading, isError, error } = useQuery({
@@ -227,8 +233,8 @@ export default function Users() {
   ) : [];
 
   const sortedUsers = [...filteredUsers].sort((a, b) => {
-    if (a[sortColumn] < b[sortColumn]) return sortDirection === 'asc' ? -1 : 1;
-    if (a[sortColumn] > b[sortColumn]) return sortDirection === 'asc' ? 1 : -1;
+    if (a[sortColumn] < b[sortColumn]) return sortDirection === 'desc' ? -1 : 1;
+    if (a[sortColumn] > b[sortColumn]) return sortDirection === 'desc' ? 1 : -1;
     return 0;
   });
 
@@ -343,91 +349,8 @@ export default function Users() {
         </Card>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>User Activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={userActivityData}>
-              <XAxis dataKey="date" />
-              <YAxis />
-              <TooltipProvider>
-              <Tooltip />
-              </TooltipProvider>
-              <Legend />
-              <Line type="monotone" dataKey="logins" stroke="#8884d8" name="Logins" />
-              <Line type="monotone" dataKey="transactions" stroke="#82ca9d" name="Transactions" />
-              <Line type="monotone" dataKey="support" stroke="#ffc658" name="Support Tickets" />
-            </LineChart>
-          </ResponsiveContainer>
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>User Roles Distribution</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ResponsiveContainer width="100%" height={300}>
-              <PieChart>
-                <Pie
-                  data={userRolesData}
-                  cx="50%"
-                  cy="50%"
-                  labelLine={false}
-                  outerRadius={80}
-                  fill="#8884d8"
-                  dataKey="value"
-                >
-                  {userRolesData.map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                  ))}
-                </Pie>
-                <TooltipProvider>
-                <Tooltip />
-                </TooltipProvider>
-                <Legend />
-              </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Recent User Activity</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ScrollArea className="h-[300px]">
-              <div className="space-y-4">
-                {Array.isArray(users) ? users.slice(0, 5).map(user => (
-                  <div key={user.id} className="flex items-center">
-                    <Avatar className="h-9 w-9">
-                      <AvatarImage src={`/avatars/${user.id}.png`} alt="Avatar" />
-                      <AvatarFallback>{user.firstName[0]}{user.lastName[0]}</AvatarFallback>
-                    </Avatar>
-                    <div className="ml-4 space-y-1">
-                      <p className="text-sm font-medium leading-none">{user.firstName} {user.lastName}</p>
-                      <p className="text-sm text-muted-foreground">
-                        Last login: {user.lastLogin || 'N/A'}
-                      </p>
-                    </div>
-                    <div className="ml-auto font-medium">
-                      <Badge variant={user.status === 'ACTIVE' ? 'success' : 'destructive'}>
-                        {user.status}
-                      </Badge>
-                    </div>
-                  </div>
-                )) : (
-                  <div>No recent activity</div>
-                )}
-              </div>
-            </ScrollArea>
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card>
+    {/**Table Starts */}
+    <Card>
         <CardHeader>
           <CardTitle>User List</CardTitle>
         </CardHeader>
@@ -482,16 +405,15 @@ export default function Users() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-[40px]">
-                    <Checkbox
-                      checked={selectedUsers.length === paginatedUsers.length}
-                      onCheckedChange={(checked) => {
-                        if (checked) {
-                          setSelectedUsers(paginatedUsers.map(user => user.id))
-                        } else {
-                          setSelectedUsers([])
-                        }
-                      }}
-                    />
+                  <Button
+                      variant="ghost"
+                      onClick={() => handleSort('id')}
+                    >
+                      ID
+                      {sortColumn === 'firstName' && (
+                        <ChevronDownIcon className={`ml-2 h-4 w-4 ${sortDirection === 'desc' ? 'transform rotate-180' : ''}`} />
+                      )}
+                    </Button>
                   </TableHead>
                   <TableHead className="w-[150px]">
                     <Button
@@ -544,19 +466,24 @@ export default function Users() {
               <TableBody>
                 {paginatedUsers.map(user => (
                   <TableRow key={user.id}>
-                    <TableCell>
-                      <Checkbox
-                        checked={selectedUsers.includes(user.id)}
-                        onCheckedChange={() => handleUserSelection(user.id)}
-                      />
-                    </TableCell>
+                   <TableCell>{user.id}</TableCell>
                     <TableCell className="font-medium">{user.firstName} {user.lastName}</TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>{user.role}</TableCell>
                     <TableCell>
-                      <Badge variant={user.status === 'Active' ? 'success' : 'destructive'}>
-                        {user.status}
-                      </Badge>
+                      {user.status === 'APPROVED' ? (
+                        <Badge variant="success">
+                          {user.status}
+                        </Badge>
+                      ) : user.status === 'PENDING' ? (
+                        <Badge variant="outline" className="border-yellow-500 text-yellow-700">
+                          {user.status}
+                        </Badge>
+                      ) : (
+                        <Badge variant="destructive">
+                          {user.status}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell>
                       {user.twoFAEnabled ? (
@@ -592,7 +519,7 @@ export default function Users() {
                             setIsEditUserOpen(true)
                           }}>
                             <EditIcon className="mr-2 h-4 w-4" />
-                            Edit
+                           Assign Role
                           </DropdownMenuItem>
                           <DropdownMenuItem onClick={() => {
                             setResettingPasswordFor(user)
@@ -664,6 +591,84 @@ export default function Users() {
           </div>
         </CardContent>
       </Card>
+      {/**Table Ends */}
+
+      
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>User Roles Distribution</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ResponsiveContainer width="100%" height={300}>
+              <PieChart>
+                <Pie
+                  data={userRolesData}
+                  cx="50%"
+                  cy="50%"
+                  labelLine={false}
+                  outerRadius={80}
+                  fill="#8884d8"
+                  dataKey="value"
+                >
+                  {userRolesData.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  ))}
+                </Pie>
+                <TooltipProvider>
+                <Tooltip />
+                </TooltipProvider>
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent User Activity</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ScrollArea className="h-[300px]">
+              <div className="space-y-4">
+                {Array.isArray(users) ? users.slice(0, 5).map(user => (
+                  <div key={user.id} className="flex items-center">
+                    <Avatar className="h-9 w-9">
+                      <AvatarImage src={`/avatars/${user.id}.png`} alt="Avatar" />
+                      <AvatarFallback>{user.firstName[0]}{user.lastName[0]}</AvatarFallback>
+                    </Avatar>
+                    <div className="ml-4 space-y-1">
+                      <p className="text-sm font-medium leading-none">{user.firstName} {user.lastName}</p>
+                      <p className="text-sm text-muted-foreground">
+                        Last login: {user.lastLogin || 'N/A'}
+                      </p>
+                    </div>
+                    <div className="ml-auto font-medium">
+                      {user.status === 'APPROVED' ? (
+                        <Badge variant="success">
+                          {user.status}
+                        </Badge>
+                      ) : user.status === 'PENDING' ? (
+                        <Badge variant="outline" className="border-yellow-500 text-yellow-700">
+                          {user.status}
+                        </Badge>
+                      ) : (
+                        <Badge variant="destructive">
+                          {user.status}
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
+                )) : (
+                  <div>No recent activity</div>
+                )}
+              </div>
+            </ScrollArea>
+          </CardContent>
+        </Card>
+      </div>
+   
+   
 
       <Dialog open={isUserDetailsOpen} onOpenChange={setIsUserDetailsOpen}>
         <DialogContent className="sm:max-w-[625px]">
@@ -688,9 +693,19 @@ export default function Users() {
               <div className="grid grid-cols-4 items-center gap-4">
                 <Label className="text-right font-medium">Status:</Label>
                 <div className="col-span-3">
-                  <Badge variant={selectedUser.status === 'Active' ? 'success' : 'destructive'}>
-                    {selectedUser.status}
-                  </Badge>
+                  {selectedUser.status === 'APPROVED' ? (
+                    <Badge variant="success">
+                      {selectedUser.status}
+                    </Badge>
+                  ) : selectedUser.status === 'PENDING' ? (
+                    <Badge variant="outline" className="border-yellow-500 text-yellow-700">
+                      {selectedUser.status}
+                    </Badge>
+                  ) : (
+                    <Badge variant="destructive">
+                      {selectedUser.status}
+                    </Badge>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-4 items-center gap-4">
@@ -774,7 +789,9 @@ export default function Users() {
                 <Label htmlFor="editRole" className="text-right">Role</Label>
                 <Select name="role" defaultValue={editingUser.role}>
                   <SelectTrigger className="col-span-3">
-                    <SelectValue placeholder="Select role" />
+                    <SelectValue  >
+                    Select role
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="MEMBER">MEMBER</SelectItem>

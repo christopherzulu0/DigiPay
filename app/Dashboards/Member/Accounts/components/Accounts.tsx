@@ -1,6 +1,6 @@
 'use client'
 
-import React,{ useState } from 'react'
+import React,{ useState, useEffect } from 'react'
 import { useUser } from "@clerk/nextjs"
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
@@ -27,7 +27,8 @@ const bankAccountSchema = z.object({
   accountName: z.string().min(2, "Account name is required"),
   accountNumber: z.string().min(5, "Account number is required"),
   bankName: z.string().min(2, "Bank name is required"),
-  sortCode: z.string().min(6, "Sort code is required"),
+  sortCode: z.string().optional(),
+  bankId: z.number().min(1, "Please select a bank")
 })
 
 // Schema for mobile money accounts
@@ -53,6 +54,13 @@ interface MobileMoneyAccount {
   accountNumber: string
 }
 
+interface Bank {
+  id: number
+  name: string
+  sortCode: string
+  isActive: boolean
+}
+
 // Create a client
 const queryClient = new QueryClient()
 
@@ -62,6 +70,8 @@ function AccountsContent() {
   const [isMobileDialogOpen, setIsMobileDialogOpen] = useState(false)
   const [editingBankAccount, setEditingBankAccount] = useState<BankAccount | null>(null)
   const [editingMobileAccount, setEditingMobileAccount] = useState<MobileMoneyAccount | null>(null)
+  const [banks, setBanks] = useState<Bank[]>([])
+  const [selectedBank, setSelectedBank] = useState<Bank | null>(null)
 
   const { user } = useUser()
   const queryClient = useQueryClient()
@@ -75,6 +85,7 @@ function AccountsContent() {
       accountNumber: '',
       bankName: '',
       sortCode: '',
+      bankId: 0
     },
   })
 
@@ -106,24 +117,51 @@ function AccountsContent() {
     enabled: !!user,
   })
 
+  // Add banks query
+  const { data: availableBanks } = useQuery({
+    queryKey: ['banks'],
+    queryFn: async () => {
+      const { data } = await axios.get('/api/banks')
+      return data as Bank[]
+    }
+  })
+
   // Mutations
   const bankAccountMutation = useMutation({
     mutationFn: async (data: BankAccountFormValues) => {
-      if (editingBankAccount) {
-        return axios.put(`/api/bank-accounts/${editingBankAccount.id}`, data)
+      if (!data.bankId) {
+        throw new Error('Please select a bank')
       }
-      return axios.post('/api/bank-accounts', data)
+      
+      const payload = {
+        accountName: data.accountName,
+        accountNumber: data.accountNumber,
+        bankId: data.bankId
+      }
+      
+      if (editingBankAccount) {
+        return axios.put(`/api/bank-accounts/${editingBankAccount.id}`, payload)
+      }
+      return axios.post('/api/bank-accounts', payload)
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bankAccounts', user?.id] })
       setIsBankDialogOpen(false)
       setEditingBankAccount(null)
+      setSelectedBank(null)
       bankForm.reset()
       toast({
         title: "Success",
         description: `Bank account ${editingBankAccount ? 'updated' : 'added'} successfully`,
       })
     },
+    onError: (error: any) => {
+      toast({
+        title: "Error",
+        description: error?.response?.data?.error || 'Failed to save bank account',
+        variant: "destructive",
+      })
+    }
   })
 
   const mobileAccountMutation = useMutation({
@@ -174,12 +212,49 @@ function AccountsContent() {
 
   // Handle form submissions
   const onBankSubmit = async (data: BankAccountFormValues) => {
-    await bankAccountMutation.mutateAsync(data)
+    try {
+      const payload = {
+        accountName: data.accountName,
+        accountNumber: data.accountNumber,
+        bankId: data.bankId
+      }
+      await bankAccountMutation.mutateAsync(payload)
+    } catch (error) {
+      console.error('Form submission error:', error)
+    }
   }
 
   const onMobileSubmit = async (data: MobileMoneyFormValues) => {
     await mobileAccountMutation.mutateAsync(data)
   }
+
+  // Update bank form to handle bank selection
+  const handleBankSelect = (bankName: string) => {
+    const bank = availableBanks?.find(b => b.name === bankName)
+    if (bank) {
+      setSelectedBank(bank)
+      bankForm.setValue("bankName", bank.name, { shouldValidate: true })
+      bankForm.setValue("sortCode", bank.sortCode, { shouldValidate: true })
+      bankForm.setValue("bankId", bank.id, { shouldValidate: true })
+      bankForm.trigger(["bankName", "sortCode", "bankId"])
+    }
+  }
+
+  // Add useEffect to update form when editing
+  useEffect(() => {
+    if (editingBankAccount) {
+      bankForm.reset({
+        accountName: editingBankAccount.accountName,
+        accountNumber: editingBankAccount.accountNumber,
+        bankName: editingBankAccount.bankName,
+        sortCode: editingBankAccount.sortCode
+      })
+      const bank = availableBanks?.find(b => b.name === editingBankAccount.bankName)
+      if (bank) {
+        setSelectedBank(bank)
+      }
+    }
+  }, [editingBankAccount, availableBanks])
 
   if (!user) {
     return <SkeletonLoader/>
@@ -319,7 +394,13 @@ function AccountsContent() {
     </Card>
 
         {/* Bank Account Dialog */}
-        <Dialog open={isBankDialogOpen} onOpenChange={setIsBankDialogOpen}>
+        <Dialog open={isBankDialogOpen} onOpenChange={(open) => {
+          setIsBankDialogOpen(open)
+          if (!open) {
+            setSelectedBank(null)
+            bankForm.reset()
+          }
+        }}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
@@ -331,28 +412,49 @@ function AccountsContent() {
                 <Label htmlFor="accountName">Account Name</Label>
                 <Input {...bankForm.register("accountName")} />
                 {bankForm.formState.errors.accountName && (
-                    <p className="text-sm text-destructive">{bankForm.formState.errors.accountName.message}</p>
+                  <p className="text-sm text-destructive">{bankForm.formState.errors.accountName.message}</p>
                 )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="accountNumber">Account Number</Label>
                 <Input {...bankForm.register("accountNumber")} />
                 {bankForm.formState.errors.accountNumber && (
-                    <p className="text-sm text-destructive">{bankForm.formState.errors.accountNumber.message}</p>
+                  <p className="text-sm text-destructive">{bankForm.formState.errors.accountNumber.message}</p>
                 )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="bankName">Bank Name</Label>
-                <Input {...bankForm.register("bankName")} />
+                <Select
+                  onValueChange={handleBankSelect}
+                  value={selectedBank?.name || ""}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select bank" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableBanks?.filter(bank => bank.isActive).map((bank) => (
+                      <SelectItem key={bank.id} value={bank.name}>
+                        {bank.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <input type="hidden" {...bankForm.register("bankId")} />
                 {bankForm.formState.errors.bankName && (
-                    <p className="text-sm text-destructive">{bankForm.formState.errors.bankName.message}</p>
+                  <p className="text-sm text-destructive">{bankForm.formState.errors.bankName.message}</p>
                 )}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="sortCode">Sort Code</Label>
-                <Input {...bankForm.register("sortCode")} />
+                <Input 
+                  type="text"
+                  disabled
+                  className="bg-muted"
+                  value={selectedBank?.sortCode || ""}
+                />
+                <input type="hidden" {...bankForm.register("sortCode")} />
                 {bankForm.formState.errors.sortCode && (
-                    <p className="text-sm text-destructive">{bankForm.formState.errors.sortCode.message}</p>
+                  <p className="text-sm text-destructive">{bankForm.formState.errors.sortCode.message}</p>
                 )}
               </div>
               <DialogFooter>

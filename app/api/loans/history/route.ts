@@ -11,7 +11,7 @@ export async function GET(request: NextRequest) {
       return new NextResponse("Unauthorized", { status: 401 })
     }
 
-    // Get the user from the database
+    // Get the user from the database with their role
     const user = await prisma.user.findFirst({
       where: { 
         clerkUserId: userId 
@@ -22,6 +22,7 @@ export async function GET(request: NextRequest) {
         firstName: true,
         lastName: true,
         email: true,
+        role: true,
       },
     })
 
@@ -29,10 +30,23 @@ export async function GET(request: NextRequest) {
       return new NextResponse("User not found", { status: 404 })
     }
 
-    // Get all loans for the user with related data
+    // Define the query based on user role
+    const isAdminOrApprover = user.role === 'ADMIN' || user.role === 'LOAN_APPROVER';
+    const whereClause = isAdminOrApprover ? {} : { userId: user.id };
+
+    // Get loans based on user role
     const loans = await prisma.loanApplication.findMany({
-      where: { userId: user.id },
+      where: whereClause,
       include: {
+        user: {
+          select: {
+            id: true,
+            memberId: true,
+            firstName: true,
+            lastName: true,
+            email: true,
+          },
+        },
         loan: {
           select: {
             id: true,
@@ -83,6 +97,7 @@ export async function GET(request: NextRequest) {
         loan: {
           ...loan.loan,
         },
+        user: isAdminOrApprover ? loan.user : undefined, // Only include user details for admin/approver
       }
     })
 
