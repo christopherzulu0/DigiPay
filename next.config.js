@@ -1,5 +1,13 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  images: {
+    domains: [
+      'logos-world.net',
+      'upload.wikimedia.org',
+      'pbs.twimg.com',
+      's3-ap-southeast-1.amazonaws.com'
+    ]
+  },
   typescript: {
     // !! WARN !!
     // Dangerously allow production builds to successfully complete even if
