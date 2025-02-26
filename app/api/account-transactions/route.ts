@@ -44,7 +44,9 @@ export async function GET(request: Request) {
         id: true,
         role: true,
         clerkUserId: true,
-        nrcPassportImage: true,
+        nrcFrontImage: true,         
+        nrcBackImage :true,
+        nrcPdfDocument:true
 
       },
     });
