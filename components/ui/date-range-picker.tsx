@@ -1,10 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { addDays, format } from "date-fns"
+import { format } from "date-fns"
 import { Calendar as CalendarIcon } from "lucide-react"
 import { DateRange } from "react-day-picker"
-
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -14,15 +13,17 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 
-export function DateRangePicker({
+interface DatePickerWithRangeProps {
+  className?: string
+  date?: DateRange | undefined
+  setDate: (date: DateRange | undefined) => void
+}
+
+export function DatePickerWithRange({
   className,
   date,
   setDate,
-}: {
-  className?: string
-  date: DateRange | undefined
-  setDate: (date: DateRange | undefined) => void
-}) {
+}: DatePickerWithRangeProps) {
   return (
     <div className={cn("grid gap-2", className)}>
       <Popover>
@@ -31,7 +32,7 @@ export function DateRangePicker({
             id="date"
             variant={"outline"}
             className={cn(
-              "w-[300px] justify-start text-left font-normal",
+              "w-full justify-start text-left font-normal",
               !date && "text-muted-foreground"
             )}
           >
@@ -46,7 +47,7 @@ export function DateRangePicker({
                 format(date.from, "LLL dd, y")
               )
             ) : (
-              <span>Pick a date</span>
+              <span>Pick a date range</span>
             )}
           </Button>
         </PopoverTrigger>
@@ -64,3 +65,6 @@ export function DateRangePicker({
     </div>
   )
 }
+
+// Add an alias export for backward compatibility
+export const DateRangePicker = DatePickerWithRange;

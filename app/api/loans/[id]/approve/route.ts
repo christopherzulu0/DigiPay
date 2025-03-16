@@ -32,7 +32,17 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
       return NextResponse.json({ error: "Invalid loan ID" }, { status: 400 })
     }
 
-    // Update loan application status
+    // First get the loan to access its amount
+    const loan = await prisma.loanApplication.findUnique({
+      where: { id: loanId },
+      select: { amount: true }
+    });
+
+    if (!loan) {
+      return NextResponse.json({ error: "Loan not found" }, { status: 404 });
+    }
+
+    // Update loan application status and set remainingBalance
     const updatedLoan = await prisma.loanApplication.update({
       where: { 
         id: loanId 
@@ -41,6 +51,7 @@ export async function POST(request: Request, props: { params: Promise<{ id: stri
         status: 'APPROVED',
         approvedById: user?.id,
         approvedAt: new Date(),
+        remainingBalance: loan.amount
       },
       include: {
         user: {

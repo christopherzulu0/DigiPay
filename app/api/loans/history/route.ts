@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server"
-import { getAuth } from "@clerk/nextjs/server"
+import { auth } from "@clerk/nextjs/server"
 import prisma from "@/lib/prisma"
 import { NextRequest } from "next/server"
 
 export async function GET(request: NextRequest) {
   try {
-    const { userId } = getAuth(request)
+    const { userId } = await auth()
 
     if (!userId) {
-      return new NextResponse("Unauthorized", { status: 401 })
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     // Get the user from the database with their role
@@ -27,11 +27,11 @@ export async function GET(request: NextRequest) {
     })
 
     if (!user) {
-      return new NextResponse("User not found", { status: 404 })
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
     // Define the query based on user role
-    const isAdminOrApprover = user.role === 'ADMIN' || user.role === 'LOAN_APPROVER';
+    const isAdminOrApprover = user.role === 'ADMIN' || user.role === 'GROUP_ADMIN';
     const whereClause = isAdminOrApprover ? {} : { userId: user.id };
 
     // Get loans based on user role
@@ -107,7 +107,10 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error("[LOANS_HISTORY_GET]", error)
-    return new NextResponse("Internal Server Error", { status: 500 })
+    return NextResponse.json({ 
+      error: "Failed to fetch loan history",
+      details: error instanceof Error ? error.message : "Unknown error"
+    }, { status: 500 })
   }
 }
 
@@ -116,7 +119,7 @@ export async function DELETE(
   { params }: { params: { loanId: string } }
 ) {
   try {
-    const { userId } = getAuth(request)
+    const { userId } = await auth()
 
     if (!userId) {
       return new NextResponse("Unauthorized", { status: 401 })

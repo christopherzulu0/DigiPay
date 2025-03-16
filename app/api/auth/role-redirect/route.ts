@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server'; // Import Clerk's auth function
 import { redirect } from 'next/navigation';
+
+import { UserRole } from "@prisma/client"
 import prisma from '@/lib/prisma';
 
 // Function to fetch user data from the database using clerkUserId
@@ -43,17 +45,23 @@ export async function GET() {
     // Redirect based on the user's role
     let redirectUrl = '/Dashboards/Member'; // Default redirect for members
 
-    switch (userData.role) {
-      case 'ADMIN':
+    switch (userData.role as UserRole) {
+      case "ADMIN":
         redirectUrl = '/Dashboards/Admin';
         break;
-      case 'KYC_APPROVER':
+      case "GROUP_ADMIN":
         redirectUrl = '/Dashboards/Admin';
         break;
-      case 'LOAN_APPROVER':
+      case "CONTRIBUTION_ADMIN":
+        redirectUrl = '/cooperative';
+        break;
+      case "LOAN_ADMIN":
         redirectUrl = '/Dashboards/Admin';
         break;
-      case 'MEMBER':
+        case "KYC_ADMIN":
+          redirectUrl = '/Dashboards/Admin';
+          break;
+      case "GROUP_MEMBER":
         redirectUrl = '/Dashboards/Member';
         break;
     }

@@ -1,605 +1,306 @@
 'use client'
 
-import { useState } from 'react'
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Textarea } from "@/components/ui/textarea"
-import { Checkbox } from "@/components/ui/checkbox"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Search, Filter, UserCheck, UserX, Eye, Download, AlertTriangle, CheckCircle, XCircle, MoreHorizontal, ArrowUpDown } from 'lucide-react'
+import React, { useState, useEffect } from 'react';
+import { useUser, useClerk } from '@clerk/nextjs';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Users, ChevronLeft, ChevronRight, PlusIcon } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { ColumnDef, ColumnFiltersState, flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, SortingState, useReactTable, VisibilityState } from '@tanstack/react-table';
+import { Loader2 } from 'lucide-react';
+import Sidebar from './components/Sidebar';
+import ContributionSummary from './components/ContributionSummary';
+import Overview from './OverView/page';
+import Loans from './components/Loans';
+import {QueryClientProvider} from "@tanstack/react-query";
+import { queryClient } from '@/lib/react-query';
+import Contributions from './components/Contributions';
+import RoleProtection from '@/app/components/RoleProtection';
+import PendingApprovalView from './components/PendingApprovalView';
 
-// Extended mock data (same as before)
-const mockKYCData = [
-  {
-    id: 1,
-    userId: 101,
-    firstName: 'John',
-    lastName: 'Doe',
-    nrcPassportNumber: 'AB123456',
-    status: 'Pending',
-    verifiedDate: null,
-    rejectedDate: null,
-    residentialAddress: '123 Main St, Lusaka',
-    gender: 'Male',
-    dob: '1985-05-15',
-    primaryContact: '+260 123 456 789',
-    email: 'john.doe@example.com',
-    dependents: [
-      { id: 1, firstName: 'Jane', lastName: 'Doe', relationship: 'Daughter', dob: '2010-03-20' },
-      { id: 2, firstName: 'Jack', lastName: 'Doe', relationship: 'Son', dob: '2012-07-10' }
-    ],
-    mobileMoneyAccounts: [
-      { id: 1, network: 'MTN', accountNumber: '260123456789' },
-      { id: 2, network: 'Airtel', accountNumber: '260987654321' }
-    ],
-    bankAccounts: [
-      { id: 1, accountName: 'John Doe', accountNumber: '1234567890', bankName: 'First National Bank', sortCode: 'FNB001' }
-    ],
-    documents: [
-      { id: 1, type: 'Payslip', name: 'March 2023 Payslip', uploadDate: '2023-04-01', fileUrl: 'https://example.com/payslip-march-2023.pdf', verificationStatus: 'Verified' },
-      { id: 2, type: 'Utility Bill', name: 'Electricity Bill', uploadDate: '2023-03-15', fileUrl: 'https://example.com/electricity-bill.pdf', verificationStatus: 'Pending' },
-      { id: 3, type: 'Bank Statement', name: 'Bank Statement Jan-Mar 2023', uploadDate: '2023-04-05', fileUrl: 'https://example.com/bank-statement-q1-2023.pdf', verificationStatus: 'Rejected' }
-    ],
-    statusHistory: [
-      { id: 1, status: 'Submitted', date: '2023-03-01', comment: 'Initial submission' },
-      { id: 2, status: 'Under Review', date: '2023-03-05', comment: 'Started review process' },
-      { id: 3, status: 'Pending', date: '2023-03-10', comment: 'Awaiting additional documents' }
-    ],
-    comments: [
-      { id: 1, user: 'Alice (Reviewer)', date: '2023-03-05', text: 'Please verify the authenticity of the bank statement.' },
-      { id: 2, user: 'Bob (Compliance)', date: '2023-03-07', text: 'The utility bill seems to be outdated. Request a more recent one.' }
-    ],
-    riskScore: 65,
-    lastUpdated: '2023-05-01T10:30:00Z',
-    completionPercentage: 80
-  },
-  // Add more mock data as needed
-]
 
-export default function KYCApprovalDashboard() {
-  const [kycData, setKycData] = useState(mockKYCData)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('All')
-  const [newComment, setNewComment] = useState('')
-  const [sortConfig, setSortConfig] = useState({ key: null, direction: 'ascending' })
-  const [selectedApplications, setSelectedApplications] = useState([])
-  const [selectedKYC, setSelectedKYC] = useState(null)
 
-  const filteredKYCData = kycData.filter(kyc => 
-    (kyc.firstName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     kyc.lastName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-     kyc.nrcPassportNumber.toLowerCase().includes(searchTerm.toLowerCase())) &&
-    (statusFilter === 'All' || kyc.status === statusFilter)
-  )
+const mockLoans = [
+  { id: 1, categoryId: 1, name: 'Personal Loan', amount: 5000, remainingBalance: 3500, nextPayment: '2024-03-15', status: 'Active', interestRate: 5.5, duration: 24 },
+  { id: 2, categoryId: 2, name: 'Business Loan', amount: 10000, remainingBalance: 8000, nextPayment: '2024-03-20', status: 'Active', interestRate: 6.0, duration: 36 },
+  { id: 3, categoryId: 3, name: 'Home Improvement Loan', amount: 15000, remainingBalance: 12000, nextPayment: '2024-04-01', status: 'Pending Approval', interestRate: 4.5, duration: 48 },
+];
 
-  const sortedData = [...filteredKYCData].sort((a, b) => {
-    if (sortConfig.key !== null) {
-      if (a[sortConfig.key] < b[sortConfig.key]) {
-        return sortConfig.direction === 'ascending' ? -1 : 1
-      }
-      if (a[sortConfig.key] > b[sortConfig.key]) {
-        return sortConfig.direction === 'ascending' ? 1 : -1
-      }
-    }
-    return 0
-  })
 
-  const handleSort = (key) => {
-    let direction = 'ascending'
-    if (sortConfig.key === key && sortConfig.direction === 'ascending') {
-      direction = 'descending'
-    }
-    setSortConfig({ key, direction })
-  }
 
-  const handleApprove = (id: number) => {
-    setKycData(kycData.map(kyc => 
-      kyc.id === id ? { 
-        ...kyc, 
-        status: 'Approved', 
-        verifiedDate: new Date().toISOString().split('T')[0],
-        statusHistory: [...kyc.statusHistory, { id: kyc.statusHistory.length + 1, status: 'Approved', date: new Date().toISOString().split('T')[0], comment: 'Application approved' }]
-      } : kyc
-    ))
-  }
+interface DataTableProps<TData, TValue> {
+  columns: ColumnDef<TData, TValue>[];
+  data: TData[];
+  table: any;
+}
 
-  const handleReject = (id: number) => {
-    setKycData(kycData.map(kyc => 
-      kyc.id === id ? { 
-        ...kyc, 
-        status: 'Rejected', 
-        rejectedDate: new Date().toISOString().split('T')[0],
-        statusHistory: [...kyc.statusHistory, { id: kyc.statusHistory.length + 1, status: 'Rejected', date: new Date().toISOString().split('T')[0], comment: 'Application rejected' }]
-      } : kyc
-    ))
-  }
+function DataTable<TData, TValue>({ columns, data }: DataTableProps<TData, TValue>) {
+  const [sorting, setSorting] = useState<SortingState>([]);
+  const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([]);
+  const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
+  const [rowSelection, setRowSelection] = useState({});
 
-  const handleAddComment = (id: number) => {
-    if (newComment.trim()) {
-      setKycData(kycData.map(kyc => 
-        kyc.id === id ? { 
-          ...kyc, 
-          comments: [...kyc.comments, { id: kyc.comments.length + 1, user: 'Current User', date: new Date().toISOString().split('T')[0], text: newComment.trim() }]
-        } : kyc
-      ))
-      setNewComment('')
-    }
-  }
-
-  const handleSelectApplication = (id: number) => {
-    setSelectedApplications(prev => 
-      prev.includes(id) ? prev.filter(appId => appId !== id) : [...prev, id]
-    )
-  }
-
-  const handleSelectAllApplications = () => {
-    setSelectedApplications(
-      selectedApplications.length === sortedData.length ? [] : sortedData.map(kyc => kyc.id)
-    )
-  }
-
-  const calculateSummaryStatistics = () => {
-    const total = kycData.length
-    const approved = kycData.filter(kyc => kyc.status === 'Approved').length
-    const rejected = kycData.filter(kyc => kyc.status === 'Rejected').length
-    const pending = total - approved - rejected
-    const averageRiskScore = kycData.reduce((sum, kyc) => sum + kyc.riskScore, 0) / total
-
-    return { total, approved, rejected, pending, averageRiskScore }
-  }
-
-  const stats = calculateSummaryStatistics()
+  const table = useReactTable({
+    data,
+    columns,
+    onSortingChange: setSorting,
+    onColumnFiltersChange: setColumnFilters,
+    getCoreRowModel: getCoreRowModel(),
+    getPaginationRowModel: getPaginationRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    onColumnVisibilityChange: setColumnVisibility,
+    onRowSelectionChange: setRowSelection,
+    state: {
+      sorting,
+      columnFilters,
+      columnVisibility,
+      rowSelection,
+    },
+  });
 
   return (
-    <div className="container mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-6">KYC Approval Dashboard</h1>
-      
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Applications</CardTitle>
-            </CardHeader>
-            <CardContent>
-            <div className="text-2xl font-bold">{stats.total}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Approved</CardTitle>
-            </CardHeader>
-            <CardContent>
-            <div className="text-2xl font-bold text-green-600">{stats.approved}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Rejected</CardTitle>
-            </CardHeader>
-            <CardContent>
-            <div className="text-2xl font-bold text-red-600">{stats.rejected}</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending</CardTitle>
-            </CardHeader>
-            <CardContent>
-            <div className="text-2xl font-bold text-yellow-600">{stats.pending}</div>
-            </CardContent>
-          </Card>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Avg. Risk Score</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{stats.averageRiskScore.toFixed(2)}</div>
-          </CardContent>
-        </Card>
-      </div>
-      
-      <Tabs defaultValue="all" className="mb-6">
-        <TabsList>
-          <TabsTrigger value="all">All Applications</TabsTrigger>
-          <TabsTrigger value="pending">Pending</TabsTrigger>
-          <TabsTrigger value="approved">Approved</TabsTrigger>
-          <TabsTrigger value="rejected">Rejected</TabsTrigger>
-        </TabsList>
-        
-        <TabsContent value="all" className="space-y-4">
-          <div className="flex justify-between items-center">
-            <div className="flex items-center space-x-2">
-              <Search className="text-gray-400" />
-                  <Input
-                placeholder="Search by name or NRC/Passport"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-64"
-                  />
-                </div>
-            <div className="flex items-center space-x-2">
-              <Filter className="text-gray-400" />
-              <Select onValueChange={setStatusFilter} defaultValue="All">
-                <SelectTrigger className="w-[180px]">
-                  <SelectValue placeholder="Filter by status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                  <SelectItem value="All">All Statuses</SelectItem>
-                  <SelectItem value="Pending">Pending</SelectItem>
-                  <SelectItem value="Approved">Approved</SelectItem>
-                  <SelectItem value="Rejected">Rejected</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                <TableHead className="w-[50px]">
-                  <Checkbox
-                    checked={selectedApplications.length === sortedData.length}
-                    onCheckedChange={handleSelectAllApplications}
-                    aria-label="Select all"
-                  />
-                </TableHead>
-                <TableHead className="cursor-pointer" onClick={() => handleSort('firstName')}>
-                  Name {sortConfig.key === 'firstName' && <ArrowUpDown className="ml-2 h-4 w-4 inline" />}
-                </TableHead>
-                <TableHead>NRC/Passport</TableHead>
-                <TableHead className="cursor-pointer" onClick={() => handleSort('status')}>
-                  Status {sortConfig.key === 'status' && <ArrowUpDown className="ml-2 h-4 w-4 inline" />}
-                </TableHead>
-                <TableHead className="cursor-pointer" onClick={() => handleSort('riskScore')}>
-                  Risk Score {sortConfig.key === 'riskScore' && <ArrowUpDown className="ml-2 h-4 w-4 inline" />}
-                </TableHead>
-                <TableHead className="cursor-pointer" onClick={() => handleSort('completionPercentage')}>
-                  Completion {sortConfig.key === 'completionPercentage' && <ArrowUpDown className="ml-2 h-4 w-4 inline" />}
-                </TableHead>
-                <TableHead className="cursor-pointer" onClick={() => handleSort('lastUpdated')}>
-                  Last Updated {sortConfig.key === 'lastUpdated' && <ArrowUpDown className="ml-2 h-4 w-4 inline" />}
-                </TableHead>
-                    <TableHead>Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-              {sortedData.map((kyc) => (
-                <TableRow key={kyc.id}>
-                      <TableCell>
-                    <Checkbox
-                      checked={selectedApplications.includes(kyc.id)}
-                      onCheckedChange={() => handleSelectApplication(kyc.id)}
-                      aria-label={`Select application  ${kyc.id}`}
-                    />
-                      </TableCell>
-                  <TableCell>{`${kyc.firstName} ${kyc.lastName}`}</TableCell>
-                  <TableCell>{kyc.nrcPassportNumber}</TableCell>
-                      <TableCell>
-                    <Badge variant={kyc.status === 'Approved' ? 'success' : kyc.status === 'Rejected' ? 'destructive' : 'default'}>
-                      {kyc.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                    <Badge variant={kyc.riskScore < 50 ? 'success' : kyc.riskScore < 75 ? 'warning' : 'destructive'}>
-                      {kyc.riskScore}
-                    </Badge>
-                      </TableCell>
-                  <TableCell>
-                    <div className="w-full bg-gray-200 rounded-full h-2.5 dark:bg-gray-700">
-                      <div 
-                        className="bg-blue-600 h-2.5 rounded-full" 
-                        style={{ width: `${kyc.completionPercentage}%` }}
-                      ></div>
-                    </div>
-                    <span className="text-xs text-gray-500">{kyc.completionPercentage}%</span>
-                  </TableCell>
-                  <TableCell>{new Date(kyc.lastUpdated).toLocaleString()}</TableCell>
-                      <TableCell>
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" className="h-8 w-8 p-0">
-                          <span className="sr-only">Open menu</span>
-                          <MoreHorizontal className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                        <DropdownMenuItem onSelect={() => setSelectedKYC(kyc)}>
-                          <Eye className="mr-2 h-4 w-4" />
-                          <span>View Details</span>
-                        </DropdownMenuItem>
-                        {kyc.status === 'Pending' && (
-                          <>
-                            <DropdownMenuItem onClick={() => handleApprove(kyc.id)}>
-                              <UserCheck className="mr-2 h-4 w-4" />
-                              <span>Approve</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => handleReject(kyc.id)}>
-                              <UserX className="mr-2 h-4 w-4" />
-                              <span>Reject</span>
-                            </DropdownMenuItem>
-                          </>
-                        )}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem>
-                          <Download className="mr-2 h-4 w-4" />
-                          <span>Download Documents</span>
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
+    <div className="w-full">
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  return (
+                    <TableHead key={header.id}>
+                      {header.isPlaceholder
+                        ? null
+                        : flexRender(header.column.columnDef.header, header.getContext())}
+                    </TableHead>
+                  );
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {table.getRowModel().rows?.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow key={row.id} data-state={row.getIsSelected() && 'selected'}>
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
                   ))}
-                </TableBody>
-              </Table>
-        </TabsContent>
-        
-        {/* Implement similar content for other tabs */}
-        <TabsContent value="pending">
-          {/* Pending applications content */}
-        </TabsContent>
-        <TabsContent value="approved">
-          {/* Approved applications content */}
-        </TabsContent>
-        <TabsContent value="rejected">
-          {/* Rejected applications content */}
-        </TabsContent>
-      </Tabs>
-
-      {selectedKYC && (
-        <Dialog open={!!selectedKYC} onOpenChange={() => setSelectedKYC(null)}>
-          <DialogContent className="max-w-4xl max-h-[80vh] overflow-auto flex flex-col">
-            <DialogHeader>
-              <DialogTitle>KYC Details</DialogTitle>
-            </DialogHeader>
-            <ScrollArea className="flex-grow pr-4" style={{ height: 'calc(80vh - 120px)' }}>
-              <div className="grid gap-6 p-6" style={{ minWidth: 'min-content' }}>
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Personal Information</CardTitle>
-                  </CardHeader>
-                  <CardContent className="grid grid-cols-2 gap-4">
-                    <div>
-                      <Label>Full Name</Label>
-                      <Input value={`${selectedKYC.firstName} ${selectedKYC.lastName}`} readOnly />
-                    </div>
-                    <div>
-                      <Label>NRC/Passport Number</Label>
-                      <Input value={selectedKYC.nrcPassportNumber} readOnly />
-                    </div>
-                    <div>
-                      <Label>Residential Address</Label>
-                      <Input value={selectedKYC.residentialAddress} readOnly />
-                    </div>
-                    <div>
-                      <Label>Gender</Label>
-                      <Input value={selectedKYC.gender} readOnly />
-                    </div>
-                    <div>
-                      <Label>Date of Birth</Label>
-                      <Input value={selectedKYC.dob} readOnly />
-                    </div>
-                    <div>
-                      <Label>Primary Contact</Label>
-                      <Input value={selectedKYC.primaryContact} readOnly />
-                    </div>
-                    <div>
-                      <Label>Email</Label>
-                      <Input value={selectedKYC.email} readOnly />
-                    </div>
-                    <div>
-                      <Label>KYC Status</Label>
-                      <Input value={selectedKYC.status} readOnly />
-            </div>
-          </CardContent>
-        </Card>
-     
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Dependents</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Name</TableHead>
-                          <TableHead>Relationship</TableHead>
-                          <TableHead>Date of Birth</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {selectedKYC.dependents.map((dependent) => (
-                          <TableRow key={dependent.id}>
-                            <TableCell>{`${dependent.firstName} ${dependent.lastName}`}</TableCell>
-                            <TableCell>{dependent.relationship}</TableCell>
-                            <TableCell>{dependent.dob}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-
-                    <Card>
-                  <CardHeader>
-                    <CardTitle>Mobile Money Accounts</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Network</TableHead>
-                          <TableHead>Account Number</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {selectedKYC.mobileMoneyAccounts.map((account) => (
-                          <TableRow key={account.id}>
-                            <TableCell>{account.network}</TableCell>
-                            <TableCell>{account.accountNumber}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                      </CardContent>
-                    </Card>
-
-                    <Card>
-                  <CardHeader>
-                    <CardTitle>Bank Accounts</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Account Name</TableHead>
-                          <TableHead>Account Number</TableHead>
-                          <TableHead>Bank Name</TableHead>
-                          <TableHead>Sort Code</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {selectedKYC.bankAccounts.map((account) => (
-                          <TableRow key={account.id}>
-                            <TableCell>{account.accountName}</TableCell>
-                            <TableCell>{account.accountNumber}</TableCell>
-                            <TableCell>{account.bankName}</TableCell>
-                            <TableCell>{account.sortCode}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                      </CardContent>
-                    </Card>
-
-                    <Card>
-                  <CardHeader>
-                    <CardTitle>Uploaded Documents</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Document Type</TableHead>
-                          <TableHead>File Name</TableHead>
-                          <TableHead>Upload Date</TableHead>
-                          <TableHead>Verification Status</TableHead>
-                          <TableHead>Action</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {selectedKYC.documents.map((document) => (
-                          <TableRow key={document.id}>
-                            <TableCell>{document.type}</TableCell>
-                            <TableCell>{document.name}</TableCell>
-                            <TableCell>{document.uploadDate}</TableCell>
-                            <TableCell>
-                              <Badge 
-                                variant={
-                                  document.verificationStatus === 'Verified' ? 'success' : 
-                                  document.verificationStatus === 'Rejected' ? 'destructive' : 
-                                  'warning'
-                                }
-                              >
-                                {document.verificationStatus}
-                              </Badge>
-                            </TableCell>
-                            <TableCell>
-                              <Button variant="outline" size="sm" asChild>
-                                <a href={document.fileUrl} target="_blank" rel="noopener noreferrer">
-                                  <Download className="w-4 h-4 mr-2" />
-                                  View
-                                </a>
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Status History</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Status</TableHead>
-                          <TableHead>Date</TableHead>
-                          <TableHead>Comment</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {selectedKYC.statusHistory.map((history) => (
-                          <TableRow key={history.id}>
-                            <TableCell>{history.status}</TableCell>
-                            <TableCell>{history.date}</TableCell>
-                            <TableCell>{history.comment}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Comments</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="space-y-4">
-                      {selectedKYC.comments.map((comment) => (
-                        <div key={comment.id} className="bg-muted p-3 rounded-lg">
-                          <div className="font-semibold">{comment.user}</div>
-                          <div className="text-sm text-muted-foreground">{comment.date}</div>
-                          <div className="mt-2">{comment.text}</div>
-                          </div>
-                      ))}
-                      <div className="flex items-start space-x-2">
-                        <Textarea
-                          placeholder="Add a comment..."
-                          value={newComment}
-                          onChange={(e) => setNewComment(e.target.value)}
-                        />
-                        <Button onClick={() => handleAddComment(selectedKYC.id)}>Add Comment</Button>
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Risk Assessment</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="flex items-center space-x-2">
-                      <div className="text-2xl font-bold">{selectedKYC.riskScore}</div>
-                      <Badge 
-                        variant={selectedKYC.riskScore < 50 ? 'success' : selectedKYC.riskScore < 75 ? 'warning' : 'destructive'}
-                      >
-                        {selectedKYC.riskScore < 50 ? 'Low Risk' : selectedKYC.riskScore < 75 ? 'Medium Risk' : 'High Risk'}
-                      </Badge>
-                    </div>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      This risk score is calculated based on various factors including document verification, credit history, and transaction patterns.
-                    </p>
-                  </CardContent>
-                </Card>
-              </div>
-            </ScrollArea>
-        </DialogContent>
-      </Dialog>
-      )}
+                </TableRow>
+              ))
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns.length} className="h-24 text-center">
+                  No results.
+                </TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      </div>
+      <div className="flex items-center justify-end space-x-2 py-4">
+        <div className="flex-1 text-sm text-muted-foreground">
+          {table.getFilteredSelectedRowModel().rows.length} of{' '}
+          {table.getFilteredRowModel().rows.length} row(s) selected.
+        </div>
+        <div className="space-x-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.previousPage()}
+            disabled={!table.getCanPreviousPage()}
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => table.nextPage()}
+            disabled={!table.getCanNextPage()}
+          >
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
     </div>
-  )
+  );
+}
+
+// Component to display when user is not in any cooperative
+function NoCooperativeView() {
+  const router = useRouter();
+  
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen p-8">
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle className="text-center">Welcome to DigiPay</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-center text-muted-foreground">
+            You are not currently a member of any cooperative. To continue, you need to either join an existing cooperative or create a new one.
+          </p>
+          <div className="flex flex-col space-y-3 pt-4">
+            <Button 
+              onClick={() => router.push('/Dashboards/Member/JoinCooperative')}
+              className="w-full"
+            >
+              <Users className="mr-2 h-4 w-4" />
+              Join a Cooperative
+            </Button>
+            <Button 
+              onClick={() => router.push('/Dashboards/Member/CreateCooperative')}
+              variant="outline"
+              className="w-full"
+            >
+              <PlusIcon className="mr-2 h-4 w-4" />
+              Create a New Cooperative
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export default function ImprovedLoanDashboard() {
+  // 1. Clerk and Router hooks
+  const { user, isLoaded } = useUser();
+  const { signOut } = useClerk();
+  const router = useRouter();
+
+  // 2. State hooks
+  const [mounted, setMounted] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [darkMode, setDarkMode] = useState(false);
+  const [userStatus, setUserStatus] = useState<string | null>(null);
+  const [isInCooperative, setIsInCooperative] = useState<boolean | null>(null);
+  const [hasPendingMembership, setHasPendingMembership] = useState<boolean>(false);
+  const [pendingMembership, setPendingMembership] = useState<any>(null);
+  const [totalLoanAmount] = useState(() =>
+    mockLoans.reduce((acc, loan) => acc + loan.amount, 0)
+  );
+
+  // 3. Effects
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (isLoaded && !user) {
+      router.push('/sign-in');
+    }
+  }, [isLoaded, user, router]);
+
+  // Check user status and cooperative membership whenever the component mounts
+  // or when the user navigates back to this page
+  useEffect(() => {
+    const checkUserStatus = async () => {
+      if (user?.id) {
+        console.log('Fetching user status for Clerk User ID:', user.id);
+        try {
+          const response = await fetch(`/api/users/${user.id}`);
+          const data = await response.json();
+          setUserStatus(data.status);
+        } catch (error) {
+          console.error('Error fetching user status:', error);
+        } finally {
+          setIsLoading(false);
+        }
+      } else {
+        setIsLoading(false);
+      }
+    };
+  
+    checkUserStatus();
+  }, [user]);
+
+  // Check if user is in any cooperative
+  useEffect(() => {
+    const checkCooperativeMembership = async () => {
+      if (user?.id) {
+        setIsLoading(true);
+        try {
+          const response = await fetch('/api/member-contribution-info');
+          const data = await response.json();
+          
+          // If we have a cooperative name, the user is in a cooperative
+          setIsInCooperative(!!data.cooperativeName);
+          
+          // Check for pending membership in a separate API call
+          const pendingResponse = await fetch('/api/member/pending-membership');
+          const pendingData = await pendingResponse.json();
+          
+          setHasPendingMembership(pendingData.hasPendingMembership || false);
+          setPendingMembership(pendingData.pendingMembership);
+        } catch (error) {
+          console.error('Error checking cooperative membership:', error);
+          setIsInCooperative(false);
+          setHasPendingMembership(false);
+        } finally {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    checkCooperativeMembership();
+
+    // Add an event listener for route changes to refresh the data
+    const handleRouteChange = () => {
+      checkCooperativeMembership();
+    };
+
+    // Listen for route changes
+    window.addEventListener('popstate', handleRouteChange);
+
+    // Clean up the event listener
+    return () => {
+      window.removeEventListener('popstate', handleRouteChange);
+    };
+  }, [user]);
+
+  // Handle loading state
+  if (!mounted || isLoading || !isLoaded || isInCooperative === null) {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  // Handle unauthenticated state
+  if (!user) {
+    return null;
+  }
+
+  // If user has a pending membership request, show the PendingApprovalView
+  if (hasPendingMembership) {
+    return <PendingApprovalView 
+      cooperativeName={pendingMembership?.cooperativeName || null} 
+      pendingMembership={pendingMembership}
+    />;
+  }
+
+  // If user is not in any cooperative, show the NoCooperativeView
+  if (!isInCooperative) {
+    return <NoCooperativeView />;
+  }
+
+  // Otherwise, show the regular dashboard
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RoleProtection>
+        <div className={`flex h-screen ${darkMode ? 'dark' : ''}`}>
+          <main className="flex-1 p-8 ">
+            <div className="max-w-6xl mx-auto">
+              <Overview />
+            </div>
+          </main>
+        </div>
+      </RoleProtection>
+    </QueryClientProvider>
+  );
 }

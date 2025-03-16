@@ -9,6 +9,7 @@ interface TransformedContribution {
   amount: number
   date: string
   type: string
+  category: string
   status: string
   notes: string | null
   paymentMethod: string
@@ -20,6 +21,11 @@ interface TransformedContribution {
     email: string
     role: string
   }
+  allocations: {
+    id: number
+    month: string
+    amount: number
+  }[]
 }
 
 type PrismaContribution = {
@@ -27,6 +33,7 @@ type PrismaContribution = {
   userId: number
   amount: number
   contributionDate: Date
+  category: string
   type: string | null
   status: string
   description: string | null
@@ -39,6 +46,11 @@ type PrismaContribution = {
     email: string
     role: string
   }
+  allocations: {
+    id: number
+    month: string
+    amount: number
+  }[]
 }
 
 export async function GET(request: NextRequest) {
@@ -61,9 +73,10 @@ export async function GET(request: NextRequest) {
             email: true,
             role: true,
           }
-        }
+        },
+        allocations: true
       },
-    }) as PrismaContribution[]
+    }) as unknown as PrismaContribution[]
 
     // Transform the data to match the expected format
     const transformedContributions: TransformedContribution[] = contributions.map((contribution) => ({
@@ -71,11 +84,13 @@ export async function GET(request: NextRequest) {
       userId: contribution.userId,
       amount: contribution.amount,
       date: contribution.contributionDate.toISOString(),
+      category: contribution.category,
       type: contribution.type || contribution.paymentMethod,
       status: contribution.status,
       notes: contribution.description,
       paymentMethod: contribution.paymentMethod,
-      user: contribution.user
+      user: contribution.user,
+      allocations: contribution.allocations
     }))
 
     return NextResponse.json({

@@ -15,14 +15,14 @@ import {
 } from "@/components/ui/alert-dialog"
 
 // Define the exact roles we want to allow
-type UserRole = 'MEMBER' | 'ADMIN' | 'GUEST' | 'KYC_APPROVER' | 'LOAN_APPROVER' | 'CONTRIBUTION_APPROVER'
+type UserRole = 'ADMIN' | 'GROUP_ADMIN' | 'CONTRIBUTION_ADMIN' | 'LOAN_ADMIN' | 'GROUP_MEMBER' | 'GUEST'
 
 interface RoleProtectionProps {
   children: React.ReactNode
   allowedRoles?: string[]
 }
 
-export default function RoleProtection({ children, allowedRoles = ['ADMIN', 'MEMBER','KYC_APPROVER','LOAN_APPROVER','CONTRIBUTION_APPROVER'] }: RoleProtectionProps) {
+export default function RoleProtection({ children, allowedRoles = ['ADMIN', 'GROUP_ADMIN', 'GROUP_MEMBER', 'CONTRIBUTION_ADMIN', 'LOAN_ADMIN', 'KYC_ADMIN'] }: RoleProtectionProps) {
   const { user, isLoaded } = useUser()
   const router = useRouter()
   const [showDialog, setShowDialog] = useState(false)

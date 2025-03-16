@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { auth } from '@clerk/nextjs/server'
 
-const VALID_ROLES = ['ADMIN', 'MEMBER', 'KYC_APPROVER', 'LOAN_APPROVER', 'CONTRIBUTION_APPROVER']
+const VALID_ROLES = ['ADMIN','GROUP_ADMIN', 'GROUP_MEMBER', 'LOAN_ADMIN','KYC_ADMIN',  'CONTRIBUTION_ADMIN','GUEST']
 
 export async function GET() {
   try {

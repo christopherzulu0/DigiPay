@@ -262,7 +262,7 @@ export default function CompleteProfile() {
                 name="documentType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Document Type</FormLabel>
+                    <FormLabel>Document Format</FormLabel>
                     <FormControl>
                       <Select onValueChange={field.onChange} defaultValue={field.value}>
                         <FormControl>

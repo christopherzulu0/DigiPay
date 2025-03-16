@@ -1,72 +1,108 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
 import { auth } from '@clerk/nextjs/server';
+import prisma from '@/lib/prisma';
 
 export async function GET(
-    request: Request,
-    { params }: { params: { userId: string } }
+  request: Request,
+  { params }: { params: Promise<{ userId: string }> | { userId: string } }
 ) {
   try {
-    // Get the session using Clerk's auth function
-    const session = await auth();
-
-    // Check if the user is authenticated
-    if (!session || session.userId === null) {
+    // Handle params as either a Promise or direct object
+    const resolvedParams = 'then' in params ? await params : params;
+    const userId = resolvedParams.userId;
+    
+    const { userId: clerkUserId } = await auth();
+    if (!clerkUserId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    // Fetch the user from the database using the clerkUserId
+    // Get the user from the database
     const user = await prisma.user.findUnique({
-      where: {
-        clerkUserId: session.userId,
-      },
-      select: {
-        id: true,
-        role: true,
-        clerkUserId: true,
-      },
+      where: { clerkUserId },
+      select: { id: true, role: true }
     });
 
-    // Check if the user exists
     if (!user) {
       return NextResponse.json({ error: 'User not found' }, { status: 404 });
     }
 
-    // Check if the user has the ADMIN role
-    if (user.role !== 'ADMIN') {
-      return NextResponse.json({ error: 'Not authorized' }, { status: 403 });
+    // Parse the requested user ID
+    const requestedUserId = parseInt(userId);
+    if (isNaN(requestedUserId)) {
+      return NextResponse.json({ error: 'Invalid user ID' }, { status: 400 });
     }
 
-    // Get the monthly contribution requirement from GlobalSettings
-    const monthlyContributionSetting = await prisma.globalSetting.findUnique({
-      where: { key: 'monthlyContribution' },
+    // Only allow users to access their own data or admins to access any data
+    if (user.id !== requestedUserId && user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Access denied' }, { status: 403 });
+    }
+
+    // Get the user's cooperative memberships
+    const cooperativeMemberships = await prisma.cooperativeMember.findMany({
+      where: {
+        userId: requestedUserId,
+        status: 'APPROVED'
+      },
+      include: {
+        cooperative: true
+      }
     });
 
-    // Get the user's last paid contribution
-    const lastContribution = await prisma.contribution.findFirst({
+    // Get the user's contributions
+    const contributions = await prisma.contribution.findMany({
       where: {
-        userId: user.id,
-        status: 'Approved',
+        userId: requestedUserId
       },
       orderBy: {
-        contributionDate: 'desc',
-      },
+        createdAt: 'desc'
+      }
     });
 
-    // Return the response with the required data
+    // Calculate total contribution amount
+    const totalContribution = contributions.reduce(
+      (sum, contribution) => sum + contribution.amount,
+      0
+    );
+
+    // Get the user's loans
+    const loans = await prisma.loan.findMany({
+      where: {
+        userId: requestedUserId
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    });
+
+    // Calculate total loan amount
+    const totalLoanAmount = loans.reduce(
+      (sum, loan) => sum + loan.amount,
+      0
+    );
+
+    // Calculate total repaid amount
+    const totalRepaidAmount = loans.reduce(
+      (sum, loan) => sum + (loan.repaidAmount || 0),
+      0
+    );
+
+    // Calculate outstanding loan amount
+    const outstandingLoanAmount = totalLoanAmount - totalRepaidAmount;
+
     return NextResponse.json({
-      monthlyContribution: monthlyContributionSetting
-          ? parseFloat(monthlyContributionSetting.value)
-          : 0,
-      lastPaidMonth: lastContribution?.contributionDate || new Date(),
-      lastContribution,
+      cooperativeMemberships,
+      contributions,
+      totalContribution,
+      loans,
+      totalLoanAmount,
+      totalRepaidAmount,
+      outstandingLoanAmount
     });
   } catch (error) {
-    // Log the error and return a 500 Internal Server Error response
     console.error('Error fetching member contribution info:', error);
     return NextResponse.json(
-        { error: 'Failed to fetch contribution information' },
-        { status: 500 }
+      { error: 'Failed to fetch member contribution info' },
+      { status: 500 }
     );
   }
 }

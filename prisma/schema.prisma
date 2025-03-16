@@ -14,8 +14,8 @@ datasource db {
 }
 
 model User {
-  id                    Int                  @id @default(autoincrement())
-  memberId              String               @unique
+  id                    Int                      @id @default(autoincrement())
+  memberId              String                   @unique
   firstName             String
   lastName              String
   nrcPassportNumber     String
@@ -26,16 +26,16 @@ model User {
   gender                String
   dob                   DateTime
   primaryContact        String
-  email                 String               @unique
-  joinedDate            DateTime             @default(now())
-  status                UserStatus           @default(PENDING)
-  role                  UserRole             @default(GUEST)
+  email                 String                   @unique
+  joinedDate            DateTime                 @default(now())
+  status                UserStatus               @default(PENDING)
+  role                  UserRole                 @default(GUEST)
   password              String
-  clerkUserId           String?              @unique
+  clerkUserId           String?                  @unique
   accounts              Account[]
   accountTransactions   AccountTransaction[]
   bankAccounts          BankAccount[]
-  approvedContributions Contribution[]       @relation("ContributionApprovedBy")
+  approvedContributions Contribution[]           @relation("ContributionApprovedBy")
   contributions         Contribution[]
   contributionGoals     ContributionGoal[]
   creditRatings         CreditRating?
@@ -44,19 +44,26 @@ model User {
   issues                Issue[]
   kyc                   KYC?
   allocations           ContributionAllocation[]
-  approvedApplications  LoanApplication[]    @relation("LoanApprovedBy")
+  approvedApplications  LoanApplication[]        @relation("LoanApprovedBy")
   loanApplications      LoanApplication[]
-  approvedDisbursements LoanDisbursement[]   @relation("ApprovedBy")
-  approvedLoans         LoanManagement[]     @relation("LoanApprovedBy")
+  approvedDisbursements LoanDisbursement[]       @relation("ApprovedBy")
+  approvedLoans         LoanManagement[]         @relation("LoanApprovedBy")
   loanManagement        LoanManagement[]
   mobileMoneyAccounts   MobileMoneyAccount[]
   notifications         Notification[]
   passwordResets        PasswordReset[]
   sessions              Session[]
-  twoFactorEnabled      Boolean              @default(false)
-  twoFactorSecret       String?              // Stored encrypted
+  twoFactorEnabled      Boolean                  @default(false)
+  twoFactorSecret       String? // Stored encrypted
+  cooperatives          CooperativeMember[]      @relation("UserCooperatives")
+  bannedUsers           CooperativeMember[]      @relation("BannedBy")
+  createdInvites        GroupInvite[]
+  announcements         Announcement[]
+  createdCooperatives   Cooperative[]            @relation("CreatedCooperatives")
+  memberships           CooperativeMember[]      @relation("UserMemberships")
+  activities            Activity[]               @relation("UserActivities")
+  sentInvites           Invite[]
 }
-
 
 model KYC {
   id                      Int       @id @default(autoincrement())
@@ -145,28 +152,30 @@ model Loan {
 }
 
 model LoanApplication {
-  id              Int                  @id @default(autoincrement())
-  userId          Int
-  loanId          Int
-  loanType        String
-  amount          Float
-  duration        Int
-  purpose         String
-  status          String               @default("PENDING")
-  applicationDate DateTime             @default(now())
-  approvedById    Int?
-  approvedAt      DateTime?
-  notes           String?
-  creditRatingId  Int?
-  amountPaid      Float                @default(0)
+  id               Int                  @id @default(autoincrement())
+  userId           Int
+  loanId           Int
+  loanType         String
+  amount           Float
+  duration         Int
+  purpose          String
+  status           String               @default("PENDING")
+  applicationDate  DateTime             @default(now())
+  approvedById     Int?
+  approvedAt       DateTime?
+  notes            String?
+  creditRatingId   Int?
+  amountPaid       Float                @default(0)
   remainingBalance Float                @default(0)
-  lastPaymentDate DateTime?
-  transactions    AccountTransaction[]
-  approvedBy      User?                @relation("LoanApprovedBy", fields: [approvedById], references: [id])
-  creditRating    CreditRating?        @relation(fields: [creditRatingId], references: [id])
-  loan            Loan                 @relation(fields: [loanId], references: [id])
-  user            User                 @relation(fields: [userId], references: [id])
-  disbursements   LoanDisbursement[]
+  lastPaymentDate  DateTime?
+  transactions     AccountTransaction[]
+  approvedBy       User?                @relation("LoanApprovedBy", fields: [approvedById], references: [id])
+  creditRating     CreditRating?        @relation(fields: [creditRatingId], references: [id])
+  loan             Loan                 @relation(fields: [loanId], references: [id])
+  user             User                 @relation(fields: [userId], references: [id])
+  disbursements    LoanDisbursement[]
+  cooperativeId    Int
+  cooperative      Cooperative          @relation(fields: [cooperativeId], references: [id])
 }
 
 model LoanDisbursement {
@@ -261,6 +270,7 @@ model Contribution {
   amount             Float
   contributionDate   DateTime                 @default(now())
   paymentMethod      String
+  category           String?
   status             String                   @default("PENDING")
   approvedById       Int?
   approvedAt         DateTime?
@@ -275,6 +285,8 @@ model Contribution {
   accountTransaction AccountTransaction       @relation(fields: [transactionId], references: [id])
   user               User                     @relation(fields: [userId], references: [id])
   allocations        ContributionAllocation[]
+  cooperativeId      Int
+  cooperative        Cooperative              @relation(fields: [cooperativeId], references: [id])
 }
 
 model PasswordReset {
@@ -313,18 +325,19 @@ model ContributionGoal {
 
 model ContributionAllocation {
   id             Int          @id @default(autoincrement())
-   userId        Int
+  userId         Int
   contributionId Int
   month          DateTime
   amount         Float
   contribution   Contribution @relation(fields: [contributionId], references: [id])
-  user          User           @relation(fields: [userId], references: [id])
+  user           User         @relation(fields: [userId], references: [id])
 }
 
 model GlobalSetting {
   id    Int    @id @default(autoincrement())
   key   String @unique
   value String
+ 
 }
 
 model Account {
@@ -362,11 +375,12 @@ model VerificationToken {
 }
 
 enum UserRole {
-  MEMBER
   ADMIN
-  KYC_APPROVER
-  LOAN_APPROVER
-  CONTRIBUTION_APPROVER
+  KYC_ADMIN
+  GROUP_ADMIN
+  CONTRIBUTION_ADMIN
+  LOAN_ADMIN
+  GROUP_MEMBER
   GUEST
 }
 
@@ -381,9 +395,139 @@ model Transaction {
   referenceNumber String   @unique
   phoneNumber     String?
   amount          Float
-  status          String   // PENDING, SUCCESS, FAILED
-  type            String   // MOBILE_MONEY, BANK_TRANSFER, etc.
-  rawResponse     String?  // Store the raw API response
+  status          String // PENDING, SUCCESS, FAILED
+  type            String // MOBILE_MONEY, BANK_TRANSFER, etc.
+  rawResponse     String? // Store the raw API response
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+}
+
+model Cooperative {
+  id                  Int                 @id @default(autoincrement())
+  name                String
+  description         String
+  groupRules          String // Changed from groupRules to rules
+  monthlyContribution Float
+  image               String?
+  createdById         Int
+  createdBy           User                @relation("CreatedCooperatives", fields: [createdById], references: [id])
+  members             CooperativeMember[]
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  LoanApplication     LoanApplication[]
+  Contribution        Contribution[]
+  GroupInvite         GroupInvite[]
+  Announcement        Announcement[]
+  Report              Report[]
+  maxMembers          Int                 @default(100)
+  minContribution     Float               @default(0)
+  loanInterestRate    Float               @default(0)
+  allowNewMembers     Boolean             @default(true)
+  requireKYC          Boolean             @default(false)
+  activities          Activity[]          @relation("CooperativeActivities")
+  invites             Invite[]
+
+  @@map("cooperatives")
+}
+
+model CooperativeMember {
+  id              Int         @id @default(autoincrement())
+  userId          Int
+  cooperativeId   Int
+  role            String      @default("MEMBER")
+  status          String      @default("PENDING")
+  joinedDate      DateTime    @default(now())
+  isBanned        Boolean     @default(false)
+  bannedAt        DateTime?
+  bannedBy        Int?
+  cooperativeUser User        @relation("UserCooperatives", fields: [userId], references: [id], map: "CooperativeMember_cooperativeUser_fkey")
+  user            User        @relation("UserMemberships", fields: [userId], references: [id], map: "CooperativeMember_user_fkey")
+  cooperative     Cooperative @relation(fields: [cooperativeId], references: [id])
+  bannedByUser    User?       @relation("BannedBy", fields: [bannedBy], references: [id])
+
+  @@unique([userId, cooperativeId])
+}
+
+model GroupInvite {
+  id            Int          @id @default(autoincrement())
+  cooperativeId Int
+  email         String
+  status        InviteStatus @default(PENDING)
+  expiresAt     DateTime
+  createdAt     DateTime     @default(now())
+  createdBy     Int
+  cooperative   Cooperative  @relation(fields: [cooperativeId], references: [id])
+  invitedBy     User         @relation(fields: [createdBy], references: [id])
+}
+
+model Announcement {
+  id            Int         @id @default(autoincrement())
+  cooperativeId Int
+  title         String
+  content       String
+  createdAt     DateTime    @default(now())
+  createdBy     Int
+  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id])
+  author        User        @relation(fields: [createdBy], references: [id])
+}
+
+model Report {
+  id            Int         @id @default(autoincrement())
+  cooperativeId Int
+  type          ReportType
+  startDate     DateTime
+  endDate       DateTime
+  data          Json
+  createdAt     DateTime    @default(now())
+  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id])
+}
+
+enum MemberStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  BANNED
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+enum ReportType {
+  DAILY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+model Activity {
+  id            Int         @id @default(autoincrement())
+  userId        Int
+  cooperativeId Int
+  type          String // CONTRIBUTION, LOAN, MEMBER, SETTINGS
+  action        String
+  details       String
+  createdAt     DateTime    @default(now())
+  user          User        @relation("UserActivities", fields: [userId], references: [id])
+  cooperative   Cooperative @relation("CooperativeActivities", fields: [cooperativeId], references: [id])
+
+  @@map("activities")
+}
+
+model Invite {
+  id            String   @id @default(cuid())
+  email         String
+  role          String
+  status        String   @default("PENDING")
+  createdAt     DateTime @default(now())
+  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id])
+  cooperativeId Int
+  invitedBy     User     @relation(fields: [invitedById], references: [id])
+  invitedById   Int
+
+  @@index([cooperativeId])
+  @@index([invitedById])
 }

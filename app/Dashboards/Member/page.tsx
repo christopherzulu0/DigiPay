@@ -1,53 +1,25 @@
 'use client'
 
 import React, { useState, useEffect } from 'react';
-import { useUser, useClerk } from '@clerk/nextjs'; // Replace NextAuth with Clerk
+import { useUser, useClerk } from '@clerk/nextjs';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { CalendarIcon, CreditCard, DollarSign, HelpCircle, Home, Plus, Settings, User, Moon, Sun, Send, Paperclip, ChevronDown, Users, Briefcase, Bell, Download, FileText, TrendingUp, ChevronLeft, ChevronRight, AlertCircle, CheckCircle2, MoreHorizontal, BadgeCheck, PlusIcon } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Users, ChevronLeft, ChevronRight, PlusIcon } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Switch } from '@/components/ui/switch';
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { ColumnDef, ColumnFiltersState, flexRender, getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, SortingState, useReactTable, VisibilityState } from '@tanstack/react-table';
 import { Loader2 } from 'lucide-react';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Input } from '@/components/ui/input';
 import Sidebar from './components/Sidebar';
 import ContributionSummary from './components/ContributionSummary';
 import Overview from './OverView/page';
 import Loans from './components/Loans';
 import {QueryClientProvider} from "@tanstack/react-query";
 import { queryClient } from '@/lib/react-query';
-import Payments from "@/app/Dashboards/Member/components/Payments";
-import LoanApply from "@/app/Dashboards/Member/Apply/components/LoanApply";
-import Profile from "@/app/Dashboards/Member/components/Profile";
 import Contributions from './components/Contributions';
-import Kyc from "@/app/Dashboards/Member/components/Kyc";
-import Dependants from './Dependents/components/Dependants';
-import Accounts from "@/app/Dashboards/Member/Accounts/components/Accounts";
-import BottomNavigation from "@/app/Dashboards/Member/components/BottomNavigation";
 import RoleProtection from '@/app/components/RoleProtection';
+import PendingApprovalView from './components/PendingApprovalView';
 
-// Mock data (same as before)
-const mockUserData = {
-  id: 1,
-  firstName: 'John',
-  lastName: 'Doe',
-  nrcPassportNumber: '123456789',
-  residentialAddress: '123 Main St, Anytown, USA',
-  gender: 'Male',
-  dob: '1990-01-01',
-  primaryContact: '+1 (555) 123-4567',
-  email: 'john.doe@example.com',
-  joinedDate: '2023-01-01',
-  status: 'Active',
-  role: 'Member',
-  avatar: '/placeholder.svg?height=40&width=40',
-};
+
 
 const mockLoans = [
   { id: 1, categoryId: 1, name: 'Personal Loan', amount: 5000, remainingBalance: 3500, nextPayment: '2024-03-15', status: 'Active', interestRate: 5.5, duration: 24 },
@@ -55,11 +27,7 @@ const mockLoans = [
   { id: 3, categoryId: 3, name: 'Home Improvement Loan', amount: 15000, remainingBalance: 12000, nextPayment: '2024-04-01', status: 'Pending Approval', interestRate: 4.5, duration: 48 },
 ];
 
-const mockNotifications = [
-  { id: 1, message: 'Your next payment for Personal Loan is due in 3 days', type: 'warning' },
-  { id: 2, message: 'New loan offer: Up to $20,000 at 4.5% APR', type: 'info' },
-  { id: 3, message: 'Your Home Improvement Loan application is under review', type: 'info' },
-];
+
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[];
@@ -160,10 +128,47 @@ function DataTable<TData, TValue>({ columns, data }: DataTableProps<TData, TValu
   );
 }
 
+// Component to display when user is not in any cooperative
+function NoCooperativeView() {
+  const router = useRouter();
+  
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen p-8">
+      <Card className="w-full max-w-md">
+        <CardHeader>
+          <CardTitle className="text-center">Welcome to DigiPay</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-center text-muted-foreground">
+            You are not currently a member of any cooperative. To continue, you need to either join an existing cooperative or create a new one.
+          </p>
+          <div className="flex flex-col space-y-3 pt-4">
+            <Button 
+              onClick={() => router.push('/Dashboards/Member/JoinCooperative')}
+              className="w-full"
+            >
+              <Users className="mr-2 h-4 w-4" />
+              Join a Cooperative
+            </Button>
+            <Button 
+              onClick={() => router.push('/Dashboards/Member/CreateCooperative')}
+              variant="outline"
+              className="w-full"
+            >
+              <PlusIcon className="mr-2 h-4 w-4" />
+              Create a New Cooperative
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function ImprovedLoanDashboard() {
   // 1. Clerk and Router hooks
-  const { user, isLoaded } = useUser(); // Replace NextAuth with Clerk
-  const { signOut } = useClerk(); // Clerk's signOut function
+  const { user, isLoaded } = useUser();
+  const { signOut } = useClerk();
   const router = useRouter();
 
   // 2. State hooks
@@ -172,6 +177,9 @@ export default function ImprovedLoanDashboard() {
   const [activeTab, setActiveTab] = useState('overview');
   const [darkMode, setDarkMode] = useState(false);
   const [userStatus, setUserStatus] = useState<string | null>(null);
+  const [isInCooperative, setIsInCooperative] = useState<boolean | null>(null);
+  const [hasPendingMembership, setHasPendingMembership] = useState<boolean>(false);
+  const [pendingMembership, setPendingMembership] = useState<any>(null);
   const [totalLoanAmount] = useState(() =>
     mockLoans.reduce((acc, loan) => acc + loan.amount, 0)
   );
@@ -183,14 +191,16 @@ export default function ImprovedLoanDashboard() {
 
   useEffect(() => {
     if (isLoaded && !user) {
-      router.push('/sign-in'); // Redirect to sign-in if user is not authenticated
+      router.push('/sign-in');
     }
   }, [isLoaded, user, router]);
 
+  // Check user status and cooperative membership whenever the component mounts
+  // or when the user navigates back to this page
   useEffect(() => {
     const checkUserStatus = async () => {
       if (user?.id) {
-        console.log('Fetching user status for Clerk User ID:', user.id); // Debugging
+        console.log('Fetching user status for Clerk User ID:', user.id);
         try {
           const response = await fetch(`/api/users/${user.id}`);
           const data = await response.json();
@@ -208,8 +218,52 @@ export default function ImprovedLoanDashboard() {
     checkUserStatus();
   }, [user]);
 
+  // Check if user is in any cooperative
+  useEffect(() => {
+    const checkCooperativeMembership = async () => {
+      if (user?.id) {
+        setIsLoading(true);
+        try {
+          const response = await fetch('/api/member-contribution-info');
+          const data = await response.json();
+          
+          // If we have a cooperative name, the user is in a cooperative
+          setIsInCooperative(!!data.cooperativeName);
+          
+          // Check for pending membership in a separate API call
+          const pendingResponse = await fetch('/api/member/pending-membership');
+          const pendingData = await pendingResponse.json();
+          
+          setHasPendingMembership(pendingData.hasPendingMembership || false);
+          setPendingMembership(pendingData.pendingMembership);
+        } catch (error) {
+          console.error('Error checking cooperative membership:', error);
+          setIsInCooperative(false);
+          setHasPendingMembership(false);
+        } finally {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    checkCooperativeMembership();
+
+    // Add an event listener for route changes to refresh the data
+    const handleRouteChange = () => {
+      checkCooperativeMembership();
+    };
+
+    // Listen for route changes
+    window.addEventListener('popstate', handleRouteChange);
+
+    // Clean up the event listener
+    return () => {
+      window.removeEventListener('popstate', handleRouteChange);
+    };
+  }, [user]);
+
   // Handle loading state
-  if (!mounted || isLoading || !isLoaded) {
+  if (!mounted || isLoading || !isLoaded || isInCooperative === null) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2 className="h-8 w-8 animate-spin" />
@@ -222,6 +276,20 @@ export default function ImprovedLoanDashboard() {
     return null;
   }
 
+  // If user has a pending membership request, show the PendingApprovalView
+  if (hasPendingMembership) {
+    return <PendingApprovalView 
+      cooperativeName={pendingMembership?.cooperativeName || null} 
+      pendingMembership={pendingMembership}
+    />;
+  }
+
+  // If user is not in any cooperative, show the NoCooperativeView
+  if (!isInCooperative) {
+    return <NoCooperativeView />;
+  }
+
+  // Otherwise, show the regular dashboard
   return (
     <QueryClientProvider client={queryClient}>
       <RoleProtection>

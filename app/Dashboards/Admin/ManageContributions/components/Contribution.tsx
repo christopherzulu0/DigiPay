@@ -879,7 +879,7 @@ export default function EnhancedAdminContributionSection() {
           <TabsList>
             <TabsTrigger value="list">Contribution List</TabsTrigger>
             <TabsTrigger value="chart">Contribution Trends</TabsTrigger>
-            <TabsTrigger value="monthly">Setup Monthly Contribution</TabsTrigger>
+            {/* <TabsTrigger value="monthly">Setup Monthly Contribution</TabsTrigger> */}
           </TabsList>
 
           <TabsContent value="list" className="space-y-4">
@@ -958,14 +958,9 @@ export default function EnhancedAdminContributionSection() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[50px]">
-                      <Checkbox
-                        checked={selectedContributions.length === currentItems.length}
-                        onCheckedChange={(checked) => {
-                          setSelectedContributions(checked ? currentItems.map(c => c.id) : [])
-                        }}
-                      />
-                    </TableHead>
+                    {/* <TableHead >
+                      ID
+                    </TableHead> */}
                     <TableHead>User</TableHead>
                     <TableHead>Amount</TableHead>
                     <TableHead>Date</TableHead>
@@ -978,18 +973,9 @@ export default function EnhancedAdminContributionSection() {
                 <TableBody>
                   {currentItems.map((contribution) => (
                     <TableRow key={contribution.id}>
-                      <TableCell>
-                        <Checkbox
-                          checked={selectedContributions.includes(contribution.id)}
-                          onCheckedChange={(checked) => {
-                            setSelectedContributions(
-                              checked
-                                ? [...selectedContributions, contribution.id]
-                                : selectedContributions.filter((id) => id !== contribution.id)
-                            )
-                          }}
-                        />
-                      </TableCell>
+                      {/* <TableCell>
+                         {contribution?.id}
+                      </TableCell> */}
                       <TableCell>
                         <TooltipProvider>
                           <Tooltip>

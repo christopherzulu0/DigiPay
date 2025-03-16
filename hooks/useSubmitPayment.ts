@@ -7,30 +7,43 @@ interface PaymentData {
 }
 
 const submitPayment = async (paymentData: PaymentData) => {
-    const response = await fetch('/api/loans/payment', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(paymentData),
-    })
+    console.log('Submitting payment data:', paymentData)
+    
+    try {
+        const response = await fetch('/api/loans/payment', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(paymentData),
+        })
 
-    if (!response.ok) {
-        const errorData = await response.json()
-        throw new Error(errorData.error || 'Failed to process payment')
+        if (!response.ok) {
+            const errorData = await response.json()
+            console.error('Payment API error:', errorData)
+            throw new Error(errorData.error || 'Failed to process payment')
+        }
+
+        return response.json()
+    } catch (error) {
+        console.error('Payment submission error:', error)
+        throw error
     }
-
-    return response.json()
 }
 
 export const useSubmitPayment = () => {
     const queryClient = useQueryClient()
 
-    return useMutation({
+    const mutation = useMutation({
         mutationFn: submitPayment,
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['loans'] })
         },
     })
+
+    return {
+        ...mutation,
+        isPending: !!mutation.isPending
+    }
 }
 

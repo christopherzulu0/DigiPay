@@ -18,22 +18,47 @@ export async function GET() {
         id:true,
         role:true,
         clerkUserId:true,
-
       }
     })
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 });
     }
 
-    // Get the monthly contribution requirement from GlobalSettings
-    const monthlyContributionSetting = await prisma.globalSetting.findUnique({
-      where: { key: 'monthlyContribution' }
+    // Get the user's cooperative membership and the associated monthly contribution
+    const cooperativeMembership = await prisma.cooperativeMember.findFirst({
+      where: {
+        userId: user.id,
+        status: 'APPROVED', // Only consider approved memberships
+      },
+      include: {
+        cooperative: {
+          select: {
+            monthlyContribution: true,
+            name: true,
+          }
+        }
+      }
+    });
+
+    // Check if the user has any pending cooperative membership requests
+    const pendingMembership = await prisma.cooperativeMember.findFirst({
+      where: {
+        userId: user.id,
+        status: 'PENDING', // Check for pending memberships
+      },
+      include: {
+        cooperative: {
+          select: {
+            name: true,
+          }
+        }
+      }
     });
 
     // Get the user's last paid contribution
     const lastContribution = await prisma.contribution.findFirst({
       where: {
-        userId: user?.id,
+        userId: user.id,
         status: 'Approved',
       },
       orderBy: {
@@ -42,10 +67,12 @@ export async function GET() {
     });
 
     return NextResponse.json({
-      monthlyContribution: monthlyContributionSetting ? 
-        parseFloat(monthlyContributionSetting.value) : 0,
+      monthlyContribution: cooperativeMembership?.cooperative?.monthlyContribution || 0,
+      cooperativeName: cooperativeMembership?.cooperative?.name || null,
       lastPaidMonth: lastContribution?.contributionDate || new Date(),
-      lastContribution
+      lastContribution,
+      hasPendingMembership: !!pendingMembership,
+      pendingCooperativeName: pendingMembership?.cooperative?.name || null
     });
   } catch (error) {
     console.error('Error fetching member contribution info:', error);

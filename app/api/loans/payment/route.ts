@@ -30,18 +30,30 @@ export async function POST(req: Request) {
     const { loanId, amount, paymentMethod } = await req.json()
 
     console.log('Received payment request:', { loanId, amount, paymentMethod })
+    console.log('Request loanId type:', typeof loanId)
 
     // Validate input
     if (!loanId || !amount || !paymentMethod) {
+      console.log('Missing required fields:', { 
+        hasLoanId: !!loanId, 
+        hasAmount: !!amount, 
+        hasPaymentMethod: !!paymentMethod 
+      })
       return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
     }
 
-
+    // Convert loanId to number if it's a string
+    const loanIdNumber = typeof loanId === 'string' ? parseInt(loanId, 10) : loanId
+    
+    if (isNaN(loanIdNumber)) {
+      console.log('Invalid loanId format:', loanId)
+      return NextResponse.json({ error: 'Invalid loan ID format' }, { status: 400 })
+    }
 
     // Get loan application with current amounts
     const loanApplication = await prisma.loanApplication.findFirst({
       where: {
-        id: loanId,
+        id: loanIdNumber,
         userId: user?.id,
         OR: [
           { status: 'APPROVED' },
@@ -61,6 +73,16 @@ export async function POST(req: Request) {
 
     // Get current remaining balance
     const currentRemainingBalance = loanApplication.remainingBalance
+
+    // Check if the loan has already been fully paid
+    if (currentRemainingBalance <= 0) {
+      return NextResponse.json({ 
+        error: 'This loan has already been fully paid',
+        loanId: loanIdNumber,
+        status: loanApplication.status,
+        remainingBalance: currentRemainingBalance
+      }, { status: 400 })
+    }
 
     // Validate payment amount
     if (amount > currentRemainingBalance) {
@@ -90,7 +112,7 @@ export async function POST(req: Request) {
           transactionTypeId: transactionType.id,
           amount: amount, // Negative amount for payment
           referenceNumber,
-          loanApplicationId: loanId
+          loanApplicationId: loanIdNumber
         }
       })
 
@@ -108,7 +130,7 @@ export async function POST(req: Request) {
 
       // Update loan application
       const updatedLoan = await prisma.loanApplication.update({
-        where: { id: loanId },
+        where: { id: loanIdNumber },
         data: {
           amountPaid: newAmountPaid,
           remainingBalance: newRemainingBalance,

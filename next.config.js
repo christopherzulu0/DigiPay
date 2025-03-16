@@ -5,7 +5,8 @@ const nextConfig = {
       'logos-world.net',
       'upload.wikimedia.org',
       'pbs.twimg.com',
-      's3-ap-southeast-1.amazonaws.com'
+      's3-ap-southeast-1.amazonaws.com',
+      'utfs.io'
     ]
   },
   typescript: {

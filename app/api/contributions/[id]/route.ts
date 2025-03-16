@@ -125,7 +125,7 @@ export async function PUT(
     }
 
     // Check if user has appropriate role
-    if (user?.role !== 'ADMIN' && user?.role !== 'CONTRIBUTION_APPROVER') {
+    if (user?.role !== 'ADMIN' && user?.role !== 'CONTRIBUTION_ADMIN') {
       return NextResponse.json({ error: "Not authorized. Requires ADMIN or CONTRIBUTION_APPROVER role." }, { status: 403 });
     }
 

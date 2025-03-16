@@ -72,13 +72,19 @@ export default async function LandingPage() {
     case "ADMIN":
       redirect("/Dashboards/Admin");
       break;
-    case "KYC_APPROVER":
-      redirect("/Dashboards/Admin");
+    case "GROUP_ADMIN":
+      redirect("/cooperative");
       break;
-    case "LOAN_APPROVER":
-      redirect("/Dashboards/Admin");
+    case "LOAN_ADMIN":
+      redirect("/Dashboards/LoanApprover");
       break;
-    case "MEMBER":
+      case "CONTRIBUTION_ADMIN":
+      redirect("/Dashboards/ContributionAdmin");
+      break;
+      case "KYC_ADMIN":
+      redirect("/Dashboards/KycApprover");
+      break;
+    case "GROUP_MEMBER":
       redirect("/Dashboards/Member");
       break;
       case "GUEST":

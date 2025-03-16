@@ -1,15 +1,14 @@
 import { createUploadthing, type FileRouter } from "uploadthing/next";
-import {auth} from "@clerk/nextjs/server";
-import {NextResponse} from "next/server";
+import { auth } from "@clerk/nextjs/server";
+import { NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-
 
 const f = createUploadthing();
 
 export const ourFileRouter = {
   dependentDocument: f({
-    image: { maxFileSize: "2MB",maxFileCount: 1 },
-    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
+    image: { maxFileSize: "2MB", maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB", maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
         const session = await auth();
@@ -43,8 +42,8 @@ export const ourFileRouter = {
     }),
 
   kycIdImage: f({
-    image: { maxFileSize: "2MB",maxFileCount: 1 },
-    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
+    image: { maxFileSize: "2MB", maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB", maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
         const session = await auth();
@@ -74,8 +73,8 @@ export const ourFileRouter = {
     }),
 
   kycDocuments: f({
-    image: { maxFileSize: "2MB",maxFileCount: 1 },
-    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
+    image: { maxFileSize: "2MB", maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB", maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
         const session = await auth();
@@ -105,8 +104,8 @@ export const ourFileRouter = {
     }),
 
   nrcUpload: f({
-    image: { maxFileSize: "2MB",maxFileCount: 1 },
-    pdf: { maxFileSize: "4MB",maxFileCount: 1 }
+    image: { maxFileSize: "2MB", maxFileCount: 1 },
+    pdf: { maxFileSize: "4MB", maxFileCount: 1 }
   })
     .middleware(async ({ req }) => {
       const session = await auth();
@@ -176,6 +175,23 @@ export const ourFileRouter = {
     })
     .onUploadComplete(async ({ metadata, file }) => {
       return { url: file.url };
+    }),
+
+  cooperativeImage: f({
+    image: { maxFileSize: "4MB", maxFileCount: 1 }
+  })
+    .middleware(async () => {
+      const { userId } = await auth();
+      
+      if (!userId) throw new Error("Unauthorized");
+
+      return { userId };
+    })
+    .onUploadComplete(async ({ metadata, file }) => {
+      console.log("Upload complete for userId:", metadata.userId);
+      console.log("file url", file.url);
+      
+      return { uploadedBy: metadata.userId, url: file.url };
     }),
 } satisfies FileRouter;
 

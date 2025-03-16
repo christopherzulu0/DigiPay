@@ -187,6 +187,11 @@ const data = {
         },
       ],
     },
+    {
+      name: "Trip Planning & Itineraries",
+      url: "#",
+      emoji: "🗺️",
+    },
   ],
 }
 

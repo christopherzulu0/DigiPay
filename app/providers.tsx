@@ -1,22 +1,22 @@
 'use client'
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { SessionProvider } from "next-auth/react"
+import { QueryClient, QueryClientProvider } from 'react-query'
+import { useState } from 'react'
 
-const queryClient = new QueryClient()
+export default function Providers({ children }: { children: React.ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: {
+      queries: {
+        refetchOnWindowFocus: false, // default true
+        retry: 1,
+        staleTime: 5 * 60 * 1000, // 5 minutes
+      },
+    },
+  }))
 
-export default function Providers({ 
-  children,
-  session
-}: { 
-  children: React.ReactNode
-  session?: any
-}) {
   return (
-    <SessionProvider session={session}>
-      <QueryClientProvider client={queryClient}>
-        {children}
-      </QueryClientProvider>
-    </SessionProvider>
+    <QueryClientProvider client={queryClient}>
+      {children}
+    </QueryClientProvider>
   )
 }

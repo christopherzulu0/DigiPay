@@ -1,5 +1,7 @@
 "use client"
 
+import React from "react"
+
 import { useState, useEffect } from "react"
 import { useUser } from "@clerk/nextjs"
 import { QueryClient, QueryClientProvider, useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
@@ -35,7 +37,6 @@ interface Contribution {
   status: string
   notes?: string
   approvedAt?: string
-  category?: string
   accountTransaction: {
     referenceNumber: string
   }
@@ -50,6 +51,7 @@ interface Contribution {
     amount: number
   }[]
   remainingAmount?: number
+  category?: string
 }
 
 interface ContributionFormData {
@@ -58,6 +60,7 @@ interface ContributionFormData {
   category: string
   goalId?: number
   status?: string
+  referenceNumber?: string
 }
 
 interface MobileMoneyPaymentData {
@@ -115,7 +118,7 @@ function PaymentMethodOption({ method }: { method: (typeof PAYMENT_METHODS)[0] }
         method.color,
       )}
     >
-      <div className="w-12 h-12 relative rounded-full overflow-hidden border-2 border-primary">
+      <div className="w-10 h-10 sm:w-12 sm:h-12 relative rounded-full overflow-hidden border-2 border-primary">
         <Image src={method.icon || "/placeholder.svg"} alt={method.label} fill className="object-cover" />
       </div>
       <div className="flex-1">
@@ -130,7 +133,7 @@ function Contributed() {
   const [formData, setFormData] = useState<ContributionFormData>({
     amount: "",
     paymentMethod: "",
-    category: "",
+    category: "monthlyDues",
     goalId: undefined,
   })
   const [reminderEnabled, setReminderEnabled] = useState(false)
@@ -242,7 +245,7 @@ function Contributed() {
       setFormData({
         amount: "",
         paymentMethod: "",
-        category: "",
+        category: "monthlyDues",
         goalId: undefined,
       })
     },
@@ -349,6 +352,11 @@ function Contributed() {
   // Add this function to handle mobile money payment
   const handleMobileMoneyPayment = async () => {
     try {
+      // Don't proceed if already processing
+      if (isProcessingPayment) {
+        return
+      }
+
       setIsProcessingPayment(true)
       setPaymentStatus("PENDING")
 
@@ -388,34 +396,45 @@ function Contributed() {
               try {
                 // Only create contribution after confirmed successful payment
                 await submitContribution.mutateAsync({
-                  ...formData,
                   amount: mobileMoneyData.amount,
                   paymentMethod: formData.paymentMethod,
+                  category: formData.category || "General",
+                  referenceNumber: mobileMoneyData.referenceNumber,
                   status: "PENDING",
                 })
 
+                // Reset form after successful submission
+                setFormData({
+                  amount: "",
+                  paymentMethod: "",
+                  category: "monthlyDues",
+                  goalId: undefined,
+                })
+
+                // Only close the dialog after contribution is recorded
                 setIsMobileMoneyDialogOpen(false)
                 setMobileMoneyData({
                   phoneNumber: "",
                   amount: "",
                   referenceNumber: "",
                 })
+                setIsProcessingPayment(false)
 
                 toast({
-                  title: "Payment Successful",
-                  description: "Your contribution has been recorded.",
+                  title: "Success",
+                  description: "Payment successful and contribution submitted.",
                   variant: "default",
                   className: "bg-green-500 text-white",
                 })
               } catch (error) {
                 console.error("Error recording contribution:", error)
+                setIsProcessingPayment(false)
                 toast({
                   title: "Error",
                   description: "Payment was successful but failed to record contribution. Please contact support.",
                   variant: "destructive",
                 })
               }
-              setIsProcessingPayment(false)
             } else if (statusResponse.data.status === "FAILED") {
               clearInterval(interval)
               setPaymentStatus("FAILED")
@@ -478,6 +497,10 @@ function Contributed() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    if (isProcessingPayment) {
+      return // Prevent submitting while a payment is being processed
+    }
+
     if (!formData.amount || !formData.paymentMethod || !formData.category) {
       toast({
         title: "Missing Information",
@@ -511,10 +534,29 @@ function Contributed() {
 
     // Only proceed with direct submission for non-mobile money payments
     try {
+      // Generate a reference number for direct payments
+      const referenceNumber = `CONT${Date.now()}${Math.random().toString(36).substring(2, 7).toUpperCase()}`
+
       await submitContribution.mutateAsync({
-        ...formData,
         amount: amount.toString(),
-        status: "PENDING",
+        paymentMethod: formData.paymentMethod,
+        category: formData.category || "General",
+        referenceNumber: referenceNumber,
+      })
+
+      // Reset form after successful submission
+      setFormData({
+        amount: "",
+        paymentMethod: "",
+        category: "monthlyDues",
+        goalId: undefined,
+      })
+
+      toast({
+        title: "Success",
+        description: "Contribution submitted successfully",
+        variant: "default",
+        className: "bg-green-500 text-white",
       })
     } catch (error) {
       console.error("Error submitting contribution:", error)
@@ -588,8 +630,10 @@ function Contributed() {
   // Group contributions by category for analytics
   const categoryContributions =
     contributions?.reduce((acc: { [key: string]: number }, contribution) => {
-      if (contribution.status === "Approved" && contribution.category) {
-        acc[contribution.category] = (acc[contribution.category] || 0) + (contribution.amount || 0)
+      if (contribution.status === "Approved") {
+        // Use notes as category, with fallback to "General"
+        const category = contribution.category || "General"
+        acc[category] = (acc[category] || 0) + (contribution.amount || 0)
       }
       return acc
     }, {}) || {}
@@ -614,12 +658,12 @@ function Contributed() {
   }
 
   return (
-    <div className="flex h-screen">
+    <div className="flex min-h-screen ">
       {/*<Sidebar activeTab={activeTab} setActiveTab={setActiveTab} />*/}
-      <main className="flex-1 p-8 overflow-auto  dark:bg-gray-900">
-        <div className="max-w-6xl mx-auto mb-10">
+      <main className="flex-1 overflow-auto dark:bg-gray-900 ">
+        <div className="container mx-auto px-2 sm:px-6 lg:px-8 py-2 sm:py-8 max-w-6xl">
           <ContributionSummary />
-          <div className="space-y-8">
+          <div className="space-y-4 sm:space-y-8 mt-4 sm:mt-7">
             <Card>
               <CardHeader>
                 <CardTitle>Make a Contribution</CardTitle>
@@ -718,7 +762,11 @@ function Contributed() {
                       </Select>
                     </div>
                   )}
-                  <Button type="submit" disabled={submitContribution.isPending} className="w-full">
+                  <Button
+                    type="submit"
+                    disabled={submitContribution.isPending || isProcessingPayment}
+                    className="w-full"
+                  >
                     {submitContribution.isPending ? (
                       <>
                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -744,15 +792,17 @@ function Contributed() {
                     <TabsTrigger value="category">By Category</TabsTrigger>
                   </TabsList>
                   <TabsContent value="monthly">
-                    <div className="h-[200px] flex items-end justify-between space-x-2">
+                    <div className="h-[200px] flex items-end justify-between space-x-1 sm:space-x-2">
                       {Object.entries(monthlyContributions).map(([month, amount]) => {
                         const maxAmount = Math.max(...Object.values(monthlyContributions))
                         const height = (amount / maxAmount) * 100
                         return (
-                          <div key={month} className="flex flex-col items-center flex-1">
+                          <div key={month} className="flex flex-col items-center flex-1 min-w-[20px]">
                             <div className="w-full bg-primary rounded-t" style={{ height: `${height}%` }} />
-                            <div className="mt-2 text-xs">{month}</div>
-                            <div className="text-xs font-medium">ZMW {amount.toFixed(0)}</div>
+                            <div className="mt-2 text-[10px] sm:text-xs">{month}</div>
+                            <div className="text-[10px] sm:text-xs font-medium truncate w-full text-center">
+                              {amount.toFixed(0)}
+                            </div>
                           </div>
                         )
                       })}
@@ -782,91 +832,167 @@ function Contributed() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="overflow-hidden">
               <CardHeader>
                 <CardTitle>Contribution History</CardTitle>
                 <CardDescription>View your past contributions and their status</CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="relative overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Reference</TableHead>
-                        <TableHead>Amount</TableHead>
-                        <TableHead>Method</TableHead>
-                        <TableHead>Category</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Allocated Months</TableHead>
-                        <TableHead>Allocated Amounts</TableHead>
-                        <TableHead>Remaining</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {contributions?.map((contribution) => (
-                        <TableRow key={contribution.id}>
-                          <TableCell>{format(new Date(contribution.contributionDate), "MMM dd, yyyy")}</TableCell>
-                          <TableCell>{contribution.accountTransaction.referenceNumber}</TableCell>
-                          <TableCell>ZMW {(contribution.amount || 0).toFixed(2)}</TableCell>
-                          <TableCell>{contribution.paymentMethod}</TableCell>
-                          <TableCell>{contribution.category}</TableCell>
-                          <TableCell>
-                            <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                contribution.status === "Approved"
-                                  ? "bg-green-100 text-green-800"
-                                  : contribution.status === "PENDING"
-                                    ? "bg-yellow-100 text-yellow-800"
-                                    : "bg-red-100 text-red-800"
-                              }`}
-                            >
-                              {contribution.status}
-                            </span>
-                          </TableCell>
-                          <TableCell>
-                            {contribution.status === "Approved" && contribution.allocations?.length > 0 ? (
-                              <div className="space-y-1">
-                                {contribution.allocations.map((allocation, index) => (
-                                  <div key={index} className="text-sm">
-                                    {allocation.month}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">Not allocated</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {contribution.status === "Approved" && contribution.allocations?.length > 0 ? (
-                              <div className="space-y-1">
-                                {contribution.allocations.map((allocation, index) => (
-                                  <div key={index} className="text-sm">
-                                    ZMW {allocation.amount.toFixed(2)}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">N/A</span>
-                            )}
-                          </TableCell>
-                          <TableCell>
-                            {contribution.status === "Approved" ? (
-                              <div className="text-sm">
-                                {contribution.remainingAmount > 0 ? (
-                                  <span>ZMW {contribution.remainingAmount.toFixed(2)}</span>
-                                ) : (
-                                  <span className="text-green-600">Fully Allocated</span>
-                                )}
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground">N/A</span>
-                            )}
-                          </TableCell>
+                <div>
+                  {/* Desktop view - only show on medium screens and up */}
+                  <div className="hidden md:block relative overflow-x-auto">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Date</TableHead>
+                          <TableHead>Reference</TableHead>
+                          <TableHead>Amount</TableHead>
+                          <TableHead>Method</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead>Status</TableHead>
+                          <TableHead>Allocated Months</TableHead>
+                          <TableHead>Allocated Amounts</TableHead>
+                          <TableHead>Remaining</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {contributions?.map((contribution) => (
+                          <TableRow key={contribution.id}>
+                            <TableCell className="whitespace-nowrap">
+                              {format(new Date(contribution.contributionDate), "MMM dd, yyyy")}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              {contribution.accountTransaction.referenceNumber}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              ZMW {(contribution.amount || 0).toFixed(2)}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">{contribution.paymentMethod}</TableCell>
+                            <TableCell className="whitespace-nowrap">{contribution.category || "General"}</TableCell>
+                            <TableCell>
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                  contribution.status === "Approved"
+                                    ? "bg-green-100 text-green-800"
+                                    : contribution.status === "PENDING"
+                                      ? "bg-yellow-100 text-yellow-800"
+                                      : "bg-red-100 text-red-800"
+                                }`}
+                              >
+                                {contribution.status}
+                              </span>
+                            </TableCell>
+                            <TableCell>
+                              {contribution.status === "Approved" && contribution.allocations?.length > 0 ? (
+                                <div className="space-y-1">
+                                  {contribution.allocations.map((allocation, index) => (
+                                    <div key={index} className="text-sm">
+                                      {allocation.month}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">Not allocated</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {contribution.status === "Approved" && contribution.allocations?.length > 0 ? (
+                                <div className="space-y-1">
+                                  {contribution.allocations.map((allocation, index) => (
+                                    <div key={index} className="text-sm">
+                                      ZMW {allocation.amount.toFixed(2)}
+                                    </div>
+                                  ))}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">N/A</span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              {contribution.status === "Approved" ? (
+                                <div className="text-sm">
+                                  {contribution.remainingAmount > 0 ? (
+                                    <span>ZMW {contribution.remainingAmount.toFixed(2)}</span>
+                                  ) : (
+                                    <span className="text-green-600">Fully Allocated</span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-muted-foreground">N/A</span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Mobile view - only show on small screens */}
+                  <div className="md:hidden space-y-4">
+                    {contributions?.map((contribution) => (
+                      <Card key={contribution.id} className="overflow-hidden">
+                        <CardContent className="p-4">
+                          <div className="space-y-3">
+                            <div className="flex justify-between items-center">
+                              <div className="font-medium">
+                                {format(new Date(contribution.contributionDate), "MMM dd, yyyy")}
+                              </div>
+                              <span
+                                className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                                  contribution.status === "Approved"
+                                    ? "bg-green-100 text-green-800"
+                                    : contribution.status === "PENDING"
+                                      ? "bg-yellow-100 text-yellow-800"
+                                      : "bg-red-100 text-red-800"
+                                }`}
+                              >
+                                {contribution.status}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2 text-sm">
+                              <div className="text-muted-foreground">Amount:</div>
+                              <div className="font-medium">ZMW {(contribution.amount || 0).toFixed(2)}</div>
+
+                              <div className="text-muted-foreground">Method:</div>
+                              <div>{contribution.paymentMethod}</div>
+
+                              <div className="text-muted-foreground">Category:</div>
+                              <div>{contribution.category || "General"}</div>
+
+                              <div className="text-muted-foreground">Reference:</div>
+                              <div className="truncate">{contribution.accountTransaction.referenceNumber}</div>
+                            </div>
+
+                            {contribution.status === "Approved" && contribution.allocations?.length > 0 && (
+                              <div className="mt-2 pt-2 border-t">
+                                <div className="text-sm font-medium mb-1">Allocations:</div>
+                                <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-xs">
+                                  {contribution.allocations.map((allocation, index) => (
+                                    <React.Fragment key={index}>
+                                      <div className="text-muted-foreground">{allocation.month}:</div>
+                                      <div>ZMW {allocation.amount.toFixed(2)}</div>
+                                    </React.Fragment>
+                                  ))}
+
+                                  <div className="text-muted-foreground col-span-2 mt-1 pt-1 border-t">
+                                    Remaining:
+                                    {contribution.remainingAmount > 0 ? (
+                                      <span className="ml-1 font-medium">
+                                        ZMW {contribution.remainingAmount.toFixed(2)}
+                                      </span>
+                                    ) : (
+                                      <span className="ml-1 text-green-600 font-medium">Fully Allocated</span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
                 </div>
               </CardContent>
               <CardFooter className="justify-between">
@@ -896,7 +1022,7 @@ function Contributed() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="mb-20">
               <CardHeader>
                 <CardTitle>Contribution Goals</CardTitle>
                 <CardDescription>Track your progress towards your contribution goals</CardDescription>
@@ -910,12 +1036,12 @@ function Contributed() {
                   <div className="space-y-4">
                     {goalsWithProgress.map((goal) => (
                       <div key={goal.id} className="space-y-2">
-                        <div className="flex justify-between items-center">
+                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                           <div>
                             <h4 className="font-medium">{goal.category}</h4>
                             <p className="text-sm text-muted-foreground">{goal.description}</p>
                           </div>
-                          <div className="text-right">
+                          <div className="text-left sm:text-right">
                             <p className="font-medium">
                               ZMW {(goal.progress || 0).toFixed(2)} / ZMW {(goal.targetAmount || 0).toFixed(2)}
                             </p>
@@ -944,7 +1070,7 @@ function Contributed() {
             </Card>
 
             <Dialog open={isGoalDialogOpen} onOpenChange={setIsGoalDialogOpen}>
-              <DialogContent className="sm:max-w-[425px]">
+              <DialogContent className="sm:max-w-[425px] w-[95vw] max-w-full sm:w-full">
                 <DialogHeader>
                   <DialogTitle>Set Contribution Goal</DialogTitle>
                 </DialogHeader>
@@ -1034,13 +1160,18 @@ function Contributed() {
             <Dialog
               open={isMobileMoneyDialogOpen}
               onOpenChange={(open) => {
+                // Only allow closing if not processing payment or if payment is failed
+                if (!open && isProcessingPayment && paymentStatus !== "FAILED") {
+                  return // Prevent dialog from closing
+                }
+
                 if (!open && statusCheckInterval) {
                   clearInterval(statusCheckInterval)
                 }
                 setIsMobileMoneyDialogOpen(open)
               }}
             >
-              <DialogContent>
+              <DialogContent className="sm:max-w-[425px] w-[95vw] max-w-full sm:w-full">
                 <DialogHeader>
                   <DialogTitle>Mobile Money Payment</DialogTitle>
                 </DialogHeader>
@@ -1077,6 +1208,12 @@ function Contributed() {
                   )}
                 </div>
                 <DialogFooter>
+                  {paymentStatus === "FAILED" ? (
+                    <Button onClick={() => setIsMobileMoneyDialogOpen(false)} variant="outline">
+                      Close
+                    </Button>
+                  ) : null}
+
                   <Button
                     onClick={handleMobileMoneyPayment}
                     disabled={isProcessingPayment || !mobileMoneyData.phoneNumber}
