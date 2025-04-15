@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Define the query based on user role
-    const isAdminOrApprover = user.role === 'ADMIN' || user.role === 'GROUP_ADMIN';
+    const isAdminOrApprover = user.role === 'ADMIN' || user.role === 'GROUP_ADMIN' || user.role === 'LOAN_ADMIN';
     const whereClause = isAdminOrApprover ? {} : { userId: user.id };
 
     // Get loans based on user role

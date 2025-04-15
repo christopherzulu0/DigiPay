@@ -88,7 +88,7 @@ export default function Sidebar({ activeTab, setActiveTab }: SidebarProps) {
     const fetchUserDetails = async () => {
       if (user?.id) {
         try {
-          const response = await fetch(`/api/users/${user.id}`)
+          const response = await fetch(`/api/users?userId=${encodeURIComponent(user.id)}`)
           const data = await response.json()
           setUserDetails(data)
         } catch (error) {

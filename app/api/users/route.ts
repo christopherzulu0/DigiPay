@@ -25,7 +25,8 @@ export async function GET(request: Request) {
           id: true,
           role: true,
           clerkUserId: true,
-          nrcPassportImage: true,
+          nrcFrontImage:true,
+          nrcBackImage:true
         },
       });
 
@@ -35,8 +36,8 @@ export async function GET(request: Request) {
 
       const transformedUser = {
         ...user,
-        nrcPassportImage: user.nrcPassportImage?.length > 0
-          ? Buffer.from(user.nrcPassportImage).toString('base64')
+        nrcFrontImage: user.nrcFrontImage?.length > 0
+          ? Buffer.from(user.nrcFrontImage).toString('base64')
           : null,
       };
 
@@ -49,20 +50,38 @@ export async function GET(request: Request) {
           firstName: true,
           lastName: true,
           email: true,
-          role: true,
+          primaryContact: true,
+          joinedDate: true,
           status: true,
-          memberId: true
+          roles: {
+            select: {
+              id: true,
+              name: true,
+              description: true
+            }
+          }
         },
         orderBy: {
-          firstName: 'asc'
+          joinedDate: 'desc'
         }
       })
 
-      return NextResponse.json(users)
+      // Format the data to match what the UI component expects
+      const formattedUsers = users.map(user => ({
+        id: user.id,
+        name: `${user.firstName} ${user.lastName}`,
+        email: user.email,
+        department: "Default", // You may want to update this if you have department data
+        roles: user.roles.map(role => role.name),
+        lastActive: user.joinedDate.toISOString(), // Using joinedDate as a placeholder for lastActive
+        status: user.status
+      }))
+
+      return NextResponse.json(formattedUsers)
     }
   } catch (error) {
-    console.error('Error:', error);
-    return NextResponse.json({ error: 'Failed to fetch user(s)' }, { status: 500 });
+    console.error('Error fetching users:', error);
+    return NextResponse.json({ error: 'Failed to fetch users' }, { status: 500 });
   }
 }
 

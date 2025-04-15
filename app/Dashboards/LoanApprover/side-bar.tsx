@@ -125,7 +125,12 @@ export default function Sidebar() {
     const fetchUserDetails = async () => {
       if (user?.id) {
         try {
-          const response = await fetch(`/api/users/${user.id}`)
+          // Use the correct API endpoint with query parameter
+          const response = await fetch(`/api/users?userId=${encodeURIComponent(user.id)}`)
+          if (!response.ok) {
+            console.error("Error fetching user details:", response.status, response.statusText)
+            return
+          }
           const data = await response.json()
           setUserDetails(data)
         } catch (error) {

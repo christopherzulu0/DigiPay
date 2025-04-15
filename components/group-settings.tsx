@@ -29,6 +29,8 @@ interface Settings {
   name: string
   description: string
   monthlyContribution: number
+  minContribution: number
+  loanInterestRate: number
   groupRules: string
   image: string | null
 }
@@ -71,9 +73,7 @@ export function GroupSettings() {
     queryFn: async () => {
       const response = await fetch('/api/cooperative/settings')
       if (!response.ok) throw new Error('Failed to fetch settings')
-      const data = await response.json()
-      setFormData(data) // Initialize form with current settings
-      return data
+      return response.json()
     }
   })
 
@@ -131,7 +131,8 @@ export function GroupSettings() {
         })
       }, 100)
 
-      const [res] = await startUpload([file])
+      const uploadResult = await startUpload([file])
+      const res = uploadResult?.[0]
       
       clearInterval(progressInterval)
       setUploadProgress(100)
@@ -146,6 +147,12 @@ export function GroupSettings() {
       setUploadProgress(0)
     }
   }
+
+  useEffect(() => {
+    if (settings) {
+      setFormData(settings)
+    }
+  }, [settings])
 
   useEffect(() => {
     if (editor && settings?.groupRules) {
@@ -203,6 +210,29 @@ export function GroupSettings() {
                 type="number"
                 value={formData?.monthlyContribution ?? settings?.monthlyContribution ?? 0}
                 onChange={(e) => handleChange('monthlyContribution', Number(e.target.value))}
+                disabled={!isEditing}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="minContribution">Minimum Contribution (ZMK)</Label>
+              <Input
+                id="minContribution"
+                type="number"
+                value={formData?.minContribution ?? settings?.minContribution ?? 0}
+                onChange={(e) => handleChange('minContribution', Number(e.target.value))}
+                disabled={!isEditing}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="loanInterestRate">Loan Interest Rate (%)</Label>
+              <Input
+                id="loanInterestRate"
+                type="number"
+                step="0.01"
+                value={formData?.loanInterestRate ?? settings?.loanInterestRate ?? 0}
+                onChange={(e) => handleChange('loanInterestRate', Number(e.target.value))}
                 disabled={!isEditing}
               />
             </div>

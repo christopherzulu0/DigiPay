@@ -113,7 +113,11 @@ function Summary() {
 
   useEffect(() => {
     if (contributionsData) {
-      setContributions(contributionsData)
+      // Ensure contributionsData is an array
+      setContributions(Array.isArray(contributionsData) ? contributionsData : [])
+    } else {
+      // Initialize with empty array if no data
+      setContributions([])
     }
     if (cooperativeData) {
       setCooperativeInfo({

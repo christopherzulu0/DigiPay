@@ -27,18 +27,60 @@ import {
   UserCog,
   FileText,
   Landmark,
+  ClipboardList,
+  UserCheck,
+  DollarSign,
+  FileQuestion,
+  History,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip"
 import { useUser } from "@clerk/nextjs"
+import { motion, AnimatePresence } from "framer-motion"
+
+interface NavItem {
+  name: string;
+  href?: string;
+  icon: any;
+  submenu?: {
+    name: string;
+    href: string;
+    icon: any;
+  }[];
+}
+
+interface NavItemProps {
+  item: NavItem;
+  isBottom?: boolean;
+}
 
 const navigation = [
     { name: "Overview", href: "/Dashboards/Member", icon: Home },
     { name: "My Loans", href: "/Dashboards/Member/Loans", icon: Landmark },
     { name: "Payments", href: "/Dashboards/Member/Payments", icon: CreditCard },
     { name: "Loan Apply", href: "/Dashboards/Member/Apply", icon: FileText },
-    { name: "Switch to Admin", href: "/Dashboards/Admin", icon: UserCog },
+    { name: "Group Contributions", icon: ClipboardList,
+      submenu: [
+        { name: "View Contributions ", href: "/Dashboards/Member/GroupContribution", icon: UserCheck },
+        { name: "Contribution History", href: "/Dashboards/Member/GroupContribution/history", icon: DollarSign },
+      ]
+    },
+    { name: "Group Kyc Management", icon: ClipboardList,
+      submenu: [
+        { name: "Kyc Submissions ", href: "/Dashboards/Member/KycGroup", icon: UserCheck },
+        { name: "Reject Kyc", href: "/Dashboards/Member/KycGroup/rejected", icon: DollarSign },
+      ]
+    },
+    { name: "Group Loan Management", icon: ClipboardList,
+      submenu: [
+        { name: "Loans Active ", href: "/Dashboards/Member/LoansList/active", icon: UserCheck },
+        { name: "Loan Disbursements", href: "/Dashboards/Member/LoansList/Disbursements", icon: DollarSign },
+        { name: "Loan History", href: "/Dashboards/Member/LoansList/history", icon: History },
+        { name: "Loan Requests", href: "/Dashboards/Member/LoansList", icon: FileQuestion },
+      ]
+    },
+    // { name: "Switch to Admin", href: "/Dashboards/Admin", icon: UserCog },
     { name: "Announcement", href: "/Dashboards/Member/news", icon: Bell },
     { name: "Profile", href: "/Dashboards/Member/Profile", icon: User },
     { name: "Contributions", href: "/Dashboards/Member/Contributions", icon: PiggyBank },
@@ -60,6 +102,7 @@ export default function Sidebar() {
   const [isLoading, setIsLoading] = useState(false)
   const [isInCooperative, setIsInCooperative] = useState<boolean | null>(null)
   const [hasPendingMembership, setHasPendingMembership] = useState<boolean>(false)
+    const [expandedSubmenus, setExpandedSubmenus] = useState<Record<string, boolean>>({})
 
   // Effect hooks
   useEffect(() => {
@@ -106,22 +149,104 @@ export default function Sidebar() {
     return null
   }
 
-  const NavItem = ({ item, isBottom = false }) => (
+  const toggleSubmenu = (name: string) => {
+    setExpandedSubmenus(prev => ({
+        ...prev,
+        [name]: !prev[name]
+    }))
+  }
+
+  const NavItem = ({ item, isBottom = false }: NavItemProps) => {
+    const hasSubmenu = item.submenu && item.submenu.length > 0;
+    const isExpanded = expandedSubmenus[item.name] || false;
+    
+    if (hasSubmenu && item.submenu) {
+        return (
+            <div className="flex flex-col">
+                <button
+                    onClick={() => toggleSubmenu(item.name)}
+                    className={cn(
+                        "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors w-full",
+                        "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground",
+                        isExpanded && "bg-secondary/50"
+                    )}
+                >
+                    <item.icon className="h-4 w-4 mr-3" />
+                    {!isCollapsed && (
+                        <>
+                            <span className="flex-1">{item.name}</span>
+                            <motion.div
+                                animate={{ rotate: isExpanded ? 90 : 0 }}
+                                transition={{ duration: 0.2 }}
+                            >
+                                <ChevronLeft className="h-4 w-4" />
+                            </motion.div>
+                        </>
+                    )}
+                </button>
+                <AnimatePresence>
+                    {isExpanded && !isCollapsed && (
+                        <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden"
+                        >
+                            <div className="ml-4 mt-1 space-y-1">
+                                {item.submenu.map((subItem) => (
+                                    <Link
+                                        key={subItem.name}
+                                        href={subItem.href}
+                                        className={cn(
+                                            "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                                            "hover:bg-secondary/50",
+                                            pathname === subItem.href
+                                                ? "bg-secondary text-secondary-foreground"
+                                                : "text-muted-foreground"
+                                        )}
+                                    >
+                                        <subItem.icon className="h-4 w-4 mr-3" />
+                                        <span>{subItem.name}</span>
+                                    </Link>
+                                ))}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+            </div>
+        );
+    }
+
+    return (
     <Tooltip delayDuration={0}>
       <TooltipTrigger asChild>
+                {item.href ? (
         <Link
           href={item.href}
           className={cn(
             "flex items-center rounded-md px-3 py-2 text-sm font-medium transition-colors",
+                            "hover:bg-secondary/50",
             pathname === item.href
               ? "bg-secondary text-secondary-foreground"
-              : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground",
+                                : "text-muted-foreground",
             isCollapsed && "justify-center px-2",
           )}
         >
           <item.icon className={cn("h-4 w-4", !isCollapsed && "mr-3")} />
           {!isCollapsed && <span>{item.name}</span>}
         </Link>
+                ) : (
+                    <div
+                        className={cn(
+                            "flex items-center rounded-md px-3 py-2 text-sm font-medium text-muted-foreground",
+                            isCollapsed && "justify-center px-2",
+                        )}
+                    >
+                        <item.icon className={cn("h-4 w-4", !isCollapsed && "mr-3")} />
+                        {!isCollapsed && <span>{item.name}</span>}
+                    </div>
+                )}
       </TooltipTrigger>
       {isCollapsed && (
         <TooltipContent side="right" className="flex items-center gap-4">
@@ -129,24 +254,28 @@ export default function Sidebar() {
         </TooltipContent>
       )}
     </Tooltip>
-  )
+    );
+  };
 
   return (
     <TooltipProvider>
       <>
         <button
-          className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-background rounded-md shadow-md"
+          className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-background rounded-md shadow-md hover:bg-secondary/50 transition-colors"
           onClick={() => setIsMobileOpen(!isMobileOpen)}
           aria-label="Toggle sidebar"
         >
           <Menu className="h-6 w-6" />
         </button>
-        <div
+        <motion.div
           className={cn(
-            "fixed inset-y-0 z-20 flex flex-col bg-background transition-all duration-300 ease-in-out lg:static",
+            "fixed inset-y-0 z-20 flex flex-col bg-background border-r transition-all duration-300 ease-in-out lg:static",
             isCollapsed ? "w-[72px]" : "w-72",
             isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0",
           )}
+          initial={{ x: -100 }}
+          animate={{ x: 0 }}
+          transition={{ duration: 0.3 }}
         >
           <div className="border-b border-border">
             <div className={cn("flex h-16 items-center gap-2 px-4", isCollapsed && "justify-center px-2")}>
@@ -166,8 +295,8 @@ export default function Sidebar() {
               </Button>
             </div>
           </div>
-          <div className="flex-1 overflow-auto">
-            <nav className="flex-1 space-y-1 px-2 py-4">
+          <div className="flex-1 overflow-auto py-4">
+            <nav className="flex-1 space-y-1 px-2">
               {navigation.map((item) => (
                 <NavItem key={item.name} item={item} />
               ))}
@@ -180,7 +309,7 @@ export default function Sidebar() {
               ))}
             </nav>
           </div>
-        </div>
+        </motion.div>
       </>
     </TooltipProvider>
   )

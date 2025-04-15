@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useUser } from '@clerk/nextjs'
 import { QueryClient, QueryClientProvider, useMutation, useQueryClient, useQuery } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -18,6 +18,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { useAvailableLoans } from '@/hooks/useAvailableLoans'
 import { SkeletonLoader } from '@/app/components/SkeletonLoader'
 import axios from 'axios'
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 
 interface LoanApplicationData {
   loanId: number
@@ -32,32 +34,71 @@ interface Contribution {
   status: string
 }
 
+interface CooperativeLoanSettings {
+  cooperativeId: number
+  cooperativeName: string
+  loanInterestRate: number
+  minContribution: number
+  monthlyContribution: number
+}
+
+interface LoanApplication {
+  id: number
+  amount: number
+  remainingBalance: number
+  status: string
+  PaymentStatus: string
+}
+
 function Loan() {
   const { user } = useUser()
   const queryClient = useQueryClient()
   const { data: availableLoans, isLoading: isLoadingLoans, error: loansError } = useAvailableLoans()
   const [selectedLoan, setSelectedLoan] = useState<number | null>(null)
   const [loanAmount, setLoanAmount] = useState(10000)
-  const [loanTerm, setLoanTerm] = useState(12)
   const [purpose, setPurpose] = useState('')
   const [agreeTerms, setAgreeTerms] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [loanSettings, setLoanSettings] = useState<CooperativeLoanSettings | null>(null)
+  const [loanDuration, setLoanDuration] = useState(30)
+  const [totalContributions, setTotalContributions] = useState(0)
+  const [existingLoans, setExistingLoans] = useState<LoanApplication[]>([])
+  const router = useRouter()
 
   // Add query to fetch total contributions
   const { data: contributionsData } = useQuery<Contribution[]>({
     queryKey: ['contributions'],
     queryFn: async () => {
-      const response = await axios.get('/api/contributions')
+      const response = await axios.get('/api/payments/member-contribution')
       return response.data
     }
   })
 
-  const totalContributions = contributionsData
-    ? contributionsData
+  // Add query to fetch existing loan applications
+  const { data: loansData } = useQuery<LoanApplication[]>({
+    queryKey: ['userLoanApplications'],
+    queryFn: async () => {
+      const response = await axios.get('/api/loan-applications')
+      return response.data
+    }
+  })
+
+  useEffect(() => {
+    if (contributionsData) {
+      const total = contributionsData
         .filter((contrib: Contribution) => contrib.status === 'Approved')
         .reduce((sum: number, contrib: Contribution) => sum + contrib.amount, 0)
-    : 0
+      setTotalContributions(total)
+    }
+  }, [contributionsData])
+
+  useEffect(() => {
+    if (loansData) {
+      setExistingLoans(loansData)
+    }
+  }, [loansData])
 
   const submitLoanApplication = async (loanData: LoanApplicationData) => {
     const response = await fetch('/api/loans', {
@@ -83,7 +124,6 @@ function Loan() {
       // Reset form
       setSelectedLoan(null)
       setLoanAmount(10000)
-      setLoanTerm(12)
       setPurpose('')
       setAgreeTerms(false)
       // Invalidate and refetch
@@ -94,48 +134,103 @@ function Loan() {
     },
   })
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError(null)
-    setSuccess(false)
-
-    if (!user) {
-      setError('You must be logged in to apply for a loan')
+    if (!loanSettings) {
+      toast.error("Loan settings not loaded. Please try again later.")
       return
     }
 
     if (!selectedLoan) {
-      setError('Please select a loan type')
+      toast.error("Please select a loan type")
+      return
+    }
+
+    if (!purpose) {
+      toast.error("Please select a loan purpose")
       return
     }
 
     const selectedLoanDetails = availableLoans?.find(loan => loan.id === selectedLoan)
     if (!selectedLoanDetails) {
-      setError('Invalid loan type selected')
+      toast.error("Invalid loan type selected")
       return
     }
 
-    if (loanAmount > selectedLoanDetails.amount) {
-      setError(`Maximum loan amount for this type is K${selectedLoanDetails.amount}`)
+    // Check for any loan application with remaining balance greater than 0
+    const existingLoan = existingLoans.find(loan => loan.remainingBalance > 0)
+    if (existingLoan) {
+      toast.error(`You have an existing loan with remaining balance of K${existingLoan.remainingBalance.toFixed(2)}. Please clear it before applying for a new loan.`)
       return
     }
 
-    // Add validation for loan amount against contributions
+    // Check if loan amount exceeds total contributions
     if (loanAmount > totalContributions) {
-      setError(`Loan amount cannot exceed your total contributions of K${totalContributions.toFixed(2)}`)
+      toast.error(`Loan amount cannot exceed your total contributions of K${totalContributions.toFixed(2)}`)
       return
     }
 
-    const loanData: LoanApplicationData = {
-      loanId: selectedLoan,
-      loanType: selectedLoanDetails.name,
-      amount: Number(loanAmount),
-      duration: Number(loanTerm),
-      purpose,
+    // Check if loan amount exceeds the maximum allowed for the selected loan type
+    if (loanAmount > selectedLoanDetails.amount) {
+      toast.error(`Maximum loan amount for this type is K${selectedLoanDetails.amount}`)
+      return
     }
 
-    mutation.mutate(loanData)
+    // Check if loan amount is less than minimum contribution
+    if (loanAmount < loanSettings.minContribution) {
+      toast.error(`Minimum loan amount is K${loanSettings.minContribution}`)
+      return
+    }
+
+    setLoading(true)
+    try {
+      const response = await fetch("/api/loans", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          loanId: selectedLoan,
+          amount: parseFloat(loanAmount.toString()),
+          purpose,
+          cooperativeId: loanSettings.cooperativeId,
+          interestRate: loanSettings.loanInterestRate,
+          duration: loanDuration
+        }),
+      })
+
+      if (!response.ok) {
+        const data = await response.json()
+        throw new Error(data.error || "Failed to apply for loan")
+      }
+
+      toast.success("Loan application submitted successfully!")
+      router.push("/Dashboards/Member/Loans")
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to apply for loan")
+    } finally {
+      setLoading(false)
+    }
   }
+
+  useEffect(() => {
+    const fetchLoanSettings = async () => {
+      try {
+        const response = await fetch("/api/cooperative/loan-settings")
+        if (!response.ok) {
+          const data = await response.json()
+          throw new Error(data.error || "Failed to fetch loan settings")
+        }
+        const data = await response.json()
+        setLoanSettings(data)
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to fetch loan settings")
+        toast.error("Failed to load loan settings. Please try again later.")
+      }
+    }
+
+    fetchLoanSettings()
+  }, [])
 
   if (isLoadingLoans) {
     return<SkeletonLoader/>
@@ -145,156 +240,110 @@ function Loan() {
     return <div>Error loading available loans: {loansError.message}</div>
   }
 
+  if (error) {
+    return (
+      <div className="p-4">
+        <div className="text-red-500">{error}</div>
+      </div>
+    )
+  }
+
+  if (!loanSettings) {
+    return (
+      <div className="p-4">
+        <div>Loading loan settings...</div>
+      </div>
+    )
+  }
+
   return (
-      
-        <>
-        <div className="flex items-center justify-between">
-          <h2 className="text-3xl font-bold tracking-tight mb-5">Apply for a New Loan</h2>
-          <TooltipProvider>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant="outline" size="icon">
-                  <HelpCircle className="h-4 w-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>Need help? Contact our support team.</p>
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
+    <div className="p-4">
+      <h1 className="text-2xl font-bold mb-4">Apply for a Loan</h1>
+      <p className="text-sm text-gray-500 mb-4">
+        Cooperative: {loanSettings?.cooperativeName}
+      </p>
+      <p className="text-sm text-gray-500 mb-4">
+        Interest Rate: {loanSettings?.loanInterestRate}%
+      </p>
+      <p className="text-sm text-gray-500 mb-4">
+        Your Total Contributions: K{totalContributions.toFixed(2)}
+      </p>
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <Label htmlFor="loan-type">Loan Type</Label>
+          <Select
+            value={selectedLoan?.toString() || ''}
+            onValueChange={(value) => setSelectedLoan(parseInt(value))}
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select loan type" />
+            </SelectTrigger>
+            <SelectContent>
+              {availableLoans?.map((loan) => (
+                <SelectItem key={loan.id} value={loan.id.toString()}>
+                  {loan.name} - Up to K{loan.amount}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>Loan Application</CardTitle>
-            <CardDescription>
-              Fill out the form below to apply for a new loan. We'll review your application and get back to you within 2 business days.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <div className="grid gap-6 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="loan-type">Loan Type</Label>
-                  <Select
-                      value={selectedLoan?.toString() || ''}
-                      onValueChange={(value) => setSelectedLoan(parseInt(value))}
-                  >
-                    <SelectTrigger id="loan-type">
-                      <SelectValue placeholder="Select loan type" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {availableLoans?.map((loan) => (
-                          <SelectItem key={loan.id} value={loan.id.toString()}>
-                            {loan.name} - Up to K{loan.amount} ({loan.percentage}% APR)
-                          </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="loan-amount">Loan Amount</Label>
-                  <div className="flex items-center space-x-2">
-                    <Input
-                        id="loan-amount"
-                        type="number"
-                        value={loanAmount}
-                        onChange={(e) => setLoanAmount(Number(e.target.value))}
-                        className="w-full"
-                    />
-                    <span className="text-sm text-muted-foreground">ZMK</span>
-                  </div>
-                  <Slider
-                      value={[loanAmount]}
-                      onValueChange={(value) => setLoanAmount(value[0])}
-                      max={100000}
-                      step={1000}
-                      className="mt-2"
-                  />
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="loan-purpose">Loan Purpose</Label>
-                <Textarea
-                    id="loan-purpose"
-                    placeholder="Briefly describe the purpose of your loan"
-                    value={purpose}
-                    onChange={(e) => setPurpose(e.target.value)}
-                    required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="loan-term">Loan Term (months)</Label>
-                <Select value={loanTerm.toString()} onValueChange={(value) => setLoanTerm(Number(value))}>
-                  <SelectTrigger id="loan-term">
-                    <SelectValue placeholder="Select loan term" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[12, 24, 36, 48, 60].map((term) => (
-                        <SelectItem key={term} value={term.toString()}>
-                          {term} months
-                        </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {error && (
-                  <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Error</AlertTitle>
-                    <AlertDescription>{error}</AlertDescription>
-                  </Alert>
-              )}
-
-              {success && (
-                  <Alert>
-                    <CheckCircle2 className="h-4 w-4" />
-                    <AlertTitle>Success</AlertTitle>
-                    <AlertDescription>
-                      Your loan application has been submitted successfully.
-                    </AlertDescription>
-                  </Alert>
-              )}
-
-              <div className="flex items-center space-x-2">
-                <Switch
-                    id="agree-terms"
-                    checked={agreeTerms}
-                    onCheckedChange={setAgreeTerms}
-                />
-                <Label htmlFor="agree-terms">
-                  I agree to the terms and conditions
-                </Label>
-              </div>
-            </form>
-          </CardContent>
-          <CardFooter>
-            <Button
-                className="w-full"
-                type="submit"
-                disabled={!agreeTerms || mutation.isPending}
-                onClick={handleSubmit}
-            >
-              {mutation.isPending ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    Submitting Application...
-                  </>
-              ) : (
-                  'Submit Application'
-              )}
-            </Button>
-          </CardFooter>
-        </Card>
-        <Alert className='mt-3 mb-10'>
-          <AlertCircle className="h-4 w-4" />
-          <AlertTitle>Important</AlertTitle>
-          <AlertDescription>
-            Please ensure all information provided is accurate. Submitting false information may result in your application being rejected.
-          </AlertDescription>
-        </Alert>
-        </>
-      
+        <div>
+          <Label htmlFor="amount">Loan Amount</Label>
+          <Input
+            id="amount"
+            type="number"
+            value={loanAmount.toString()}
+            onChange={(e) => setLoanAmount(Number(e.target.value))}
+            required
+            min={loanSettings?.minContribution || 0}
+            max={totalContributions}
+            step="0.01"
+          />
+          <p className="text-sm text-gray-500 mt-1">
+            Minimum amount: K{loanSettings?.minContribution || 0}
+          </p>
+          <p className="text-sm text-gray-500 mt-1">
+            Maximum amount based on your contributions: K{totalContributions.toFixed(2)}
+          </p>
+        </div>
+        <div>
+          <Label htmlFor="loan-duration">Loan Duration (Days)</Label>
+          <Select value={loanDuration.toString()} onValueChange={(value) => setLoanDuration(Number(value))}>
+            <SelectTrigger>
+              <SelectValue placeholder="Select loan duration" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">7 Days</SelectItem>
+              <SelectItem value="14">14 Days</SelectItem>
+              <SelectItem value="21">21 Days</SelectItem>
+              <SelectItem value="30">30 Days</SelectItem>
+              <SelectItem value="60">60 Days</SelectItem>
+              <SelectItem value="90">90 Days</SelectItem>
+              <SelectItem value="120">120 Days</SelectItem>
+              <SelectItem value="180">180 Days</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div>
+          <Label htmlFor="purpose">Loan Purpose</Label>
+          <Select value={purpose} onValueChange={setPurpose} required>
+            <SelectTrigger>
+              <SelectValue placeholder="Select purpose" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="business">Business</SelectItem>
+              <SelectItem value="education">Education</SelectItem>
+              <SelectItem value="emergency">Emergency</SelectItem>
+              <SelectItem value="home">Home Improvement</SelectItem>
+              <SelectItem value="other">Other</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <Button type="submit" disabled={loading}>
+          {loading ? "Submitting..." : "Apply for Loan"}
+        </Button>
+      </form>
+    </div>
   )
 }
 

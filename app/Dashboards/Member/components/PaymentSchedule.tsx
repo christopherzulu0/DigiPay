@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
 import { useUser } from '@clerk/nextjs'
 import {getCurrentUser} from "@/lib/auth";
+import { SkeletonLoader } from '@/app/components/SkeletonLoader'
 
 interface Payment {
   id: string;
@@ -535,11 +536,7 @@ function Schedule() {
   }
 
   if (isLoading) {
-    return (
-        <div className="flex items-center justify-center h-96">
-          <AlertCircle className="h-8 w-8 animate-spin" />
-        </div>
-    )
+    return<SkeletonLoader/>
   }
 
   if (error) {

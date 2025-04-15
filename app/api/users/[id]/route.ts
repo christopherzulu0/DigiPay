@@ -41,7 +41,7 @@ export async function GET(
     const userData = await prisma.user.findUnique({
       where: { id: requestedUserId },
       include: {
-        profile: true,
+        
         kyc: true,
         cooperatives: {
           include: {
@@ -111,7 +111,7 @@ export async function PUT(
         role: user.role === 'ADMIN' ? body.role : undefined
       },
       include: {
-        profile: true,
+      
         kyc: true
       }
     });

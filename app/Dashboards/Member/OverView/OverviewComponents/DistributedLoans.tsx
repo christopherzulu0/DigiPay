@@ -621,7 +621,7 @@ export default function DistributedLoans() {
         console.error("Error refreshing data:", error)
       })
       .finally(() => {
-        setRefreshing(false)
+      setRefreshing(false)
       })
   }
 
@@ -1017,10 +1017,10 @@ export default function DistributedLoans() {
                         >
                           <div className="flex items-center justify-between mb-2">
                             <div className="flex items-center gap-2">
-                              <div
-                                className="w-3 h-3 rounded-full"
-                                style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                              />
+                      <div
+                        className="w-3 h-3 rounded-full"
+                        style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                      />
                               <span className="font-medium">{loan.name}</span>
                             </div>
                             <StatusBadge status={loan.status || "Active"} />
@@ -1039,11 +1039,11 @@ export default function DistributedLoans() {
                               <p className="text-muted-foreground">Due Date</p>
                               <p className="font-medium">
                                 {loan.nextPaymentDate ? format(new Date(loan.nextPaymentDate), "dd MMM, yyyy") : "N/A"}
-                              </p>
-                            </div>
-                          </div>
+                        </p>
+                      </div>
+                    </div>
                         </motion.div>
-                      ))}
+                  ))}
                   </div>
                 </div>
               </>
@@ -1081,9 +1081,9 @@ export default function DistributedLoans() {
               <CardTitle className="text-xl">Recent Transactions</CardTitle>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 gap-1.5">
-                    <Filter className="h-3.5 w-3.5" />
-                    <span className="sr-only sm:not-sr-only sm:inline-block">Filter</span>
+              <Button variant="outline" size="sm" className="h-8 gap-1.5">
+                <Filter className="h-3.5 w-3.5" />
+                <span className="sr-only sm:not-sr-only sm:inline-block">Filter</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-[200px]">
@@ -1121,7 +1121,7 @@ export default function DistributedLoans() {
                         onClick={() => setFilterStatus("failed")}
                       >
                         Failed
-                      </Button>
+              </Button>
                     </div>
 
                     <p className="text-xs font-medium mt-3 mb-2">Sort By</p>

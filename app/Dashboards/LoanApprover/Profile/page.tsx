@@ -273,7 +273,7 @@ function ProfileDashboardContent() {
     }
   }
 
-  return (
+        return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <div className="container mx-auto px-4 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-[280px_1fr] gap-6">
@@ -292,8 +292,8 @@ function ProfileDashboardContent() {
                     {dbUser?.firstName} {dbUser?.lastName}
                   </h2>
                   <p className="text-sm text-muted-foreground">{dbUser?.email}</p>
-                </div>
-              </div>
+                    </div>
+                      </div>
 
               <Separator />
 
@@ -305,15 +305,15 @@ function ProfileDashboardContent() {
                 >
                   <UserIcon className="mr-2 h-4 w-4" />
                   Profile
-                </Button>
-                <Button
+                          </Button>
+                        <Button
                   variant={activeTab === "transactions" ? "default" : "ghost"}
                   className="w-full justify-start"
                   onClick={() => setActiveTab("transactions")}
-                >
+                        >
                   <CreditCardIcon className="mr-2 h-4 w-4" />
                   Transactions
-                </Button>
+                        </Button>
                 {/* <Button
                   variant={activeTab === "security" ? "default" : "ghost"}
                   className="w-full justify-start"
@@ -335,10 +335,10 @@ function ProfileDashboardContent() {
                   >
                     Active
                   </Badge>
-                </div>
-              </div>
+                    </div>
+                  </div>
             </div>
-          </div>
+            </div>
 
           {/* Main content */}
           <div className="flex flex-col space-y-6 mb-10">
@@ -548,31 +548,31 @@ function ProfileDashboardContent() {
                                       </Select>
                                     </div>
 
-                                    <Popover>
-                                      <PopoverTrigger asChild>
-                                        <Button
+                                  <Popover>
+                                    <PopoverTrigger asChild>
+                                      <Button
                                           variant="outline"
-                                          className={cn(
+                                        className={cn(
                                             "w-full justify-start text-left font-normal",
-                                            !field.value && "text-muted-foreground",
-                                          )}
-                                        >
-                                          <CalendarIcon className="mr-2 h-4 w-4" />
-                                          {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
-                                        </Button>
-                                      </PopoverTrigger>
-                                      <PopoverContent className="w-auto p-0" align="start">
-                                        <Calendar
-                                          mode="single"
-                                          selected={field.value}
-                                          onSelect={field.onChange}
+                                          !field.value && "text-muted-foreground",
+                                        )}
+                                      >
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {field.value ? format(field.value, "PPP") : <span>Pick a date</span>}
+                                      </Button>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-auto p-0" align="start">
+                                      <Calendar
+                                        mode="single"
+                                        selected={field.value}
+                                        onSelect={field.onChange}
                                           month={currentDate}
-                                          disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
-                                          initialFocus
+                                        disabled={(date) => date > new Date() || date < new Date("1900-01-01")}
+                                        initialFocus
                                           showOutsideDays={false}
-                                        />
-                                      </PopoverContent>
-                                    </Popover>
+                                      />
+                                    </PopoverContent>
+                                  </Popover>
                                   </div>
                                 ) : (
                                   <div className="p-3 bg-muted rounded-md flex items-center">
@@ -611,10 +611,10 @@ function ProfileDashboardContent() {
                 <Separator />
                 <CardContent className="pt-6">
                   <div className="space-y-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                       <div className="flex items-center space-x-2">
                         <Input placeholder="Search transactions..." className="max-w-xs" />
-                      </div>
+                  </div>
                       <div className="flex items-center space-x-2">
                         <Select defaultValue="all">
                           <SelectTrigger className="w-[180px]">
@@ -627,22 +627,22 @@ function ProfileDashboardContent() {
                             <SelectItem value="transfer">Transfers</SelectItem>
                           </SelectContent>
                         </Select>
-                      </div>
-                    </div>
+                  </div>
+                </div>
 
                     <div className="rounded-lg border overflow-hidden">
-                      <div className="overflow-x-auto">
-                        <Table>
-                          <TableHeader>
+                  <div className="overflow-x-auto">
+                    <Table>
+                      <TableHeader>
                             <TableRow className="bg-muted/50">
                               <TableHead className="font-medium">Date</TableHead>
                               <TableHead className="font-medium">Type</TableHead>
                               <TableHead className="font-medium">Reference</TableHead>
                               <TableHead className="font-medium text-right">Amount</TableHead>
                               <TableHead className="font-medium w-[50px]"></TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
                             {transactions && transactions.length > 0 ? (
                               transactions.map((transaction) => (
                                 <TableRow key={transaction.id} className="hover:bg-muted/50">
@@ -650,22 +650,22 @@ function ProfileDashboardContent() {
                                     {transaction.transactionDate
                                       ? format(new Date(transaction.transactionDate), "MMM dd, yyyy")
                                       : "N/A"}
-                                  </TableCell>
-                                  <TableCell>
+                            </TableCell>
+                              <TableCell>
                                     <Badge
                                       className={cn(
                                         "font-normal",
                                         getTransactionStatusColor(transaction.transactionType?.name),
                                       )}
                                     >
-                                      {transaction.transactionType?.name || "N/A"}
+                                  {transaction.transactionType?.name || "N/A"}
                                     </Badge>
-                                  </TableCell>
+                              </TableCell>
                                   <TableCell className="font-mono text-sm">
-                                    {transaction.referenceNumber || "N/A"}
-                                  </TableCell>
-                                  <TableCell
-                                    className={cn(
+                                {transaction.referenceNumber || "N/A"}
+                              </TableCell>
+                              <TableCell
+                                className={cn(
                                       "text-right font-medium",
                                       transaction.amount > 0 ? "text-green-600" : "text-red-600",
                                     )}
@@ -678,19 +678,19 @@ function ProfileDashboardContent() {
                                       <EyeIcon className="h-4 w-4" />
                                       <span className="sr-only">View details</span>
                                     </Button>
-                                  </TableCell>
-                                </TableRow>
-                              ))
+                              </TableCell>
+                            </TableRow>
+                          ))
                             ) : (
                               <TableRow>
                                 <TableCell colSpan={5} className="text-center py-6 text-muted-foreground">
                                   No transactions found
                                 </TableCell>
                               </TableRow>
-                            )}
-                          </TableBody>
-                        </Table>
-                      </div>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
                     </div>
 
                     <div className="flex items-center justify-between">
@@ -698,11 +698,11 @@ function ProfileDashboardContent() {
                       <div className="flex items-center space-x-2">
                         <Button variant="outline" size="sm" disabled={!transactions?.length}>
                           Previous
-                        </Button>
+                </Button>
                         <Button variant="outline" size="sm" disabled={!transactions?.length}>
                           Next
                         </Button>
-                      </div>
+          </div>
                     </div>
                   </div>
                 </CardContent>
@@ -714,25 +714,25 @@ function ProfileDashboardContent() {
               <Card className="shadow-sm">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-2xl font-bold">Security Settings</CardTitle>
-                  <CardDescription>Manage your account security preferences</CardDescription>
-                </CardHeader>
+                <CardDescription>Manage your account security preferences</CardDescription>
+              </CardHeader>
                 <Separator />
                 <CardContent className="pt-6">
-                  <div className="space-y-6">
+                <div className="space-y-6">
                     <div className="bg-muted/50 rounded-lg p-4 border">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div className="space-y-1">
                           <div className="flex items-center">
                             <LockIcon className="h-4 w-4 mr-2 text-primary" />
                             <h3 className="font-medium">Two-Factor Authentication</h3>
-                          </div>
+                      </div>
                           <p className="text-sm text-muted-foreground">
                             Add an extra layer of security to your account by requiring a verification code
                           </p>
-                        </div>
-                        <Switch id="two-factor" />
                       </div>
+                        <Switch id="two-factor" />
                     </div>
+                  </div>
 
                     <div className="bg-muted/50 rounded-lg p-4 border">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -740,39 +740,39 @@ function ProfileDashboardContent() {
                           <div className="flex items-center">
                             <FileTextIcon className="h-4 w-4 mr-2 text-primary" />
                             <h3 className="font-medium">Login History</h3>
-                          </div>
+                      </div>
                           <p className="text-sm text-muted-foreground">
                             View a log of devices that have logged into your account
-                          </p>
-                        </div>
+                        </p>
+                      </div>
                         <Button variant="outline" size="sm">
                           View History
                         </Button>
-                      </div>
                     </div>
+                  </div>
 
                     <div className="bg-muted/50 rounded-lg p-4 border">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div className="space-y-1">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                          <div className="space-y-1">
                           <div className="flex items-center">
                             <ShieldCheckIcon className="h-4 w-4 mr-2 text-primary" />
                             <h3 className="font-medium">Password</h3>
-                          </div>
+                              </div>
                           <p className="text-sm text-muted-foreground">
                             Change your password to keep your account secure
                           </p>
-                        </div>
+                            </div>
                         <Button variant="outline" size="sm">
                           Change Password
-                        </Button>
+                          </Button>
+                        </div>
                       </div>
-                    </div>
 
                     <div className="bg-amber-50 dark:bg-amber-950/30 rounded-lg p-4 border border-amber-200 dark:border-amber-800">
                       <div className="flex items-start gap-4">
                         <div className="bg-amber-100 dark:bg-amber-900 p-2 rounded-full">
                           <ShieldCheckIcon className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-                        </div>
+                    </div>
                         <div className="space-y-1">
                           <h3 className="font-medium">Security Recommendations</h3>
                           <p className="text-sm text-muted-foreground">
@@ -781,17 +781,17 @@ function ProfileDashboardContent() {
                           </p>
                           <Button variant="outline" size="sm" className="mt-2">
                             Review Security
-                          </Button>
-                        </div>
-                      </div>
-                    </div>
+                  </Button>
+                </div>
+              </div>
                   </div>
+                </div>
                 </CardContent>
               </Card>
             )} */}
+            </div>
           </div>
         </div>
-      </div>
 
       {/* Bottom Navigation for Mobile */}
       {/* <div className="lg:hidden">

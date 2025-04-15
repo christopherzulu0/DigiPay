@@ -18,7 +18,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    const { name, description, groupRules, monthlyContribution, image } = await req.json()
+    const { name, description, groupRules, monthlyContribution, minContribution, loanInterestRate, image } = await req.json()
 
     // Validate required fields
     if (!name || !description || !groupRules || !monthlyContribution || !image) {
@@ -30,6 +30,8 @@ export async function POST(req: Request) {
         name,
         description,
         monthlyContribution: Number(monthlyContribution),
+        minContribution: minContribution ? Number(minContribution) : 0,
+        loanInterestRate: loanInterestRate ? Number(loanInterestRate) : 0,
         groupRules: groupRules, // Make sure this field is named correctly in your Prisma schema
         image,
         createdById: user.id,

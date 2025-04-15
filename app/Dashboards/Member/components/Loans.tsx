@@ -23,6 +23,7 @@ import { format } from 'date-fns'
 import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
 import { useUser } from '@clerk/nextjs'
+import { SkeletonLoader } from '@/app/components/SkeletonLoader'
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
@@ -436,11 +437,7 @@ export default function Loans() {
   }
 
   if (isLoading) {
-    return (
-        <div className="flex items-center justify-center h-96">
-          <Loader2 className="h-8 w-8 animate-spin" />
-        </div>
-    )
+    return<SkeletonLoader/>
   }
 
   if (error) {

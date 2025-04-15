@@ -3,6 +3,117 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import {auth} from "@clerk/nextjs/server";
 
+export async function GET(req: Request) {
+  try {
+    const session = await auth();
+
+    if (!session || session.userId === null) {
+      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    }
+
+    // Get user
+    const user = await prisma.user.findUnique({
+      where: {
+        clerkUserId: session?.userId
+      },
+      select: {
+        id: true,
+        role: true,
+        clerkUserId: true,
+        firstName: true,
+        lastName: true
+      }
+    });
+
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 });
+    }
+
+    // Parse query parameters
+    const url = new URL(req.url);
+    const page = parseInt(url.searchParams.get('page') || '1', 10);
+    const pageSize = parseInt(url.searchParams.get('pageSize') || '10', 10);
+    const group = url.searchParams.get('group') || 'all';
+    const category = url.searchParams.get('category') || 'all';
+    const status = url.searchParams.get('status') || 'all';
+    const gateway = url.searchParams.get('gateway') || 'all';
+    const fromDate = url.searchParams.get('fromDate');
+    const toDate = url.searchParams.get('toDate');
+
+    // Calculate skip for pagination
+    const skip = (page - 1) * pageSize;
+
+    // Build filter conditions
+    const whereConditions: any = {
+      userId: user.id,
+      transactionType: {
+        name: 'LOAN_PAYMENT'
+      }
+    };
+
+    // Add date range filter if provided
+    if (fromDate && toDate) {
+      whereConditions.transactionDate = {
+        gte: new Date(fromDate),
+        lte: new Date(toDate)
+      };
+    }
+
+    // Get total count for pagination
+    const total = await prisma.accountTransaction.count({
+      where: whereConditions
+    });
+
+    // Fetch loan payments with pagination
+    const payments = await prisma.accountTransaction.findMany({
+      where: whereConditions,
+      include: {
+        loanApplication: {
+          include: {
+            loan: true
+          }
+        },
+        transactionType: true
+      },
+      orderBy: {
+        transactionDate: 'desc'
+      },
+      skip,
+      take: pageSize
+    });
+
+    // Format payments for response
+    const formattedPayments = payments.map(payment => ({
+      id: payment.referenceNumber,
+      date: payment.transactionDate.toISOString(),
+      amount: Math.abs(payment.amount),
+      status: 'completed', // Default status since AccountTransaction doesn't have a status field
+      category: 'loan',
+      gateway: 'bank', // Default gateway since AccountTransaction doesn't have a paymentMethod field
+      group: payment.loanApplication?.loan?.name || 'Loan',
+      payer: `${user.firstName} ${user.lastName}`,
+      reference: payment.referenceNumber,
+      description: `Payment for ${payment.loanApplication?.loan?.name || 'loan'}`,
+      payerAvatar: null
+    }));
+
+    return NextResponse.json({
+      payments: formattedPayments,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize)
+    });
+
+  } catch (error) {
+    console.error('Error fetching loan payments:', error);
+    return NextResponse.json(
+      { error: 'Failed to fetch loan payments' },
+      { status: 500 }
+    );
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const session = await auth();
@@ -56,8 +167,8 @@ export async function POST(req: Request) {
         id: loanIdNumber,
         userId: user?.id,
         OR: [
-          { status: 'APPROVED' },
-          { status: 'PARTIALLY_PAID' }
+          { PaymentStatus: 'PENDING' },
+          { PaymentStatus: 'PARTIALLY_PAID' }
         ]
       },
       include: {
@@ -79,7 +190,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ 
         error: 'This loan has already been fully paid',
         loanId: loanIdNumber,
-        status: loanApplication.status,
+        PaymentStatus: loanApplication.PaymentStatus,
         remainingBalance: currentRemainingBalance
       }, { status: 400 })
     }
@@ -125,7 +236,7 @@ export async function POST(req: Request) {
       if (newRemainingBalance <= 0) {
         newStatus = 'PAID'
       } else if (newAmountPaid === 0) {
-        newStatus = 'APPROVED'
+        newStatus = 'PENDING'
       }
 
       // Update loan application
@@ -135,7 +246,7 @@ export async function POST(req: Request) {
           amountPaid: newAmountPaid,
           remainingBalance: newRemainingBalance,
           lastPaymentDate: new Date(),
-          status: newStatus
+          PaymentStatus: newStatus
         }
       })
 

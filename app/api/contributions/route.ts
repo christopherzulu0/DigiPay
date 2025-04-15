@@ -4,81 +4,73 @@ import axios from "axios"
 import prisma from "@/lib/prisma"
 import { Knock } from "@knocklabs/node"
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const session = await auth();
-
-    if (!session || session.userId === null) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const session = await auth()
+    if (!session || !session.userId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const user = await prisma.user.findUnique({
-      where: { clerkUserId: session?.userId },
-      include: {
-        cooperatives: {
-          where: { status: "APPROVED" },
-          select: { cooperativeId: true },
+    const { searchParams } = new URL(request.url)
+    const page = parseInt(searchParams.get("page") || "1")
+    const pageSize = parseInt(searchParams.get("pageSize") || "10")
+
+    const [contributions, total] = await Promise.all([
+      prisma.contribution.findMany({
+        include: {
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+              email: true,
+            },
+          },
+          cooperative: {
+            select: {
+              name: true,
+            },
+          },
+          accountTransaction: {
+            select: {
+              referenceNumber: true,
+            },
+          },
         },
-      },
+        orderBy: {
+          contributionDate: "desc",
+        },
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.contribution.count(),
+    ])
+
+    const formattedContributions = contributions.map((contribution) => ({
+      id: `PMT-IN-${contribution.id}`,
+      date: contribution.contributionDate.toISOString(),
+      amount: contribution.amount,
+      status: contribution.status.toLowerCase(),
+      category: contribution.category || "contribution",
+      gateway: contribution.paymentMethod || "cash",
+      group: contribution.cooperative.name,
+      payer: `${contribution.user.firstName} ${contribution.user.lastName}`,
+      reference: contribution.accountTransaction?.referenceNumber || `CONT-${contribution.id}`,
+      description: `Payment for ${contribution.category || "contribution"}`,
+      payerAvatar: null,
+    }))
+
+    return NextResponse.json({
+      payments: formattedContributions,
+      total,
+      page,
+      pageSize,
+      totalPages: Math.ceil(total / pageSize),
     })
-
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 })
-    }
-
-    if (user.cooperatives.length === 0) {
-      return NextResponse.json({ error: "User is not a member of any cooperative" }, { status: 403 })
-    }
-
-    const cooperativeIds = user.cooperatives.map((c) => c.cooperativeId)
-
-    const contributions = await prisma.contribution.findMany({
-      where: {
-        userId: user.id,
-        cooperativeId: { in: cooperativeIds },
-      },
-      include: {
-        accountTransaction: {
-          select: {
-            referenceNumber: true,
-          },
-        },
-        approvedBy: {
-          select: {
-            firstName: true,
-            lastName: true,
-          },
-        },
-        allocations: true,
-        goal: true,
-        cooperative: {
-          select: {
-            name: true,
-          },
-        },
-        user: {
-          select: {
-            firstName: true,
-            lastName: true,
-          },
-        },
-      },
-      orderBy: {
-        contributionDate: "desc",
-      },
-    })
-
-    console.log("Fetched contributions:", contributions)
-
-    return NextResponse.json(contributions)
   } catch (error) {
     console.error("Error fetching contributions:", error)
     return NextResponse.json(
-      {
-        error: "Failed to fetch contributions",
-        details: error instanceof Error ? error.message : String(error),
-      },
-      { status: 500 },
+      { error: "Failed to fetch contributions" },
+      { status: 500 }
     )
   }
 }

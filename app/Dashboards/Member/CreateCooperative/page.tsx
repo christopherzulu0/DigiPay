@@ -35,6 +35,8 @@ const formSchema = z.object({
   description: z.string().min(10, "Description must be at least 10 characters"),
   groupRules: z.string().min(10, "Rules must be at least 10 characters"),
   monthlyContribution: z.number().min(1, "Monthly contribution must be greater than 0"),
+  minContribution: z.number().min(0, "Minimum contribution must be 0 or greater"),
+  loanInterestRate: z.number().min(0, "Loan interest rate must be 0 or greater"),
   image: z.string().optional(),
 })
 
@@ -55,7 +57,9 @@ export default function CreateGroup() {
       name: "",
       description: "",
       groupRules: "",
-      monthlyContribution: 1,
+      monthlyContribution: 0,
+      minContribution: 0,
+      loanInterestRate: 0,
       image: "",
     },
   })
@@ -114,6 +118,8 @@ export default function CreateGroup() {
           description: data.description,
           groupRules: data.groupRules,
           monthlyContribution: data.monthlyContribution,
+          minContribution: data.minContribution,
+          loanInterestRate: data.loanInterestRate,
           image: data.image,
         }),
       })
@@ -376,9 +382,53 @@ export default function CreateGroup() {
                       <Input 
                         {...field} 
                         type="number"
-                        min="1"
+                        min="0"
+                        value={field.value || 0}
                         onChange={e => field.onChange(Number(e.target.value))}
                         placeholder="Enter monthly contribution amount" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="minContribution"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Minimum Contribution (ZMW)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        {...field} 
+                        type="number"
+                        min="0"
+                        value={field.value || 0}
+                        onChange={e => field.onChange(Number(e.target.value))}
+                        placeholder="Enter minimum contribution amount" 
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <FormField
+                control={form.control}
+                name="loanInterestRate"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Loan Interest Rate (%)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        {...field} 
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={field.value || 0}
+                        onChange={e => field.onChange(Number(e.target.value))}
+                        placeholder="Enter loan interest rate percentage" 
                       />
                     </FormControl>
                     <FormMessage />

@@ -4,6 +4,7 @@ import "./globals.css"
 import ClientLayout from "./layout-client"
 import { SidebarProvider } from "@/components/ui/sidebar"
 import { ClerkProvider } from "@clerk/nextjs"
+import { Toaster } from "sonner"
 
 const geistSans = localFont({
   src: "./fonts/GeistVF.woff",
@@ -35,6 +36,7 @@ export default async function RootLayout({
       <ClerkProvider>
         <ClientLayout>
           {children}
+          <Toaster position="top-right" />
         </ClientLayout>
       </ClerkProvider>
       </body>

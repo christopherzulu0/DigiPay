@@ -202,7 +202,7 @@ export default function ImprovedLoanDashboard() {
       if (user?.id) {
         console.log('Fetching user status for Clerk User ID:', user.id);
         try {
-          const response = await fetch(`/api/users/${user.id}`);
+          const response = await fetch(`/api/users?userId=${encodeURIComponent(user.id)}`);
           const data = await response.json();
           setUserStatus(data.status);
         } catch (error) {

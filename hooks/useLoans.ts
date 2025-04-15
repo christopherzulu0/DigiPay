@@ -9,6 +9,7 @@ interface Loan {
     amountPaid: number;
     nextPayment: string;
     status: string;
+    PaymentStatus: string;
     interestRate: number;
     duration: number;
     isPaid: boolean;
@@ -37,6 +38,7 @@ const fetchLoans = async (): Promise<Loan[]> => {
             amountPaid: loan.amountPaid || 0,
             nextPayment: loan.lastPaymentDate ? new Date(loan.lastPaymentDate).toISOString().split('T')[0] : '',
             status: loan.status,
+            PaymentStatus: loan.PaymentStatus || 'PENDING',
             interestRate: loan.loan?.percentage || 0,
             duration: loan.duration || 0,
             isPaid

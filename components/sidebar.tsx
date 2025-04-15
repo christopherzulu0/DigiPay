@@ -35,18 +35,7 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  {
-    name: "Dashboards",
-    icon: LayoutDashboard,
-    color: "text-blue-500",
-    submenu: [
-      { name: "Admin Dashboard", href: "/cooperative/dashboards/admin", icon: LayoutDashboard, color: "text-blue-500" },
-      { name: "Group Dashboard", href: "/cooperative/dashboards/group-admin", icon: LayoutDashboard, color: "text-blue-500" },
-      { name: "Loan Dashboard", href: "/cooperative/dashboards/loan-admin", icon: LayoutDashboard, color: "text-blue-500" },
-      { name: "Contribution Dashboard", href: "/cooperative/dashboards/contribution-admin", icon: LayoutDashboard, color: "text-blue-500" },
-      { name: "Member Dashboard", href: "/cooperative/dashboards/member", icon: LayoutDashboard, color: "text-blue-500" },
-    ]
-  },
+
   {
     name: "Member Management",
     icon: Users,
@@ -205,4 +194,3 @@ function NavItem({ item, pathname, level = 0 }: NavItemProps) {
     </Link>
   )
 }
-

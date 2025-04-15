@@ -62,14 +62,11 @@ import {
   Wallet,
   BarChart3,
   PieChartIcon,
-  Filter,
   Search,
   ArrowUpDown,
   Calendar,
   Percent,
   RefreshCw,
-  X,
-  Plus,
 } from "lucide-react"
 import {
   XAxis,
@@ -93,11 +90,8 @@ import { useUser } from "@clerk/nextjs"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { queryClient } from "@/lib/react-query"
 import { Progress } from "@/components/ui/progress"
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
-import { useMobile } from "./hooks/use-mobile"
+import { useMobile } from "../hooks/use-mobile"
 
 // Add this after all imports
 
@@ -254,33 +248,16 @@ interface PaymentScheduleItem {
 
 interface Loan {
   id: number
-  userId: number
-  loanId: number
-  loanType: string
+  categoryId: number
+  name: string
   amount: number
-  duration: number
-  purpose: string
-  status: string
-  applicationDate: string
-  approvedById: number
-  approvedAt: string
-  notes: string | null
-  creditRatingId: number | null
-  amountPaid: number
   remainingBalance: number
-  lastPaymentDate: string | null
-  cooperativeId: number
-  user: {
-    firstName: string
-    lastName: string
-    email: string
-  }
-  loan: {
-    name: string
-    amount: number
-    duration: number
-    percentage: number
-  }
+  amountPaid: number
+  nextPayment: string
+  status: string
+  interestRate: number
+  duration: number
+  isPaid: boolean
 }
 
 // Update the LoanType to extend from Loan
@@ -342,23 +319,96 @@ function LoanComponent() {
   const { mutate: submitPayment, isPending: submittingPayment } = useSubmitPayment()
 
   const paymentSchedule = useMemo(() => {
-    if (!loans) return []
-    // Only include loans that are not fully paid
-    return loans
-      .filter((loan) => loan.remainingBalance > 0)
-      .flatMap((loan) => {
-        const nextPaymentDate = calculateNextPaymentDate(loan)
-        const monthlyPayment = loan.amount / loan.duration
+    // Add extensive debugging
+    console.log("Loans data:", loans)
 
-        return {
+    // Return empty array if loans is not valid
+    if (!loans) {
+      console.log("No loans data available")
+      return []
+    }
+
+    // Ensure loans is an array
+    if (!Array.isArray(loans)) {
+      console.log("Loans is not an array:", typeof loans)
+      return []
+    }
+
+    console.log("Loans length:", loans.length)
+
+    // Create a safe copy of the loans array to avoid any potential issues
+    const safeLoans = [...loans].filter((loan) => {
+      // Validate each loan object
+      if (!loan || typeof loan !== "object") {
+        console.log("Invalid loan object:", loan)
+        return false
+      }
+
+      // Check if loan has required properties
+      if (
+        typeof loan.id === "undefined" ||
+        typeof loan.name === "undefined" ||
+        typeof loan.remainingBalance === "undefined" ||
+        typeof loan.amount === "undefined" ||
+        typeof loan.duration === "undefined"
+      ) {
+        console.log("Loan missing required properties:", loan)
+        return false
+      }
+
+      // Only include loans that are not fully paid
+      if (loan.remainingBalance <= 0) {
+        console.log("Loan fully paid, skipping:", loan.id)
+        return false
+      }
+
+      return true
+    })
+
+    console.log("Safe loans length:", safeLoans.length)
+
+    // Create payment schedule items manually
+    const result = []
+
+    for (let i = 0; i < safeLoans.length; i++) {
+      try {
+        const loan = safeLoans[i]
+        console.log("Processing loan:", loan.id)
+
+        // Calculate next payment date safely
+        let nextPaymentDate
+        try {
+          nextPaymentDate = calculateNextPaymentDate(loan)
+        } catch (dateError) {
+          console.error("Error calculating next payment date:", dateError)
+          nextPaymentDate = new Date()
+        }
+
+        // Calculate monthly payment safely
+        const amount = Number(loan.amount) || 0
+        const duration = Number(loan.duration) || 1 // Avoid division by zero
+        const monthlyPayment = amount / duration
+
+        // Create payment schedule item
+        const paymentItem = {
           id: `${loan.id}-next`,
-          loanName: loan.loanType,
+          loanName: loan.name || "Unknown Loan",
           dueDate: nextPaymentDate.toISOString(),
           amountDue: Math.min(loan.remainingBalance, monthlyPayment),
           status: "Upcoming",
           loanId: loan.id,
         }
-      })
+
+        console.log("Created payment item:", paymentItem)
+        result.push(paymentItem)
+      } catch (error) {
+        console.error("Error processing loan at index", i, error)
+        // Continue to next loan
+      }
+    }
+
+    console.log("Final payment schedule length:", result.length)
+    return result
   }, [loans])
 
   // Filter payment schedule based on status and date range
@@ -681,10 +731,13 @@ function LoanComponent() {
   const paymentTrends = useMemo(() => {
     if (!loans) return []
 
-    const months = 6
+    // Hard-code the number of months to ensure it's valid
+    const monthsToShow = 6
+    const result = []
     const now = new Date()
 
-    return Array.from({ length: months }, (_, i) => {
+    // Manually build the array instead of using Array.from or Array constructor
+    for (let i = 0; i < monthsToShow; i++) {
       const month = addMonths(now, i)
       const monthName = format(month, "MMM yyyy")
 
@@ -695,11 +748,13 @@ function LoanComponent() {
         })
         .reduce((sum, payment) => sum + payment.amountDue, 0)
 
-      return {
+      result.push({
         month: monthName,
         amount: totalDue,
-      }
-    })
+      })
+    }
+
+    return result
   }, [loans, paymentSchedule])
 
   const handleMakePayment = (loanId: number) => {
@@ -723,7 +778,7 @@ function LoanComponent() {
       return
     }
 
-    setSelectedLoan(loan as LoanType)
+    setSelectedLoan(loan)
     setPaymentAmount(loan.remainingBalance > 0 ? Math.min(loan.remainingBalance, loan.amount / loan.duration) : 0)
     setIsPaymentDialogOpen(true)
   }
@@ -969,11 +1024,7 @@ function LoanComponent() {
                         <Clock className="h-3.5 w-3.5 mr-1" />
                         {loans?.[0]
                           ? (() => {
-                              const baseDate = loans[0].lastPaymentDate
-                                ? new Date(loans[0].lastPaymentDate)
-                                : loans[0].approvedAt
-                                  ? new Date(loans[0].approvedAt)
-                                  : new Date()
+                              const baseDate = loans[0].nextPayment ? new Date(loans[0].nextPayment) : new Date()
                               const nextPaymentDate = new Date(baseDate)
                               nextPaymentDate.setMonth(nextPaymentDate.getMonth() + 1)
                               return `Next Payment: ${format(nextPaymentDate, "MMM d, yyyy")}`
@@ -1014,7 +1065,7 @@ function LoanComponent() {
                                   <FileText className="h-4 w-4 text-white" />
                                 </div>
                                 <div>
-                                  <div className="font-medium text-sm">{loan.loanType}</div>
+                                  <div className="font-medium text-sm">{loan.name}</div>
                                   <div className="text-xs text-white/70">
                                     {loan.remainingBalance <= 0
                                       ? "Fully Paid"
@@ -1608,7 +1659,6 @@ function LoanComponent() {
 
       <div className="flex items-center justify-between mb-6 mt-10">
         <h2 className="text-2xl font-bold">Your Active Loans</h2>
-       
       </div>
       <div className="grid gap-3 sm:gap-5 lg:gap-6 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 mb-6 sm:mb-8">
         {loans
@@ -1633,7 +1683,7 @@ function LoanComponent() {
                 )}
                 <CardHeader className="pb-2 bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900 p-4 sm:p-6 border-b">
                   <div className="flex items-center justify-between">
-                    <CardTitle className="text-lg line-clamp-1">{loan.loanType}</CardTitle>
+                    <CardTitle className="text-lg line-clamp-1">{loan.name}</CardTitle>
                   </div>
                   {/* <CardDescription>Loan ID: {loan.id}</CardDescription> */}
                 </CardHeader>
@@ -1671,7 +1721,7 @@ function LoanComponent() {
                         <Percent className="mr-1 h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                         Interest Rate
                       </Label>
-                      <div className="mt-1 font-medium">{loan.loan?.percentage || 0}%</div>
+                      <div className="mt-1 font-medium">{loan.interestRate || 0}%</div>
                     </div>
                   </div>
                 </CardContent>
@@ -1748,7 +1798,7 @@ function LoanComponent() {
           <div className="bg-gradient-to-r from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900 px-6 py-4 border-b">
             <DialogHeader>
               <DialogTitle className="text-xl">Make a Payment</DialogTitle>
-              <DialogDescription>Enter the amount you want to pay for {selectedLoan?.loanType}</DialogDescription>
+              <DialogDescription>Enter the amount you want to pay for {selectedLoan?.name}</DialogDescription>
             </DialogHeader>
           </div>
           <div className="p-6">

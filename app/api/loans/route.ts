@@ -176,7 +176,7 @@ export async function POST(request: Request) {
     }
 
     // Calculate the total amount including interest
-    const totalAmount = body.amount * (1 + (loan.percentage / 100) * (body.duration / 12));
+    const totalAmount = body.amount * (1 + (body.interestRate / 100) * (body.duration / 365));
     console.log('Calculated total amount:', totalAmount);
 
     const loanApplication = await prisma.loanApplication.create({
@@ -189,9 +189,11 @@ export async function POST(request: Request) {
         remainingBalance: totalAmount,
         purpose: body.purpose,
         status: 'PENDING',
+        PaymentStatus:'PENDING',
         applicationDate: new Date(),
         amountPaid: 0,
-        cooperativeId: user.cooperatives[0]?.cooperativeId || 1 // Get from user's cooperative if available
+        cooperativeId: user.cooperatives[0]?.cooperativeId || 1,
+        notes: `Interest Rate: ${body.interestRate}%`
       },
       include: {
         loan: true,

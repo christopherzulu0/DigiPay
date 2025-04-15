@@ -11,6 +11,7 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  
 }
 
 model User {
@@ -63,6 +64,9 @@ model User {
   memberships           CooperativeMember[]      @relation("UserMemberships")
   activities            Activity[]               @relation("UserActivities")
   sentInvites           Invite[]
+  cooperativeMemberships CooperativeMembership[]
+  roles                 Role[]                   @relation("UserRoles")
+  auditLogs             AuditLog[]               @relation("UserAuditLogs")
 }
 
 model KYC {
@@ -160,6 +164,7 @@ model LoanApplication {
   duration         Int
   purpose          String
   status           String               @default("PENDING")
+  PaymentStatus     String               @default("PENDING")
   applicationDate  DateTime             @default(now())
   approvedById     Int?
   approvedAt       DateTime?
@@ -204,10 +209,11 @@ model AccountTransaction {
   transactionDate   DateTime         @default(now())
   referenceNumber   String           @unique
   loanApplicationId Int?
+  contributionId    Int?
   loanApplication   LoanApplication? @relation(fields: [loanApplicationId], references: [id])
   transactionType   TransactionType  @relation(fields: [transactionTypeId], references: [id])
   user              User             @relation(fields: [userId], references: [id])
-  contribution      Contribution?
+  contribution      Contribution?    @relation("ContributionTransaction", fields: [contributionId], references: [id])
 }
 
 model CreditRating {
@@ -265,28 +271,34 @@ model Issue {
 }
 
 model Contribution {
-  id                 Int                      @id @default(autoincrement())
-  userId             Int
-  amount             Float
-  contributionDate   DateTime                 @default(now())
-  paymentMethod      String
-  category           String?
-  status             String                   @default("PENDING")
-  approvedById       Int?
-  approvedAt         DateTime?
-  notes              String?
-  transactionId      Int                      @unique
-  goalId             Int?
-  remainingAmount    Float?
-  nextPaymentAmount  Float?
-  nextPaymentDate    DateTime?
-  approvedBy         User?                    @relation("ContributionApprovedBy", fields: [approvedById], references: [id])
-  goal               ContributionGoal?        @relation(fields: [goalId], references: [id])
-  accountTransaction AccountTransaction       @relation(fields: [transactionId], references: [id])
-  user               User                     @relation(fields: [userId], references: [id])
-  allocations        ContributionAllocation[]
-  cooperativeId      Int
-  cooperative        Cooperative              @relation(fields: [cooperativeId], references: [id])
+  id                Int                    @id @default(autoincrement())
+  userId            Int
+  cooperativeId     Int?
+  amount            Float
+  contributionDate  DateTime
+  paymentMethod     String
+  status            String
+  approvedById      Int?
+  approvedAt        DateTime?
+  notes             String?
+  transactionId     String
+  goalId            Int?
+  remainingAmount   Float?
+  nextPaymentAmount Float?
+  nextPaymentDate   DateTime?
+  user              User                   @relation(fields: [userId], references: [id])
+  cooperative       Cooperative?           @relation(fields: [cooperativeId], references: [id])
+  approvedBy        User?                  @relation("ContributionApprovedBy", fields: [approvedById], references: [id])
+  transaction       Transaction?           @relation(fields: [transactionId], references: [id])
+  goal              ContributionGoal?      @relation(fields: [goalId], references: [id])
+  accountTransaction AccountTransaction[]   @relation("ContributionTransaction")
+  allocations       ContributionAllocation[]
+
+  @@index([userId])
+  @@index([cooperativeId])
+  @@index([approvedById])
+  @@index([transactionId])
+  @@index([goalId])
 }
 
 model PasswordReset {
@@ -388,18 +400,20 @@ enum UserStatus {
   APPROVED
   REJECTED
   PENDING
+  BANNED
 }
 
 model Transaction {
-  id              String   @id
-  referenceNumber String   @unique
+  id              String         @id
+  referenceNumber String         @unique
   phoneNumber     String?
   amount          Float
   status          String // PENDING, SUCCESS, FAILED
   type            String // MOBILE_MONEY, BANK_TRANSFER, etc.
   rawResponse     String? // Store the raw API response
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  contributions   Contribution[]
 }
 
 model Cooperative {
@@ -426,6 +440,7 @@ model Cooperative {
   requireKYC          Boolean             @default(false)
   activities          Activity[]          @relation("CooperativeActivities")
   invites             Invite[]
+  memberships         CooperativeMembership[]
 
   @@map("cooperatives")
 }
@@ -530,4 +545,102 @@ model Invite {
 
   @@index([cooperativeId])
   @@index([invitedById])
+}
+
+model CooperativeMembership {
+  id            Int         @id @default(autoincrement())
+  userId        Int
+  cooperativeId Int
+  role          String      @default("MEMBER") // Can be "ADMIN", "MEMBER", etc.
+  joinedAt      DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id])
+  cooperative   Cooperative @relation(fields: [cooperativeId], references: [id])
+
+  @@unique([userId, cooperativeId])
+}
+
+model Role {
+  id              Int       @id @default(autoincrement())
+  name            String    @unique
+  description     String?
+  isSystem        Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  users           User[]    @relation("UserRoles")
+  permissions     Permission[]
+  timeRestrictions String?  // Store as JSON string
+}
+
+model Permission {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique
+  description String?
+  roles       Role[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  timestamp DateTime @default(now())
+  userId    Int
+  user      User     @relation("UserAuditLogs", fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  resource  String
+  details   String?
+  status    String   @default("info") // success, warning, error, info
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model GatewayPartner {
+  id                  String   @id @default(cuid())
+  name                String
+  agreementType       String   @default("Percentage")
+  rate                String
+  transactionVolume   Float    @default(0)
+  calculatedCommission Float    @default(0)
+  status              String   @default("Active")
+  description         String?
+  contactEmail        String?
+  contactPhone        String?
+  website             String?
+  apiKey              String?
+  secretKey           String?
+  createdBy           String
+  updatedBy           String
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+  commissionAgreements CommissionAgreement[]
+
+  @@map("gateway_partners")
+}
+
+model GatewayPartnerCommission {
+  id                  Int      @id @default(autoincrement())
+  partnerId           String
+  partnerName         String
+  startDate           DateTime
+  endDate             DateTime
+  transactionCount    Int
+  transactionVolume   Float
+  calculatedCommission Float
+  timePeriod          String
+  calculatedAt        DateTime @default(now())
+}
+
+model CommissionAgreement {
+  id          Int      @id @default(autoincrement())
+  name        String
+  type        String   // FIXED, PERCENTAGE, or FIXED_PLUS_PERCENTAGE
+  rate        String
+  partnerId   String
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("Active")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  partner     GatewayPartner @relation(fields: [partnerId], references: [id])
+
+  @@index([partnerId])
 }

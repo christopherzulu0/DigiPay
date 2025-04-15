@@ -8,6 +8,6 @@ export function cn(...inputs: ClassValue[]) {
 export function formatCurrency(amount: number) {
   return new Intl.NumberFormat('en-ZM', {
     style: 'currency',
-    currency: 'ZMK'
+    currency: 'ZMW'
   }).format(amount)
 }

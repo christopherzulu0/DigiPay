@@ -2,134 +2,104 @@ import { NextResponse } from "next/server";
 import { auth } from "@clerk/nextjs/server";
 import { prisma } from "@/lib/prisma";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
-    const { userId } = await auth();
-
-    if (!userId) {
-      return new NextResponse(
-        JSON.stringify({ error: "You must be logged in to view statistics" }), 
-        { 
-          status: 401,
-          headers: { 'Content-Type': 'application/json' }
-        }
-      );
+    const { userId: clerkUserId } = await auth();
+    if (!clerkUserId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Get the user from our database using Clerk userId
     const user = await prisma.user.findFirst({
       where: {
-        clerkUserId: userId,
+        clerkUserId: clerkUserId,
       },
     });
 
     if (!user) {
-      return new NextResponse(
-        JSON.stringify({ error: "User profile not found. Please complete your profile setup." }), 
-        { 
-          status: 404,
-          headers: { 'Content-Type': 'application/json' }
-        }
-      );
+      return NextResponse.json({ error: "User profile not found" }, { status: 404 });
     }
 
-    // Get the user's cooperative membership
-    const userCooperative = await prisma.cooperativeMember.findFirst({
+    // Get the cooperative ID from the URL
+    const url = new URL(req.url);
+    const cooperativeId = parseInt(url.searchParams.get('cooperativeId') || '');
+    if (isNaN(cooperativeId)) {
+      return NextResponse.json({ error: "Invalid cooperative ID" }, { status: 400 });
+    }
+
+    // Get the cooperative
+    const cooperative = await prisma.cooperative.findUnique({
       where: {
-        userId: user.id,
-        status: "APPROVED",
-      },
-      include: {
-        cooperative: true,
+        id: cooperativeId,
       },
     });
 
-    if (!userCooperative) {
-      return new NextResponse(
-        JSON.stringify({ 
-          error: "You are not a member of any cooperative or your membership is pending approval." 
-        }), 
-        { 
-          status: 404,
-          headers: { 'Content-Type': 'application/json' }
-        }
-      );
+    if (!cooperative) {
+      return NextResponse.json({ error: "Cooperative not found" }, { status: 404 });
     }
 
-    // Get loan statistics for the user's cooperative
-    const [activeLoans, rejectedLoans, overdueLoans, totalInterest] = await Promise.all([
-      // Active loans count
+    // Get loan statistics
+    const [totalLoans, activeLoans, totalAmount, paidLoans] = await Promise.all([
+      // Total number of loans
       prisma.loanApplication.count({
         where: {
-          cooperativeId: userCooperative.cooperativeId,
+          cooperativeId: cooperativeId,
+        },
+      }),
+      // Active loans (APPROVED status)
+      prisma.loanApplication.count({
+        where: {
+          cooperativeId: cooperativeId,
           status: "APPROVED",
-          remainingBalance: {
-            gt: 0
-          }
         },
       }),
-      // Rejected loans count
-      prisma.loanApplication.count({
-        where: {
-          cooperativeId: userCooperative.cooperativeId,
-          status: "REJECTED",
-        },
-      }),
-      // Overdue loans count (approved loans past their expected end date with remaining balance)
-      prisma.loanApplication.count({
-        where: {
-          cooperativeId: userCooperative.cooperativeId,
-          status: "APPROVED",
-          applicationDate: {
-            lt: new Date(new Date().setMonth(new Date().getMonth() - 12)) // Loans older than 12 months
-          },
-          remainingBalance: {
-            gt: 0,
-          },
-        },
-      }),
-      // Calculate total interest earned
+      // Total amount of all loans
       prisma.loanApplication.aggregate({
         where: {
-          cooperativeId: userCooperative.cooperativeId,
-          status: "APPROVED",
+          cooperativeId: cooperativeId,
         },
         _sum: {
-          amountPaid: true,
           amount: true,
+        },
+      }),
+      // Number of paid loans
+      prisma.loanApplication.count({
+        where: {
+          cooperativeId: cooperativeId,
+          status: "PAID",
         },
       }),
     ]);
 
-    // Calculate total interest (amount paid - principal)
-    const interestEarned = totalInterest._sum.amountPaid && totalInterest._sum.amount
-      ? totalInterest._sum.amountPaid - totalInterest._sum.amount
-      : 0;
+    // Calculate repayment rate
+    const repaymentRate = totalLoans > 0 ? (paidLoans / totalLoans) * 100 : 0;
 
-    const responseData = {
+    // Get loan status distribution
+    const loanStatusDistribution = await prisma.loanApplication.groupBy({
+      by: ['status'],
+      where: {
+        cooperativeId: cooperativeId,
+      },
+      _count: {
+        _all: true,
+      },
+    });
+
+    // Format loan status data for the pie chart
+    const loanStatusData = loanStatusDistribution.map(item => ({
+      name: item.status,
+      value: item._count._all,
+    }));
+
+    return NextResponse.json({
+      totalLoans,
       activeLoans,
-      rejectedLoans,
-      overdueLoans,
-      interestEarned,
-      cooperativeName: userCooperative.cooperative.name,
-    };
-
-    return new NextResponse(JSON.stringify(responseData), {
-      status: 200,
-      headers: { 'Content-Type': 'application/json' }
+      totalAmount: totalAmount._sum.amount || 0,
+      repaymentRate: Math.round(repaymentRate),
+      loanStatusData,
     });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : 'An unexpected error occurred';
-    console.error("Error in GET /api/cooperative/loans/statistics:", errorMessage);
-    
-    return new NextResponse(
-      JSON.stringify({ 
-        error: "An unexpected error occurred while fetching statistics. Please try again later." 
-      }), 
-      { 
-        status: 500,
-        headers: { 'Content-Type': 'application/json' }
-      }
-    );
+    console.error("[LOAN_STATISTICS_GET]", error);
+    return NextResponse.json({ error: "Failed to fetch loan statistics" }, { status: 500 });
   }
 } 

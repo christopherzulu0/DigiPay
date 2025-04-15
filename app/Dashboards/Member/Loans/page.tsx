@@ -31,6 +31,11 @@ import { Switch } from "@/components/ui/switch"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
+import { Badge } from "@/components/ui/badge"
+import { toast } from "@/hooks/use-toast"
+import { useUser } from "@clerk/nextjs"
+import { QueryClientProvider } from "@tanstack/react-query"
+import { queryClient } from "@/lib/react-query"
 import {
   type ColumnDef,
   type ColumnFiltersState,
@@ -55,8 +60,9 @@ import {
   Download,
   FileText,
   MoreHorizontal,
-  TrendingUp,
   Loader2,
+  TrendingUp,
+  Building2,
 } from "lucide-react"
 import {
   XAxis,
@@ -71,11 +77,7 @@ import {
   Bar,
 } from "recharts"
 import { format } from "date-fns"
-import { Badge } from "@/components/ui/badge"
-import { toast } from "@/hooks/use-toast"
-import { useUser } from "@clerk/nextjs"
-import { QueryClientProvider } from "@tanstack/react-query"
-import { queryClient } from "@/lib/react-query"
+import { SkeletonLoader } from "@/app/components/SkeletonLoader"
 
 interface DataTableProps<TData, TValue> {
   columns: ColumnDef<TData, TValue>[]
@@ -108,19 +110,17 @@ function DataTable<TData, TValue>({ columns, data }: DataTableProps<TData, TValu
   })
 
   return (
-    <div className="w-full ">
-      <div className="rounded-md border ">
+    <div className="w-full">
+      <div className="rounded-md border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
-                {headerGroup.headers.map((header) => {
-                  return (
-                    <TableHead key={header.id}>
-                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                    </TableHead>
-                  )
-                })}
+                {headerGroup.headers.map((header) => (
+                  <TableHead key={header.id}>
+                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                  </TableHead>
+                ))}
               </TableRow>
             ))}
           </TableHeader>
@@ -175,6 +175,7 @@ interface PaymentScheduleItem {
   amountDue: number
   status: string
   loanId: number
+  PaymentStatus?: string
 }
 
 interface LoanType {
@@ -187,6 +188,14 @@ interface LoanType {
   interestRate: number
   duration: number
   isPaid: boolean
+  PaymentStatus?: string
+  loanApplications?: {
+    cooperative?: {
+      name: string
+      loanInterestRate: number
+      minContribution: number
+    }
+  }[]
 }
 
 interface PaymentData {
@@ -210,24 +219,41 @@ function LoanComponent() {
   const [paymentMethod, setPaymentMethod] = useState("BANK_TRANSFER")
 
   const { user } = useUser()
-  const { data: loans, isLoading, error } = useLoans()
+  const { data: loans = [], isLoading, error } = useLoans()
   const { mutate: submitPayment, isPending: submittingPayment } = useSubmitPayment()
 
   const paymentSchedule = useMemo(() => {
     if (!loans) return []
-    // Only include loans that are not fully paid
+    // Only include loans that are not fully paid and are APPROVED
     return loans
-      .filter(loan => !loan.isPaid)
+      .filter(loan => !loan.isPaid && loan.status === "APPROVED")
       .flatMap((loan) => {
         const totalAmount = loan.amount * (1 + (loan.interestRate / 100) * (loan.duration / 12))
         const monthlyPayment = totalAmount / loan.duration
+        
+        // Prevent division by zero or very small numbers
+        if (monthlyPayment <= 0.01) {
+          // If monthly payment is too small, just create a single payment entry
+          return [{
+            id: `${loan.id}-0`,
+            loanName: loan.name,
+            dueDate: new Date().toISOString().split("T")[0],
+            amountDue: loan.remainingBalance,
+            status: "Upcoming",
+            loanId: loan.id,
+          }]
+        }
+        
         const remainingPayments = Math.ceil(loan.remainingBalance / monthlyPayment)
+        
+        // Ensure remainingPayments is a reasonable number
+        const safeRemainingPayments = Math.min(remainingPayments, 100)
 
-        return Array.from({ length: remainingPayments }, (_, i) => ({
+        return Array.from({ length: safeRemainingPayments }, (_, i) => ({
           id: `${loan.id}-${i}`,
           loanName: loan.name,
           dueDate: new Date(new Date().setMonth(new Date().getMonth() + i + 1)).toISOString().split("T")[0],
-          amountDue: i === remainingPayments - 1 ? loan.remainingBalance : monthlyPayment,
+          amountDue: i === safeRemainingPayments - 1 ? loan.remainingBalance : monthlyPayment,
           status: i === 0 ? "Upcoming" : "Scheduled",
           loanId: loan.id,
         }))
@@ -351,6 +377,28 @@ function LoanComponent() {
       },
     },
     {
+      accessorKey: "PaymentStatus",
+      header: "Payment Status",
+      cell: ({ row }) => {
+        const paymentStatus = row.getValue("PaymentStatus") as string
+        let variant: "default" | "success" | "warning" | "destructive" = "default"
+        
+        if (paymentStatus === "PAID") {
+          variant = "success"
+        } else if (paymentStatus === "PENDING") {
+          variant = "warning"
+        } else if (paymentStatus === "FAILED") {
+          variant = "destructive"
+        }
+        
+        return (
+          <Badge variant={variant}>
+            {paymentStatus}
+          </Badge>
+        )
+      },
+    },
+    {
       id: "actions",
       cell: ({ row }) => {
         const payment = row.original
@@ -467,8 +515,17 @@ function LoanComponent() {
       })
       return
     }
+
+    if (loan.status !== "APPROVED") {
+      toast({
+        title: "Payment Not Available",
+        description: "This loan is not yet approved for payments",
+        variant: "default",
+      })
+      return
+    }
     
-    setSelectedLoan(loan)
+    setSelectedLoan(loan as LoanType)
     setIsPaymentDialogOpen(true)
   }
 
@@ -540,11 +597,7 @@ function LoanComponent() {
   }
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center h-96">
-        <Loader2 className="h-8 w-8 animate-spin" />
-      </div>
-    )
+    return<SkeletonLoader/>
   }
 
   if (error) {
@@ -561,7 +614,7 @@ function LoanComponent() {
 
   return (
     <>
-      <div className="container mx-auto px-4 sm:px-0  ">
+      <div className="container mx-auto px-4 sm:px-0">
         <Card className="w-full mb-6 ">
           <CardHeader className="flex flex-col space-y-1.5 p-4 sm:p-6">
             <CardTitle className="text-xl sm:text-2xl font-bold">Payment Schedule</CardTitle>
@@ -627,7 +680,9 @@ function LoanComponent() {
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold">ZMK {totalDue.toFixed(2)}</div>
-                      <p className="text-xs text-muted-foreground">+2.1% from last month</p>
+                      <p className="text-xs text-muted-foreground">
+                        {loans && loans.length > 0 ? `${loans.filter(loan => !loan.isPaid).length} active loans` : "No active loans"}
+                      </p>
                     </CardContent>
                   </Card>
                   <Card>
@@ -637,7 +692,9 @@ function LoanComponent() {
                     </CardHeader>
                     <CardContent>
                       <div className="text-2xl font-bold">{upcomingCount}</div>
-                      <p className="text-xs text-muted-foreground">-3 from last month</p>
+                      <p className="text-xs text-muted-foreground">
+                        {paymentSchedule.length > 0 ? "Next payment due soon" : "No upcoming payments"}
+                      </p>
                     </CardContent>
                   </Card>
                   <Card>
@@ -646,8 +703,19 @@ function LoanComponent() {
                       <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
                     </CardHeader>
                     <CardContent>
-                      <div className="text-2xl font-bold">68%</div>
-                      <Progress value={68} className="mt-2" />
+                      <div className="text-2xl font-bold">
+                        {loans && loans.length > 0 
+                          ? `${Math.round((loans.reduce((sum, loan) => sum + (loan.amount - loan.remainingBalance), 0) / 
+                              loans.reduce((sum, loan) => sum + loan.amount, 0)) * 100)}%`
+                          : "0%"}
+                      </div>
+                      <Progress 
+                        value={loans && loans.length > 0 
+                          ? (loans.reduce((sum, loan) => sum + (loan.amount - loan.remainingBalance), 0) / 
+                             loans.reduce((sum, loan) => sum + loan.amount, 0)) * 100 
+                          : 0} 
+                        className="mt-2" 
+                      />
                     </CardContent>
                   </Card>
                 </div>
@@ -738,7 +806,23 @@ function LoanComponent() {
                     <Label className="font-medium">Interest Rate</Label>
                     <div className="mt-1 flex items-center">
                       <TrendingUp className="mr-1 h-4 w-4 opacity-70" />
-                      {loan.interestRate}%
+                      {loan.loanApplications?.[0]?.cooperative?.loanInterestRate ?? 0}%
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <Label className="font-medium">Cooperative</Label>
+                    <div className="mt-1 flex items-center">
+                      <Building2 className="mr-1 h-4 w-4 opacity-70" />
+                      {loan.loanApplications?.[0]?.cooperative?.name ?? "N/A"}
+                    </div>
+                  </div>
+                  <div>
+                    <Label className="font-medium">Min Contribution</Label>
+                    <div className="mt-1 flex items-center">
+                      <DollarSign className="mr-1 h-4 w-4 opacity-70" />
+                      ZMK {loan.loanApplications?.[0]?.cooperative?.minContribution ?? 0}
                     </div>
                   </div>
                 </div>
@@ -768,14 +852,20 @@ function LoanComponent() {
                         variant="default" 
                         size="sm" 
                         onClick={() => handleMakePayment(loan.id)}
-                        disabled={loan.isPaid}
+                        disabled={loan.isPaid || loan.status !== "APPROVED"}
                       >
                         <DollarSign className="mr-2 h-4 w-4" />
-                        {loan.isPaid ? "Paid" : "Pay Now"}
+                        {loan.isPaid ? "Paid" : loan.status === "APPROVED" ? "Pay Now" : "Not Approved"}
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>
-                      <p>{loan.isPaid ? "This loan is fully paid" : "Make a payment on this loan"}</p>
+                      <p>
+                        {loan.isPaid 
+                          ? "This loan is fully paid" 
+                          : loan.status === "APPROVED" 
+                            ? "Make a payment on this loan"
+                            : "This loan is not yet approved for payments"}
+                      </p>
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -917,6 +1007,16 @@ function LoanComponent() {
                   <span>Current Remaining Balance:</span>
                   <span>ZMK {selectedLoan.remainingBalance.toFixed(2)}</span>
                 </div>
+                <div className="flex justify-between text-sm">
+                  <span>Payment Status:</span>
+                  <Badge variant={
+                    selectedLoan.PaymentStatus === "PAID" ? "success" : 
+                    selectedLoan.PaymentStatus === "PENDING" ? "secondary" : 
+                    selectedLoan.PaymentStatus === "FAILED" ? "destructive" : "default"
+                  }>
+                    {selectedLoan.PaymentStatus || "PENDING"}
+                  </Badge>
+                </div>
                 {paymentAmount > 0 && (
                   <div className="flex justify-between text-sm font-medium">
                     <span>New Balance After Payment:</span>
@@ -937,11 +1037,9 @@ function LoanComponent() {
             >
               Cancel
             </Button>
-            <Button
+            <Button 
               onClick={confirmPayment}
-              disabled={
-                Boolean(submittingPayment) || !paymentAmount || Boolean(selectedLoan && paymentAmount > selectedLoan.remainingBalance)
-              }
+              disabled={!selectedLoan || !paymentAmount || submittingPayment}
             >
               {submittingPayment ? (
                 <>
@@ -959,14 +1057,10 @@ function LoanComponent() {
   )
 }
 
-export default function Loans() {
+export default function LoansPage() {
   return (
     <QueryClientProvider client={queryClient}>
-      <div className="flex flex-col min-h-screen">
-        <div className="w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6 py-6">
-          <LoanComponent />
-        </div>
-      </div>
+      <LoanComponent />
     </QueryClientProvider>
   )
 }

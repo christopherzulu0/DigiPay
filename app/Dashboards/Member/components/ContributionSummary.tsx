@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils"
 import type { jsPDF } from 'jspdf'
 import 'jspdf-autotable'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { SkeletonLoader } from "@/app/components/SkeletonLoader"
 
 // Type definitions
 interface Contribution {
@@ -70,8 +71,13 @@ interface CreditScore {
 
 function Summary() {
   const [contributions, setContributions] = useState<Contribution[]>([])
-  const [cooperativeInfo, setCooperativeInfo] = useState<CooperativeInfo | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [cooperativeInfo, setCooperativeInfo] = useState<CooperativeInfo>({
+    monthlyContribution: 0,
+    name: "Your Cooperative",
+    totalMembers: 0,
+    joinedDate: undefined,
+  })
   const [error, setError] = useState<string | null>(null)
   const { toast } = useToast()
   const [currentPage, setCurrentPage] = useState(1)
@@ -89,42 +95,70 @@ function Summary() {
     refetchOnWindowFocus: false,
   })
 
-  // Add contribution data query
-  const { data: contributionsData, refetch: refetchContributions } = useQuery({
-    queryKey: ["contributions"],
-    queryFn: async () => {
-      const response = await axios.get("/api/contributions")
-      return response.data
-    },
-    refetchInterval: 30000, // Refetch every 30 seconds
-    retry: 1,
-  })
-
-  // Add cooperative data query
-  const { data: cooperativeData } = useQuery({
-    queryKey: ["cooperative"],
-    queryFn: async () => {
-      const response = await axios.get("/api/cooperative/stats")
-      return response.data
-    },
-    refetchInterval: 30000,
-    retry: 1,
-  })
-
   useEffect(() => {
-    if (contributionsData) {
-      setContributions(contributionsData)
+    const fetchData = async () => {
+      try {
+        const [contributionsResponse, cooperativeResponse] = await Promise.all([
+          fetch("/api/payments/member-contribution", {
+            headers: {
+              "Content-Type": "application/json",
+            },
+            credentials: "include",
+          }),
+          fetch("/api/cooperative/stats", {
+            headers: {
+              "Content-Type": "application/json",
+            },
+            credentials: "include",
+          }),
+        ])
+
+        if (!contributionsResponse.ok) {
+          throw new Error(`Failed to fetch contributions: ${contributionsResponse.statusText}`)
+        }
+
+        if (!cooperativeResponse.ok) {
+          throw new Error(`Failed to fetch cooperative data: ${cooperativeResponse.statusText}`)
+        }
+
+        const contributionsData = await contributionsResponse.json()
+        const cooperativeData = await cooperativeResponse.json()
+
+        // Log the response data to debug
+        console.log('Contributions data:', contributionsData)
+        console.log('Cooperative data:', cooperativeData)
+
+        // Handle the contributions data structure
+        if (contributionsData && Array.isArray(contributionsData)) {
+          setContributions(contributionsData)
+        } else if (contributionsData && Array.isArray(contributionsData.payments)) {
+          setContributions(contributionsData.payments)
+        } else if (contributionsData && Array.isArray(contributionsData.data)) {
+          setContributions(contributionsData.data)
+        } else {
+          console.error('Unexpected contributions data structure:', contributionsData)
+          setContributions([])
+        }
+        
+        // Handle the cooperative data structure
+        if (cooperativeData) {
+          setCooperativeInfo({
+            monthlyContribution: cooperativeData.monthlyContribution || 0,
+            name: cooperativeData.name || "Your Cooperative",
+            totalMembers: cooperativeData.totalMembers || 0,
+            joinedDate: cooperativeData.joinedDate,
+          })
+        }
+      } catch (error) {
+        console.error("Error fetching data:", error)
+        setError(error instanceof Error ? error.message : "Failed to fetch data")
+      } finally {
+        setIsLoading(false)
+      }
     }
-    if (cooperativeData) {
-      setCooperativeInfo({
-        monthlyContribution: cooperativeData.monthlyContribution,
-        name: cooperativeData.name || "Your Cooperative",
-        totalMembers: cooperativeData.totalMembers,
-        joinedDate: cooperativeData.joinedDate,
-      })
-    }
-    setIsLoading(false)
-  }, [contributionsData, cooperativeData])
+
+    fetchData()
+  }, [])
 
   // Calculate totals and next payment
   const totalContributions = contributions
@@ -310,15 +344,7 @@ function Summary() {
     .slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
 
   if (isLoading) {
-    return (
-      <div className="flex items-center justify-center min-h-[200px]">
-        <div className="animate-pulse flex flex-col items-center">
-          <div className="h-12 w-12 bg-gray-200 dark:bg-gray-700 rounded-full mb-4"></div>
-          <div className="h-4 w-32 bg-gray-200 dark:bg-gray-700 rounded mb-3"></div>
-          <div className="h-3 w-24 bg-gray-200 dark:bg-gray-700 rounded"></div>
-        </div>
-      </div>
-    )
+    return<SkeletonLoader/>
   }
 
   if (error) {

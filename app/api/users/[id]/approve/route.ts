@@ -40,6 +40,16 @@ export async function PUT(
 
     // Check if user has admin privileges
     if (adminUser.role !== 'ADMIN') {
+      // Create audit log for failed approval attempt
+      await prisma.auditLog.create({
+        data: {
+          userId: adminUser.id,
+          action: "APPROVE_USER",
+          resource: "User",
+          details: "Failed attempt to approve user: Insufficient privileges",
+          status: "FAILED"
+        }
+      })
       return NextResponse.json(
         { error: 'Forbidden - Only admins can approve users' }, 
         { status: 403 }
@@ -51,9 +61,46 @@ export async function PUT(
 
     // Validate that userId is a valid number
     if (isNaN(targetUserId)) {
+      // Create audit log for failed approval attempt
+      await prisma.auditLog.create({
+        data: {
+          userId: adminUser.id,
+          action: "APPROVE_USER",
+          resource: "User",
+          details: `Failed attempt to approve user: Invalid user ID format (${params.id})`,
+          status: "FAILED"
+        }
+      })
       return NextResponse.json(
         { error: "Invalid user ID format" },
         { status: 400 }
+      );
+    }
+
+    // Get target user details for audit logging
+    const targetUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: {
+        firstName: true,
+        lastName: true,
+        status: true
+      }
+    });
+
+    if (!targetUser) {
+      // Create audit log for failed approval attempt
+      await prisma.auditLog.create({
+        data: {
+          userId: adminUser.id,
+          action: "APPROVE_USER",
+          resource: "User",
+          details: `Failed attempt to approve user: User not found (ID: ${targetUserId})`,
+          status: "FAILED"
+        }
+      })
+      return NextResponse.json(
+        { error: "User not found" },
+        { status: 404 }
       );
     }
 
@@ -73,6 +120,17 @@ export async function PUT(
         status: true,
         joinedDate: true,
       },
+    });
+
+    // Create audit log for successful approval
+    await prisma.auditLog.create({
+      data: {
+        userId: adminUser.id,
+        action: "APPROVE_USER",
+        resource: "User",
+        details: `Approved user: ${targetUser.firstName} ${targetUser.lastName} (Previous status: ${targetUser.status})`,
+        status: "SUCCESS"
+      }
     });
 
     return NextResponse.json(updatedUser);

@@ -39,6 +39,8 @@ export async function GET(req: Request) {
       name: cooperative.name,
       description: cooperative.description,
       monthlyContribution: cooperative.monthlyContribution,
+      minContribution: cooperative.minContribution,
+      loanInterestRate: cooperative.loanInterestRate,
       groupRules: cooperative.groupRules,
       image: cooperative.image
     }
@@ -87,6 +89,8 @@ export async function PUT(req: Request) {
       "name",
       "description",
       "monthlyContribution",
+      "minContribution",
+      "loanInterestRate",
       "groupRules",
       "image"
     ] as const

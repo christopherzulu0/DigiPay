@@ -33,9 +33,9 @@ export async function GET(request: Request) {
     }
 
 
-    if (!['ADMIN', 'CONTRIBUTION_ADMIN'].includes(user?.role)) {
-      return NextResponse.json({ error: "Not authorized" }, { status: 403 });
-    }
+    // if (!['ADMIN', 'CONTRIBUTION_ADMIN'].includes(user?.role)) {
+    //   return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+    // }
 
     // Fetch all contributions with user details
     const contributions = await prisma.contribution.findMany({

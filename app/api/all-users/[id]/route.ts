@@ -1,13 +1,14 @@
 import { NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { prisma } from "@/lib/prisma"
 
-const prisma = new PrismaClient();
+const prismaClient = new PrismaClient();
 
 // READ: Get a single user by ID
 export async function GET(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    const user = await prisma.user.findUnique({
+    const user = await prismaClient.user.findUnique({
       where: { id: parseInt(params.id) },
       select: {
         id: true,
@@ -32,46 +33,41 @@ export async function GET(request: Request, props: { params: Promise<{ id: strin
 }
 
 // UPDATE: Update a user by ID
-export async function PUT(request: Request, props: { params: Promise<{ id: string }> }) {
-  const params = await props.params;
+export async function PUT(
+  request: Request,
+  { params }: { params: { id: string } }
+) {
   try {
-    const body = await request.json();
-    
-    // Validate status value
-    const validStatuses = ['APPROVED', 'REJECTED', 'PENDING'];
-    const status = validStatuses.includes(body.status) ? body.status : 'PENDING';
+    const body = await request.json()
+    const userId = parseInt(params.id)
 
-    // Validate role value
-    const validRoles = ['MEMBER', 'ADMIN', 'KYC_APPROVER', 'LOAN_APPROVER', 'CONTRIBUTION_APPROVER'];
-    const role = validRoles.includes(body.role) ? body.role : 'MEMBER';
+    if (!userId) {
+      return NextResponse.json(
+        { error: "Invalid user ID" },
+        { status: 400 }
+      )
+    }
 
+    // Update user details
     const updatedUser = await prisma.user.update({
-      where: { id: parseInt(params.id) },
+      where: { id: userId },
       data: {
         firstName: body.firstName,
         lastName: body.lastName,
         email: body.email,
-        status: status,
-        role: role,
+        primaryContact: body.primaryContact,
+        residentialAddress: body.residentialAddress,
+        nrcPassportNumber: body.nrcPassportNumber,
       },
-      select: {
-        id: true,
-        memberId: true,
-        firstName: true,
-        lastName: true,
-        email: true,
-        role: true,
-        status: true,
-        joinedDate: true,
-      },
-    });
-    return NextResponse.json(updatedUser);
+    })
+
+    return NextResponse.json(updatedUser)
   } catch (error) {
-    console.error('Update error:', error);
-    return NextResponse.json({ 
-      error: 'Error updating user',
-      details: error instanceof Error ? error.message : 'Unknown error'
-    }, { status: 500 });
+    console.error("Error updating user:", error)
+    return NextResponse.json(
+      { error: "Failed to update user" },
+      { status: 500 }
+    )
   }
 }
 
@@ -79,7 +75,7 @@ export async function PUT(request: Request, props: { params: Promise<{ id: strin
 export async function DELETE(request: Request, props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   try {
-    await prisma.user.delete({
+    await prismaClient.user.delete({
       where: { id: parseInt(params.id) },
     });
     return NextResponse.json({ message: 'User deleted successfully' });
