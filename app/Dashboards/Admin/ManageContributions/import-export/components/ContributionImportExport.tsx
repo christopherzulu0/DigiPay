@@ -123,76 +123,146 @@ export function ContributionImportExport() {
         setIsDownloadingExcel(true)
       }
       
-      if (isLoadingUsers) {
-        toast({
-          title: "Loading Users",
-          description: "Please wait while we load user data...",
-        })
-        return
-      }
+      // Fetch template data from the API
+      const response = await axios.get('/api/contributions/import-export')
+      const { templateData, metadata } = response.data
 
-      if (!users || users.length === 0) {
+      if (!templateData || templateData.length === 0) {
         toast({
           variant: "destructive",
-          title: "No Users Available",
-          description: "Could not load user data for the template. Please try again.",
+          title: "No Data Available",
+          description: "Could not load contribution data for the template.",
         })
         return
       }
 
-      // Fetch existing contributions
-      const contributionsResponse = await axios.get('/api/contributions/import-export')
-      const existingContributions = contributionsResponse.data || []
+      if (format === 'xlsx') {
+        // Create workbook
+        const wb = XLSX.utils.book_new()
 
-      // Create template rows for each user
-      const template = users.map((user: User) => {
-        const userContribution = existingContributions.find((c: any) => String(c.userId) === String(user.id))
-        
-        // Format dates to only show the date part (YYYY-MM-DD)
-        const formatDate = (dateString: string | null | undefined) => {
-          if (!dateString) return ''
-          return new Date(dateString).toISOString().split('T')[0]
-        }
-        
-        return {
-          id: userContribution?.id || '',
-          userId: String(user.id),
-          userName: `${user.firstName} ${user.lastName} `,
-          amount: userContribution?.amount || '',
-          contributionDate: formatDate(userContribution?.contributionDate),
-          paymentMethod: userContribution?.paymentMethod || '',
-          status: userContribution?.status || 'PENDING',
-          notes: userContribution?.notes || '',
-          approvedById: userContribution?.approvedById || '',
-          approvedAt: formatDate(userContribution?.approvedAt)
-        }
-      })
+        // Define headers
+        const headers = [
+          'userId',
+          'cooperativeId',
+          'amount',
+          'contributionDate',
+          'paymentMethod',
+          'status',
+          'notes',
+          'approvedById',
+          'approvedAt',
+          'referenceNumber',
+          'transactionType'
+        ]
 
-      if (format === 'csv') {
-        const headers = Object.keys(template[0]).join(',')
-        const rows = template.map(row => Object.values(row).join(','))
-        const csv = [headers, ...rows].join('\n')
-        
-        const blob = new Blob([csv], { type: 'text/csv' })
+        // Create main contributions sheet with existing data
+        const data = [
+          headers,
+          ...templateData.map(contribution => [
+            contribution.userId,
+            contribution.cooperativeId,
+            contribution.amount,
+            new Date(contribution.contributionDate).toISOString().split('T')[0],
+            contribution.paymentMethod,
+            contribution.status,
+            contribution.notes || '',
+            contribution.approvedById || '',
+            contribution.approvedAt ? new Date(contribution.approvedAt).toISOString().split('T')[0] : '',
+            contribution.referenceNumber || '',
+            contribution.transactionType || ''
+          ])
+        ]
+
+        const ws = XLSX.utils.aoa_to_sheet(data)
+
+        // Add data validation for cooperatives
+        const cooperativeValidation = {
+          type: 'list',
+          formulae: [`'Cooperatives'!$B$2:$B$${metadata.cooperatives.length + 1}`]
+        }
+        ws['!dataValidation'] = {
+          'B2:B1000': cooperativeValidation // cooperativeId is in column B
+        }
+
+        // Add data validation for transaction types
+        const transactionTypeValidation = {
+          type: 'list',
+          formulae: [`'Transaction Types'!$B$2:$B$${metadata.transactionTypes.length + 1}`]
+        }
+        ws['!dataValidation'] = {
+          ...ws['!dataValidation'],
+          'K2:K1000': transactionTypeValidation // transactionType is in column K
+        }
+
+        // Create cooperatives sheet
+        const cooperativesData = [
+          ['ID', 'Name'],
+          ...metadata.cooperatives.map((coop: { id: number; name: string }) => [coop.id, coop.name])
+        ]
+        const cooperativesWs = XLSX.utils.aoa_to_sheet(cooperativesData)
+        XLSX.utils.book_append_sheet(wb, cooperativesWs, 'Cooperatives')
+
+        // Create transaction types sheet
+        const transactionTypesData = [
+          ['ID', 'Name'],
+          ...metadata.transactionTypes.map((type: { id: number; name: string }) => [type.id, type.name])
+        ]
+        const transactionTypesWs = XLSX.utils.aoa_to_sheet(transactionTypesData)
+        XLSX.utils.book_append_sheet(wb, transactionTypesWs, 'Transaction Types')
+
+        // Add main contributions sheet last
+        XLSX.utils.book_append_sheet(wb, ws, 'Contributions')
+
+        // Add instructions sheet
+        const instructions = [
+          ['Instructions for Importing Contributions'],
+          [''],
+          ['1. Required Fields:'],
+          ['   - userId: The ID of the user making the contribution'],
+          ['   - cooperativeId: The ID of the cooperative (use dropdown)'],
+          ['   - amount: The contribution amount'],
+          ['   - contributionDate: Date of contribution (YYYY-MM-DD)'],
+          ['   - paymentMethod: Method of payment'],
+          ['   - status: PENDING, APPROVED, or REJECTED'],
+          [''],
+          ['2. Optional Fields:'],
+          ['   - notes: Any additional notes'],
+          ['   - approvedById: ID of the approving user'],
+          ['   - approvedAt: Approval date (YYYY-MM-DD)'],
+          ['   - referenceNumber: Transaction reference number'],
+          ['   - transactionType: Type of transaction (use dropdown)'],
+          [''],
+          ['3. Validation Rules:'],
+          ['   - cooperativeId must match an existing cooperative'],
+          ['   - transactionType must match an existing type'],
+          ['   - amount must be a positive number'],
+          ['   - dates must be in YYYY-MM-DD format'],
+          [''],
+          ['4. Tips:'],
+          ['   - Use the dropdowns for cooperativeId and transactionType'],
+          ['   - Copy existing rows to maintain format'],
+          ['   - Do not modify the Cooperatives and Transaction Types sheets']
+        ]
+        const instructionsWs = XLSX.utils.aoa_to_sheet(instructions)
+        XLSX.utils.book_append_sheet(wb, instructionsWs, 'Instructions')
+
+        // Write the file
+        const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' })
+        const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
         const url = window.URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = 'contribution_import_template.csv'
+        a.download = 'contribution_import_template.xlsx'
         document.body.appendChild(a)
         a.click()
         document.body.removeChild(a)
         window.URL.revokeObjectURL(url)
-      } else {
-        const ws = XLSX.utils.json_to_sheet(template)
-        const wb = XLSX.utils.book_new()
-        XLSX.utils.book_append_sheet(wb, ws, 'Template')
-        XLSX.writeFile(wb, 'contribution_import_template.xlsx')
-      }
 
       toast({
         title: "Template Downloaded",
-        description: `Template includes ${users.length} users. The userName column is for reference only and will be ignored during import.`,
+          description: "Template includes all necessary fields and validation rules.",
       })
+      }
     } catch (error) {
       console.error('Template download error:', error)
       toast({
@@ -224,49 +294,85 @@ export function ContributionImportExport() {
         fileReader.onload = (e) => resolve(e.target?.result)
         fileReader.onerror = (error) => reject(error)
         
-        if (file.name.endsWith('.csv')) {
-          fileReader.readAsText(file)
-        } else if (file.name.endsWith('.xlsx')) {
+        if (file.name.endsWith('.xlsx')) {
           fileReader.readAsBinaryString(file)
+        } else {
+          reject(new Error('Only Excel (.xlsx) files are supported'))
         }
       })
 
       const data = await readFileAsync()
-      let records: any[] = []
+      const workbook = XLSX.read(data, { type: 'binary' })
       
-      if (file.name.endsWith('.csv')) {
-        // Parse CSV
-        const text = data as string
-        const rows = text.split('\n')
-        const headers = rows[0].split(',')
-        const rawRecords = rows.slice(1).map(row => {
-          const values = row.split(',')
-          return headers.reduce((obj, header, index) => {
-            obj[header.trim()] = values[index]?.trim()
-            return obj
-          }, {} as any)
-        })
-        records = processImportRecords(rawRecords)
-      } else if (file.name.endsWith('.xlsx')) {
-        // Parse XLSX
-        const workbook = XLSX.read(data, { type: 'binary' })
-        const sheetName = workbook.SheetNames[0]
-        const rawRecords = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName])
-        records = processImportRecords(rawRecords)
+      // Get the Contributions sheet
+      const contributionsSheet = workbook.Sheets['Contributions']
+      if (!contributionsSheet) {
+        throw new Error('Could not find the Contributions sheet in the file')
       }
 
-      if (!records || records.length === 0) {
+      // Convert sheet to JSON
+      const rawRecords = XLSX.utils.sheet_to_json(contributionsSheet)
+      
+      // Process and validate records
+      const processedRecords = rawRecords.map((record: any) => {
+        // Remove any empty rows
+        if (!record.userId && !record.amount) return null
+
+        // Validate required fields
+        const requiredFields = ['userId', 'cooperativeId', 'amount', 'contributionDate', 'paymentMethod', 'status']
+        const missingFields = requiredFields.filter(field => !record[field])
+        if (missingFields.length > 0) {
+          throw new Error(`Missing required fields: ${missingFields.join(', ')}`)
+        }
+
+        // Validate amount
+        const amount = parseFloat(record.amount)
+        if (isNaN(amount) || amount <= 0) {
+          throw new Error(`Invalid amount: ${record.amount}`)
+        }
+
+        // Validate dates
+        const validateDate = (dateStr: string) => {
+          const date = new Date(dateStr)
+          return !isNaN(date.getTime())
+        }
+
+        if (!validateDate(record.contributionDate)) {
+          throw new Error(`Invalid contribution date: ${record.contributionDate}`)
+        }
+
+        if (record.approvedAt && !validateDate(record.approvedAt)) {
+          throw new Error(`Invalid approval date: ${record.approvedAt}`)
+        }
+
+        // Format the record for import
+        return {
+          userId: parseInt(record.userId),
+          cooperativeId: parseInt(record.cooperativeId),
+          amount: amount,
+          contributionDate: new Date(record.contributionDate).toISOString(),
+          paymentMethod: record.paymentMethod,
+          status: record.status,
+          notes: record.notes || '',
+          approvedById: record.approvedById ? parseInt(record.approvedById) : null,
+          approvedAt: record.approvedAt ? new Date(record.approvedAt).toISOString() : null,
+          referenceNumber: record.referenceNumber || '',
+          transactionType: record.transactionType || ''
+        }
+      }).filter(Boolean) // Remove null entries
+
+      if (processedRecords.length === 0) {
         toast({
           variant: "destructive",
-          title: "Import Failed",
-          description: "The file appears to be empty. Please check the file and try again.",
+          title: "No Valid Records",
+          description: "The file does not contain any valid contribution records.",
         })
         return
       }
 
       // Send records to the API
       const response = await axios.post('/api/contributions/import-export', { 
-        records,
+        records: processedRecords,
         mode: 'upsert' // This indicates we want to update existing records and add new ones
       })
       
@@ -299,7 +405,7 @@ export function ContributionImportExport() {
         toast({
           variant: "destructive",
           title: "Import Failed",
-          description: "There was an error importing the data. Please check the file format and try again.",
+          description: error instanceof Error ? error.message : "There was an error importing the data. Please check the file format and try again.",
         })
       }
     } finally {

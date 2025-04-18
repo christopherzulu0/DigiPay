@@ -42,22 +42,91 @@ export async function GET() {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
-    const contributions = await prisma.contribution.findMany({
-      include: {
-        user: {
-          select: {
-            firstName: true,
-            lastName: true,
-            email: true
+    // Fetch all necessary data for the template
+    const [contributions, cooperatives, transactionTypes] = await Promise.all([
+      prisma.contribution.findMany({
+        include: {
+          user: {
+            select: {
+              firstName: true,
+              lastName: true,
+              email: true
+            }
+          },
+          cooperative: {
+            select: {
+              name: true,
+              id: true
+            }
+          },
+          accountTransaction: {
+            select: {
+              referenceNumber: true,
+              transactionType: {
+                select: {
+                  name: true
+                }
+              }
+            }
           }
+        },
+        orderBy: {
+          contributionDate: 'desc'
         }
-      },
-      orderBy: {
-        contributionDate: 'desc'
-      }
-    })
+      }),
+      prisma.cooperative.findMany({
+        select: {
+          id: true,
+          name: true
+        }
+      }),
+      prisma.transactionType.findMany({
+        select: {
+          id: true,
+          name: true
+        }
+      })
+    ])
 
-    return NextResponse.json(contributions)
+    // Format the data for the template
+    const templateData = contributions.map(contribution => ({
+      id: contribution.id,
+      userId: contribution.userId,
+      userName: `${contribution.user.firstName} ${contribution.user.lastName}`,
+      userEmail: contribution.user.email,
+      cooperativeId: contribution.cooperativeId,
+      cooperativeName: contribution.cooperative?.name || '',
+      amount: contribution.amount,
+      contributionDate: contribution.contributionDate,
+      paymentMethod: contribution.paymentMethod,
+      status: contribution.status,
+      notes: contribution.notes || '',
+      approvedById: contribution.approvedById || '',
+      approvedAt: contribution.approvedAt || '',
+      referenceNumber: contribution.accountTransaction.length > 0 
+        ? contribution.accountTransaction[0].referenceNumber 
+        : '',
+      transactionType: contribution.accountTransaction.length > 0 
+        ? contribution.accountTransaction[0].transactionType.name 
+        : ''
+    }))
+
+    // Add metadata for the template
+    const metadata = {
+      cooperatives: cooperatives.map(coop => ({
+        id: coop.id,
+        name: coop.name
+      })),
+      transactionTypes: transactionTypes.map(type => ({
+        id: type.id,
+        name: type.name
+      }))
+    }
+
+    return NextResponse.json({
+      templateData,
+      metadata
+    })
   } catch (error) {
     console.error('Export error:', error)
     return NextResponse.json(
@@ -125,10 +194,23 @@ export async function POST(request: NextRequest) {
               record: { ...record, id: existingContribution.id } 
             })
           } else if (!existingContribution) {
-            // Create new contribution with transaction in a separate transaction scope
-            await prisma.$transaction(async (tx) => {
+            // Create new contribution with transaction in a single transaction
+            const result = await prisma.$transaction(async (tx) => {
               // Create transaction first
-              const transaction = await tx.accountTransaction.create({
+              const transaction = await tx.transaction.create({
+                data: {
+                  id: `TXN${Date.now()}${Math.random().toString(36).substr(2, 9)}`,
+                  referenceNumber: generateReferenceNumber(),
+                  amount: parseFloat(record.amount),
+                  status: record.status || 'PENDING',
+                  type: record.paymentMethod || 'BANK_TRANSFER',
+                  createdAt: record.contributionDate ? new Date(record.contributionDate) : new Date(),
+                  updatedAt: record.contributionDate ? new Date(record.contributionDate) : new Date()
+                }
+              })
+
+              // Create account transaction
+              const accountTransaction = await tx.accountTransaction.create({
                 data: {
                   amount: parseFloat(record.amount),
                   transactionType: {
@@ -138,7 +220,7 @@ export async function POST(request: NextRequest) {
                     }
                   },
                   transactionDate: record.contributionDate ? new Date(record.contributionDate) : new Date(),
-                  referenceNumber: generateReferenceNumber(),
+                  referenceNumber: transaction.referenceNumber,
                   user: {
                     connect: { id: parseInt(record.userId) }
                   }
@@ -156,20 +238,28 @@ export async function POST(request: NextRequest) {
                   paymentMethod: record.paymentMethod || 'BANK_TRANSFER',
                   status: record.status || 'PENDING',
                   notes: record.notes || '',
-                  accountTransaction: {
+                  cooperative: record.cooperativeId ? {
+                    connect: { id: parseInt(record.cooperativeId) }
+                  } : undefined,
+                  transaction: {
                     connect: { id: transaction.id }
+                  },
+                  accountTransaction: {
+                    connect: { id: accountTransaction.id }
                   }
                 }
               })
 
-              results.successful++
-              results.details.push({ 
-                success: true, 
-                record: { ...record, id: contribution.id } 
-              })
+              return { contribution, transaction, accountTransaction }
             }, {
-              timeout: 20000, // 20 second timeout
-              maxWait: 10000 // 10 seconds max wait time
+              timeout: 60000000, // Increase to 60 seconds
+              maxWait: 20000000 // Adjust as needed
+            })
+
+            results.successful++
+            results.details.push({ 
+              success: true, 
+              record: { ...record, id: result.contribution.id } 
             })
           }
         } catch (error) {

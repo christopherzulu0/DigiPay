@@ -28,14 +28,16 @@ import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/comp
 const navigation = [
   { name: "Dashboard", href: "/super-user", icon: Home },
   { name: "Organization", href: "/super-user/organization", icon: Building2 },
-  { name: "Projects", href: "/super-user/projects", icon: Folder },
+  // { name: "Projects", href: "/super-user/projects", icon: Folder },
   { name: "Transactions", href: "/super-user/transactions", icon: Wallet },
   { name: "Payments", href: "/super-user/payments", icon: CreditCard },
   { name: "Commission", href: "/super-user/commission", icon: Percent },
   { name: "Members", href: "/super-user/members", icon: Users2 },
   { name: "Permissions", href: "/super-user/permissions", icon: Shield },
-  { name: "Chat", href: "/super-user/chat", icon: MessagesSquare },
-  { name: "Meetings", href: "/super-user/meetings", icon: Video },
+  { name: "Kyc", href: "/super-user/ManageKyc", icon: MessagesSquare },
+  { name: "Dependants", href: "/super-user/ManageDependants", icon: MessagesSquare },
+  // { name: "Chat", href: "/super-user/chat", icon: MessagesSquare },
+  // { name: "Meetings", href: "/super-user/meetings", icon: Video },
 ]
 
 const bottomNavigation = [

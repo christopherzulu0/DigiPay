@@ -190,9 +190,9 @@ function Loan() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          loanId: selectedLoan,
+      loanId: selectedLoan,
           amount: parseFloat(loanAmount.toString()),
-          purpose,
+      purpose,
           cooperativeId: loanSettings.cooperativeId,
           interestRate: loanSettings.loanInterestRate,
           duration: loanDuration
@@ -270,31 +270,31 @@ function Loan() {
       </p>
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
-          <Label htmlFor="loan-type">Loan Type</Label>
-          <Select
-            value={selectedLoan?.toString() || ''}
-            onValueChange={(value) => setSelectedLoan(parseInt(value))}
-          >
+                  <Label htmlFor="loan-type">Loan Type</Label>
+                  <Select
+                      value={selectedLoan?.toString() || ''}
+                      onValueChange={(value) => setSelectedLoan(parseInt(value))}
+                  >
             <SelectTrigger>
-              <SelectValue placeholder="Select loan type" />
-            </SelectTrigger>
-            <SelectContent>
-              {availableLoans?.map((loan) => (
-                <SelectItem key={loan.id} value={loan.id.toString()}>
+                      <SelectValue placeholder="Select loan type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableLoans?.map((loan) => (
+                          <SelectItem key={loan.id} value={loan.id.toString()}>
                   {loan.name} - Up to K{loan.amount}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+                          </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
         <div>
           <Label htmlFor="amount">Loan Amount</Label>
-          <Input
+                    <Input
             id="amount"
-            type="number"
+                        type="number"
             value={loanAmount.toString()}
-            onChange={(e) => setLoanAmount(Number(e.target.value))}
-            required
+                        onChange={(e) => setLoanAmount(Number(e.target.value))}
+                    required
             min={loanSettings?.minContribution || 0}
             max={totalContributions}
             step="0.01"
@@ -305,14 +305,14 @@ function Loan() {
           <p className="text-sm text-gray-500 mt-1">
             Maximum amount based on your contributions: K{totalContributions.toFixed(2)}
           </p>
-        </div>
+              </div>
         <div>
           <Label htmlFor="loan-duration">Loan Duration (Days)</Label>
           <Select value={loanDuration.toString()} onValueChange={(value) => setLoanDuration(Number(value))}>
             <SelectTrigger>
               <SelectValue placeholder="Select loan duration" />
-            </SelectTrigger>
-            <SelectContent>
+                  </SelectTrigger>
+                  <SelectContent>
               <SelectItem value="7">7 Days</SelectItem>
               <SelectItem value="14">14 Days</SelectItem>
               <SelectItem value="21">21 Days</SelectItem>
@@ -321,9 +321,9 @@ function Loan() {
               <SelectItem value="90">90 Days</SelectItem>
               <SelectItem value="120">120 Days</SelectItem>
               <SelectItem value="180">180 Days</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+                  </SelectContent>
+                </Select>
+              </div>
         <div>
           <Label htmlFor="purpose">Loan Purpose</Label>
           <Select value={purpose} onValueChange={setPurpose} required>
@@ -338,11 +338,11 @@ function Loan() {
               <SelectItem value="other">Other</SelectItem>
             </SelectContent>
           </Select>
-        </div>
+              </div>
         <Button type="submit" disabled={loading}>
           {loading ? "Submitting..." : "Apply for Loan"}
         </Button>
-      </form>
+            </form>
     </div>
   )
 }

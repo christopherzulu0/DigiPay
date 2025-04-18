@@ -70,19 +70,19 @@ export default async function LandingPage() {
   // Redirect based on the user's role
   switch (user.role) {
     case "ADMIN":
-      redirect("/Dashboards/Admin");
+      redirect("/super-user");
       break;
     case "GROUP_ADMIN":
       redirect("/cooperative");
       break;
     case "LOAN_ADMIN":
-      redirect("/Dashboards/LoanApprover");
+      redirect("/Dashboards/Member");
       break;
       case "CONTRIBUTION_ADMIN":
-      redirect("/Dashboards/ContributionAdmin");
+      redirect("/Dashboards/Member");
       break;
       case "KYC_ADMIN":
-      redirect("/Dashboards/KycApprover");
+      redirect("/Dashboards/Member");
       break;
     case "GROUP_MEMBER":
       redirect("/Dashboards/Member");

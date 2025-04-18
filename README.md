@@ -148,6 +148,6 @@ Bank Accounts:
 #Backup & Restore
 AbGOc8lwhYZ2
 
-- pg_dump -Fc -v -h ep-rough-field-a4lz1wat-pooler.us-east-1.aws.neon.tech -U default -d verceldb -f C:\Users\TAZAMA.CO.ZM\Documents\backup.dump
+- pg_dump -Fc -v -h ep-rough-field-a4lz1wat-pooler.us-east-1.aws.neon.tech -U default -d verceldb -f C:\Users\TAZAMA.CO.ZM\Documents\backup1.dump
 
-- pg_restore -v --no-owner --no-acl -d postgresql://neondb_owner:npg_vwLaBg5z0rPO@ep-holy-math-a5hxsgn6-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require C:\Users\TAZAMA.CO.ZM\Documents\backup.dump
+- pg_restore -v --no-owner --no-acl -d postgresql://neondb_owner:npg_vwLaBg5z0rPO@ep-holy-math-a5hxsgn6-pooler.us-east-2.aws.neon.tech/neondb?sslmode=require C:\Users\TAZAMA.CO.ZM\Documents\backup1.dump

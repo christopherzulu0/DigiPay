@@ -1,5 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    webpackMemoryOptimizations: true
+  },
   images: {
     domains: [
       'logos-world.net',
@@ -8,6 +11,19 @@ const nextConfig = {
       's3-ap-southeast-1.amazonaws.com',
       'utfs.io'
     ]
+  },
+  turbopack: {
+    resolveAlias: {
+      underscore: 'lodash',
+      mocha: { browser: 'mocha/browser-entry.js' },
+    },
+  },
+  webpack: (config, { dev }) => {
+    if (!dev) {
+      // Disable cache for production builds
+      config.cache = false
+    }
+    return config
   },
   typescript: {
     // !! WARN !!
