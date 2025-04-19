@@ -829,7 +829,7 @@ export default function DistributedLoans() {
       </div>
 
       {/* Trend Chart */}
-      <Card>
+      {/* <Card>
         <CardHeader className="pb-2">
           <div className="flex items-center justify-between">
             <CardTitle className="text-xl">Financial Trends</CardTitle>
@@ -886,7 +886,7 @@ export default function DistributedLoans() {
             </ResponsiveContainer>
           </div>
         </CardContent>
-      </Card>
+      </Card> */}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         {/* Loan Distribution Card */}

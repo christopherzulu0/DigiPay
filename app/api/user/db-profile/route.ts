@@ -25,7 +25,10 @@ export async function GET() {
                 nrcFrontImage:true,
                 nrcBackImage:true,
                 nrcPdfDocument: true,
+<<<<<<< HEAD
                 role:true,
+=======
+>>>>>>> 373e192686bbd822c493b7e07ed9089a4db422b7
                 // avatar: true,
                 dob: true,
                 gender: true,
