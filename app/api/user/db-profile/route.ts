@@ -22,13 +22,10 @@ export async function GET() {
                 lastName: true,
                 primaryContact: true,
                 residentialAddress: true,
-                nrcFrontImage:true,
-                nrcBackImage:true,
+                nrcFrontImage: true,
+                nrcBackImage: true,
                 nrcPdfDocument: true,
-<<<<<<< HEAD
-                role:true,
-=======
->>>>>>> 373e192686bbd822c493b7e07ed9089a4db422b7
+                role: true,
                 // avatar: true,
                 dob: true,
                 gender: true,
