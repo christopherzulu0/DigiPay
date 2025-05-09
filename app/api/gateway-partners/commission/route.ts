@@ -12,6 +12,8 @@ export async function POST(request: Request) {
       transactionCount,
       transactionVolume,
       calculatedCommission,
+      additionalCommission,
+      totalCommission,
       timePeriod
     } = body;
 
@@ -32,6 +34,8 @@ export async function POST(request: Request) {
         transactionCount,
         transactionVolume,
         calculatedCommission,
+        additionalCommission,
+        totalCommission,
         timePeriod,
         calculatedAt: new Date()
       }

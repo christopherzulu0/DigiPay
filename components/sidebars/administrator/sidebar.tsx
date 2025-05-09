@@ -36,6 +36,7 @@ const navigation = [
   { name: "Permissions", href: "/super-user/permissions", icon: Shield },
   { name: "Kyc", href: "/super-user/ManageKyc", icon: MessagesSquare },
   { name: "Dependants", href: "/super-user/ManageDependants", icon: MessagesSquare },
+  { name: "User Contributions", href: "/super-user/ManageContributions", icon: MessagesSquare },
   // { name: "Chat", href: "/super-user/chat", icon: MessagesSquare },
   // { name: "Meetings", href: "/super-user/meetings", icon: Video },
 ]

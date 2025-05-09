@@ -74,17 +74,44 @@ const [hasPermission, setHasPermission] = useState(false)
   }, [shouldRedirect, router])
 
 
+if (isLoading) {
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
+      <div className="text-center max-w-md p-6 bg-white rounded-lg shadow-md">
+        <h1 className="text-2xl font-bold text-blue-600 mb-4">Checking Permissions...</h1>
+        <div className="flex justify-center mb-6">
+          <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-blue-500"></div>
+        </div>
+        <p className="text-gray-600">
+          Verifying your access privileges for the Administrator Dashboard. This will only take a moment.
+        </p>
+      </div>
+    </div>
+  )
+}
+
 if (!hasPermission) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-4">
-      <div className="text-center max-w-md">
-        <h1 className="text-2xl font-bold text-red-600 mb-4">Access Denied</h1>
-        <p className="text-gray-600 mb-6">
-          You don't have permission to view Administrator dashboard . Please contact your administrator.
+    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-50">
+      <div className="text-center max-w-md p-6 bg-white rounded-lg shadow-md">
+        <h1 className="text-2xl font-bold text-amber-600 mb-4">Permission Required</h1>
+        <p className="text-gray-700 mb-4">
+          The Administrator Dashboard requires special access privileges that are not currently assigned to your account.
         </p>
-        <Button onClick={() => router.push("/Dashboards/Member")}>
-          Return to Dashboard
-        </Button>
+        <p className="text-gray-600 mb-6">
+          This area is reserved for system administrators who manage user permissions, system settings, and other administrative functions.
+        </p>
+        <div className="space-y-4">
+          <p className="text-sm text-gray-500 italic">
+            If you believe you should have access, please contact your system administrator with your username and the specific role you need.
+          </p>
+          <Button 
+            onClick={() => router.push("/Dashboards/Member")}
+            className="w-full"
+          >
+            Go to Member Dashboard
+          </Button>
+        </div>
       </div>
     </div>
   )
@@ -108,5 +135,3 @@ if (!hasPermission) {
     </ThemeProvider>
   )
 }
-
-

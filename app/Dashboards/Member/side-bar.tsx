@@ -47,37 +47,12 @@ interface NavItemProps {
   onNavItemClick?: () => void
 }
 
-const navigation = [
+// Base navigation items that don't require special permissions
+const baseNavigation = [
   { name: "Overview", href: "/Dashboards/Member", icon: Home },
   { name: "My Loans", href: "/Dashboards/Member/Loans", icon: Landmark },
   { name: "Payments", href: "/Dashboards/Member/Payments", icon: CreditCard },
   { name: "Loan Apply", href: "/Dashboards/Member/Apply", icon: FileText },
-  {
-    name: "Group Contributions",
-    icon: ClipboardList,
-    submenu: [
-      { name: "View Contributions ", href: "/Dashboards/Member/GroupContribution", icon: UserCheck },
-      { name: "Contribution History", href: "/Dashboards/Member/GroupContribution/history", icon: DollarSign },
-    ],
-  },
-  {
-    name: "Group Kyc Management",
-    icon: ClipboardList,
-    submenu: [
-      { name: "Kyc Submissions ", href: "/Dashboards/Member/KycGroup", icon: UserCheck },
-      { name: "Reject Kyc", href: "/Dashboards/Member/KycGroup/rejected", icon: DollarSign },
-    ],
-  },
-  {
-    name: "Group Loan Management",
-    icon: ClipboardList,
-    submenu: [
-      { name: "Loans Active ", href: "/Dashboards/Member/LoansList/active", icon: UserCheck },
-      { name: "Loan Disbursements", href: "/Dashboards/Member/LoansList/Disbursements", icon: DollarSign },
-      { name: "Loan History", href: "/Dashboards/Member/LoansList/history", icon: History },
-      { name: "Loan Requests", href: "/Dashboards/Member/LoansList", icon: FileQuestion },
-    ],
-  },
   // { name: "Switch to Admin", href: "/Dashboards/Admin", icon: UserCog },
   { name: "Announcement", href: "/Dashboards/Member/news", icon: Bell },
   { name: "Profile", href: "/Dashboards/Member/Profile", icon: User },
@@ -85,6 +60,36 @@ const navigation = [
   { name: "Kyc", href: "/Dashboards/Member/Kyc", icon: ShieldCheck },
   { name: "Account Details", href: "/Dashboards/Member/Accounts", icon: CircleDollarSign },
 ]
+
+// Permission-based navigation items
+const groupContributionsItem = {
+  name: "Group Contributions",
+  icon: ClipboardList,
+  submenu: [
+    { name: "View Contributions ", href: "/Dashboards/Member/GroupContribution", icon: UserCheck },
+    { name: "Contribution History", href: "/Dashboards/Member/GroupContribution/history", icon: DollarSign },
+  ],
+}
+
+const groupKycItem = {
+  name: "Group Kyc Management",
+  icon: ClipboardList,
+  submenu: [
+    { name: "Kyc Submissions ", href: "/Dashboards/Member/KycGroup", icon: UserCheck },
+    { name: "Reject Kyc", href: "/Dashboards/Member/KycGroup/rejected", icon: DollarSign },
+  ],
+}
+
+const groupLoanItem = {
+  name: "Group Loan Management",
+  icon: ClipboardList,
+  submenu: [
+    { name: "Loans Active ", href: "/Dashboards/Member/LoansList/active", icon: UserCheck },
+    { name: "Loan Disbursements", href: "/Dashboards/Member/LoansList/Disbursements", icon: DollarSign },
+    { name: "Loan History", href: "/Dashboards/Member/LoansList/history", icon: History },
+    { name: "Loan Requests", href: "/Dashboards/Member/LoansList", icon: FileQuestion },
+  ],
+}
 
 const bottomNavigation = [
   { name: "Settings", href: "/settings", icon: Settings },
@@ -103,6 +108,11 @@ export default function Sidebar() {
   const [isInCooperative, setIsInCooperative] = useState<boolean | null>(null)
   const [hasPendingMembership, setHasPendingMembership] = useState<boolean>(false)
   const [expandedSubmenus, setExpandedSubmenus] = useState<Record<string, boolean>>({})
+
+  // Permission states
+  const [hasContributionsPermission, setHasContributionsPermission] = useState(false)
+  const [hasKycPermission, setHasKycPermission] = useState(false)
+  const [hasLoansPermission, setHasLoansPermission] = useState(false)
 
   // Close mobile sidebar when clicking outside
   useEffect(() => {
@@ -177,6 +187,64 @@ export default function Sidebar() {
     fetchUserDetails()
   }, [user])
 
+  // Check permissions for menu items
+  useEffect(() => {
+    const checkPermissions = async () => {
+      if (!user?.id) return
+
+      try {
+        // Check contributions.view permission
+        const contributionsResponse = await fetch("/api/auth/check-permission", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            permission: "contributions.view"
+          })
+        })
+        if (contributionsResponse.ok) {
+          const contributionsData = await contributionsResponse.json()
+          setHasContributionsPermission(contributionsData.hasPermission)
+        }
+
+        // Check kyc.submission permission
+        const kycResponse = await fetch("/api/auth/check-permission", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            permission: "kyc.submission"
+          })
+        })
+        if (kycResponse.ok) {
+          const kycData = await kycResponse.json()
+          setHasKycPermission(kycData.hasPermission)
+        }
+
+        // Check loans.view permission
+        const loansResponse = await fetch("/api/auth/check-permission", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            permission: "loans.view"
+          })
+        })
+        if (loansResponse.ok) {
+          const loansData = await loansResponse.json()
+          setHasLoansPermission(loansData.hasPermission)
+        }
+      } catch (error) {
+        console.error("Error checking permissions:", error)
+      }
+    }
+
+    checkPermissions()
+  }, [user])
+
   if (isLoading || isInCooperative === null || !isInCooperative || hasPendingMembership) {
     return null
   }
@@ -192,6 +260,26 @@ export default function Sidebar() {
     if (window.innerWidth < 1024) {
       setIsMobileOpen(false)
     }
+  }
+
+  // Create dynamic navigation array based on permissions
+  const navigation = [...baseNavigation]
+
+  // Add permission-based items only if user has the required permissions
+  if (hasContributionsPermission) {
+    navigation.splice(4, 0, groupContributionsItem)
+  }
+
+  if (hasKycPermission) {
+    navigation.splice(hasContributionsPermission ? 5 : 4, 0, groupKycItem)
+  }
+
+  if (hasLoansPermission) {
+    navigation.splice(
+      (hasContributionsPermission ? 1 : 0) + (hasKycPermission ? 1 : 0) + 4, 
+      0, 
+      groupLoanItem
+    )
   }
 
   const NavItem = ({ item, isBottom = false, onNavItemClick }: NavItemProps) => {

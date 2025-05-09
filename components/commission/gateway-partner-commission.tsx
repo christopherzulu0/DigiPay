@@ -25,6 +25,8 @@ interface GatewayPartner {
   rate: string
   transactionVolume: number
   calculatedCommission: number
+  additionalCommission?: number
+  totalCommission?: number
   status: string
   description?: string
   contactEmail?: string
@@ -120,7 +122,7 @@ export function GatewayPartnerCommission() {
     apiKey: "",
     secretKey: ""
   })
-  
+
   // Commission calculation state
   const [selectedPartnerId, setSelectedPartnerId] = useState<string | null>(null)
   const [agreementType, setAgreementType] = useState<string>("")
@@ -128,9 +130,15 @@ export function GatewayPartnerCommission() {
   const [transactionCount, setTransactionCount] = useState<number>(0)
   const [transactionVolume, setTransactionVolume] = useState<number>(0)
   const [calculatedCommission, setCalculatedCommission] = useState<number>(0)
-  const [timePeriod, setTimePeriod] = useState<string>("monthly")
+  const [additionalCommission, setAdditionalCommission] = useState<number>(0) // 1% additional commission
+  // Always use monthly time period as per requirement
+  const [timePeriod] = useState<string>("monthly")
   const [startDate, setStartDate] = useState<string>("")
   const [endDate, setEndDate] = useState<string>("")
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => {
+    const today = new Date()
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`
+  })
   const [error, setError] = useState<string | null>(null)
 
   // Get the query client
@@ -211,16 +219,19 @@ export function GatewayPartnerCommission() {
     }
   })
 
-  // Add default date range when component mounts
+  // Add default date range when component mounts or selectedMonth changes
   useEffect(() => {
-    // Set default date range to current month
-    const today = new Date()
-    const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
-    const lastDayOfMonth = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-    
-    setStartDate(firstDayOfMonth.toISOString().split('T')[0])
-    setEndDate(lastDayOfMonth.toISOString().split('T')[0])
-  }, [])
+    // Only set default date range if no dates are already selected
+    if (!startDate || !endDate) {
+      // Set default date range based on selectedMonth (YYYY-MM format)
+      const [year, month] = selectedMonth.split('-').map(num => parseInt(num))
+      const firstDayOfMonth = new Date(year, month - 1, 1) // month is 0-indexed in Date constructor
+      const lastDayOfMonth = new Date(year, month, 0) // Last day of the month
+
+      setStartDate(firstDayOfMonth.toISOString().split('T')[0])
+      setEndDate(lastDayOfMonth.toISOString().split('T')[0])
+    }
+  }, [selectedMonth, startDate, endDate])
 
   // Add a useEffect to log the current state for debugging
   useEffect(() => {
@@ -230,9 +241,11 @@ export function GatewayPartnerCommission() {
       partners,
       transactionCount,
       transactionVolume,
-      calculatedCommission
+      calculatedCommission,
+      additionalCommission,
+      totalCommission: calculatedCommission + additionalCommission
     });
-  }, [selectedPartner, selectedPartnerId, partners, transactionCount, transactionVolume, calculatedCommission]);
+  }, [selectedPartner, selectedPartnerId, partners, transactionCount, transactionVolume, calculatedCommission, additionalCommission]);
 
   // Mutation for calculating commission
   const calculateCommissionMutation = useMutation({
@@ -244,18 +257,18 @@ export function GatewayPartnerCommission() {
     }) => {
       setIsCalculating(true);
       setError(null);
-      
+
       // Format dates for API request
       const formattedStartDate = new Date(startDate).toISOString();
       const formattedEndDate = new Date(endDate).toISOString();
-      
+
       console.log('Fetching transaction data with params:', {
         partnerId,
         startDate: formattedStartDate,
         endDate: formattedEndDate,
         timePeriod
       });
-      
+
       // Make API request to get transactions
       const response = await axios.get(`/api/gateway-partners/calculate`, {
         params: {
@@ -265,12 +278,12 @@ export function GatewayPartnerCommission() {
           timePeriod
         }
       });
-      
+
       return response.data;
     },
     onSuccess: (data) => {
       console.log('Transaction data response:', data);
-      
+
       // Update state with the response data
       const { 
         agreementType, 
@@ -279,14 +292,19 @@ export function GatewayPartnerCommission() {
         transactionVolume, 
         calculatedCommission 
       } = data;
-      
+
       // Update the calculator state
       setAgreementType(agreementType);
       setRate(rate);
       setTransactionCount(transactionCount);
       setTransactionVolume(transactionVolume);
       setCalculatedCommission(calculatedCommission);
-      
+
+      // Calculate additional 1% commission directly from transaction volume
+      // This applies the 1% to the same transaction volume as the main commission
+      const additionalCommissionAmount = transactionVolume * 0.01;
+      setAdditionalCommission(additionalCommissionAmount);
+
       // Update the partners array with the new data
       queryClient.setQueryData(['gatewayPartners'], (oldData: GatewayPartner[] | undefined) => {
         if (!oldData) return [];
@@ -295,12 +313,14 @@ export function GatewayPartnerCommission() {
             ? { 
                 ...partner, 
                 transactionVolume, 
-                calculatedCommission 
+                calculatedCommission,
+                additionalCommission: additionalCommissionAmount,
+                totalCommission: calculatedCommission + additionalCommissionAmount
               } 
             : partner
         );
       });
-      
+
       toast({
         title: "Commission Calculated",
         description: `Commission calculated successfully for ${selectedPartner} from ${new Date(startDate).toLocaleDateString()} to ${new Date(endDate).toLocaleDateString()}.`,
@@ -324,9 +344,9 @@ export function GatewayPartnerCommission() {
   const saveCalculationMutation = useMutation({
     mutationFn: async () => {
       if (!selectedPartnerId || !selectedPartner) return null;
-      
+
       setIsSaving(true);
-      
+
       // Prepare data for saving
       const calculationData = {
         partnerId: selectedPartnerId,
@@ -336,22 +356,24 @@ export function GatewayPartnerCommission() {
         transactionCount,
         transactionVolume,
         calculatedCommission,
+        additionalCommission,
+        totalCommission: calculatedCommission + additionalCommission,
         timePeriod
       };
-      
+
       // Save to database
       const response = await axios.post('/api/gateway-partners/commission', calculationData);
       return response.data;
     },
     onSuccess: (data) => {
       if (!data) return;
-      
+
       // Update the saved calculations query
       queryClient.setQueryData(['savedCalculations'], (oldData: any[] | undefined) => {
         if (!oldData) return [data];
         return [data, ...oldData];
       });
-      
+
       toast({
         title: "Calculation Saved",
         description: `Commission calculation for ${selectedPartner} has been saved to the database.`,
@@ -377,20 +399,20 @@ export function GatewayPartnerCommission() {
       if (!partnerData.name || !partnerData.rate) {
         throw new Error("Name and rate are required fields.");
       }
-      
+
       // Send request to API
       const response = await axios.post('/api/gateway-partners', partnerData);
       return response.data;
     },
     onSuccess: (data) => {
       console.log("Partner added successfully:", data);
-      
+
       // Update the partners query
       queryClient.setQueryData(['gatewayPartners'], (oldData: GatewayPartner[] | undefined) => {
         if (!oldData) return [data];
         return [...oldData, data];
       });
-      
+
       // Reset form
       setNewPartner({
         name: "",
@@ -405,10 +427,10 @@ export function GatewayPartnerCommission() {
         apiKey: "",
         secretKey: ""
       });
-      
+
       // Close dialog
       setIsAddPartnerOpen(false);
-      
+
       toast({
         title: "Partner Added",
         description: `${data.name} has been added successfully.`,
@@ -427,93 +449,83 @@ export function GatewayPartnerCommission() {
   const handlePartnerSelect = (partnerName: string) => {
     console.log('Selecting partner:', partnerName);
     setSelectedPartner(partnerName);
-    
+
     // Find the partner ID from the name
     const partner = partners.find(p => p.name === partnerName);
     console.log('Found partner:', partner);
-    
+
     if (partner) {
       setSelectedPartnerId(partner.id);
       // Set the agreement type and rate from the selected partner
       setAgreementType(partner.agreementType);
       setRate(partner.rate);
-      
+
       // Reset transaction data for the new partner
       setTransactionCount(0);
       setTransactionVolume(0);
       setCalculatedCommission(0);
-      
-      // Ensure we have valid dates before fetching
-      if (startDate && endDate) {
-        // Fetch transaction data for this partner
-        calculateCommissionMutation.mutate({
-          partnerId: partner.id,
-          startDate,
-          endDate,
-          timePeriod
-        });
-      } else {
-        toast({
-          title: "Date Range Required",
-          description: "Please select a date range before calculating commission.",
-          variant: "destructive"
-        });
+      setAdditionalCommission(0);
+
+      // Check if we have manually selected dates
+      let useStartDate = startDate;
+      let useEndDate = endDate;
+
+      // If no dates are selected, use the selected month's date range
+      if (!startDate || !endDate) {
+        const [year, month] = selectedMonth.split('-').map(num => parseInt(num));
+        const firstDayOfMonth = new Date(year, month - 1, 1);
+        const lastDayOfMonth = new Date(year, month, 0);
+
+        useStartDate = firstDayOfMonth.toISOString().split('T')[0];
+        useEndDate = lastDayOfMonth.toISOString().split('T')[0];
+
+        setStartDate(useStartDate);
+        setEndDate(useEndDate);
       }
+
+      // Fetch transaction data for this partner with the date range
+      calculateCommissionMutation.mutate({
+        partnerId: partner.id,
+        startDate: useStartDate,
+        endDate: useEndDate,
+        timePeriod: "monthly"
+      });
     }
   };
 
-  const handleDateRangeChange = (period: string) => {
-    setTimePeriod(period)
-    
-    // Set date range based on period
-    const today = new Date()
-    let start = new Date()
-    let end = new Date()
-    
-    switch (period) {
-      case 'daily':
-        start = today
-        end = today
-        break
-      case 'weekly':
-        start = new Date(today.setDate(today.getDate() - 7))
-        end = new Date()
-        break
-      case 'monthly':
-        start = new Date(today.getFullYear(), today.getMonth(), 1)
-        end = new Date(today.getFullYear(), today.getMonth() + 1, 0)
-        break
-      case 'quarterly':
-        const quarter = Math.floor(today.getMonth() / 3)
-        start = new Date(today.getFullYear(), quarter * 3, 1)
-        end = new Date(today.getFullYear(), (quarter + 1) * 3, 0)
-        break
-      case 'yearly':
-        start = new Date(today.getFullYear(), 0, 1)
-        end = new Date(today.getFullYear(), 11, 31)
-        break
-    }
-    
-    setStartDate(start.toISOString().split('T')[0])
-    setEndDate(end.toISOString().split('T')[0])
-    
-    // If a partner is selected, recalculate with new date range
-    if (selectedPartnerId) {
-      calculateCommissionMutation.mutate({
-        partnerId: selectedPartnerId,
-        startDate: start.toISOString().split('T')[0],
-        endDate: end.toISOString().split('T')[0],
-        timePeriod: period
-      });
+  // Function to update date range based on selected month
+  // updateDates parameter controls whether to automatically update the date range
+  const handleMonthChange = (newMonth: string, updateDates = true) => {
+    // For monthly, use the selectedMonth value
+    // This allows selecting a specific month in a year
+    const [year, month] = newMonth.split('-').map(num => parseInt(num))
+
+    // Only update dates if updateDates is true
+    if (updateDates) {
+      const start = new Date(year, month - 1, 1) // month is 0-indexed in Date constructor
+      const end = new Date(year, month, 0) // Last day of the month
+
+      setStartDate(start.toISOString().split('T')[0])
+      setEndDate(end.toISOString().split('T')[0])
+
+      // If a partner is selected, recalculate with new date range
+      if (selectedPartnerId) {
+        calculateCommissionMutation.mutate({
+          partnerId: selectedPartnerId,
+          startDate: start.toISOString().split('T')[0],
+          endDate: end.toISOString().split('T')[0],
+          timePeriod: "monthly"
+        });
+      }
     }
   }
 
-  // Add a function to manually trigger calculation for a specific partner
+  // Function to calculate for a specific partner
   const handleCalculateForPartner = (partnerId: string, partnerName: string) => {
     console.log('Calculating for partner:', partnerName, partnerId);
     setSelectedPartner(partnerName);
     setSelectedPartnerId(partnerId);
-    
+
     // Find the partner
     const partner = partners.find(p => p.id === partnerId);
     if (partner) {
@@ -521,28 +533,37 @@ export function GatewayPartnerCommission() {
       // Set the agreement type and rate from the selected partner
       setAgreementType(partner.agreementType);
       setRate(partner.rate);
-      
+
       // Reset transaction data for the new partner
       setTransactionCount(0);
       setTransactionVolume(0);
       setCalculatedCommission(0);
-      
-      // Ensure we have valid dates before fetching
-      if (startDate && endDate) {
-        // Fetch transaction data for this partner
-        calculateCommissionMutation.mutate({
-          partnerId,
-          startDate,
-          endDate,
-          timePeriod
-        });
-      } else {
-        toast({
-          title: "Date Range Required",
-          description: "Please select a date range before calculating commission.",
-          variant: "destructive"
-        });
+      setAdditionalCommission(0);
+
+      // Check if we have manually selected dates
+      let useStartDate = startDate;
+      let useEndDate = endDate;
+
+      // If no dates are selected, use the selected month's date range
+      if (!startDate || !endDate) {
+        const [year, month] = selectedMonth.split('-').map(num => parseInt(num));
+        const firstDayOfMonth = new Date(year, month - 1, 1);
+        const lastDayOfMonth = new Date(year, month, 0);
+
+        useStartDate = firstDayOfMonth.toISOString().split('T')[0];
+        useEndDate = lastDayOfMonth.toISOString().split('T')[0];
+
+        setStartDate(useStartDate);
+        setEndDate(useEndDate);
       }
+
+      // Fetch transaction data for this partner with the date range
+      calculateCommissionMutation.mutate({
+        partnerId,
+        startDate: useStartDate,
+        endDate: useEndDate,
+        timePeriod: "monthly"
+      });
     }
   };
 
@@ -634,7 +655,7 @@ export function GatewayPartnerCommission() {
                       </Select>
                     </div>
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="rate">Rate *</Label>
@@ -657,7 +678,7 @@ export function GatewayPartnerCommission() {
                       </div>
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="description">Description</Label>
                     <Textarea 
@@ -690,7 +711,7 @@ export function GatewayPartnerCommission() {
                       />
                     </div>
                   </div>
-                  
+
                   <div className="space-y-2">
                     <Label htmlFor="website">Website</Label>
                     <Input 
@@ -700,7 +721,7 @@ export function GatewayPartnerCommission() {
                       placeholder="https://example.com"
                     />
                   </div>
-                  
+
                   <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label htmlFor="api-key">API Key</Label>
@@ -751,7 +772,9 @@ export function GatewayPartnerCommission() {
                   <TableHead>Agreement Type</TableHead>
                   <TableHead>Rate</TableHead>
                   <TableHead>Transaction Volume</TableHead>
-                  <TableHead>Calculated Commission</TableHead>
+                  <TableHead>Commission</TableHead>
+                  <TableHead>1% Additional</TableHead>
+                  <TableHead>Total Commission</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -764,6 +787,8 @@ export function GatewayPartnerCommission() {
                     <TableCell>{partner.rate}</TableCell>
                     <TableCell>{formatCurrency(partner.transactionVolume)}</TableCell>
                     <TableCell>{formatCurrency(partner.calculatedCommission)}</TableCell>
+                    <TableCell>{formatCurrency(partner.additionalCommission || 0)}</TableCell>
+                    <TableCell>{formatCurrency((partner.totalCommission || partner.calculatedCommission))}</TableCell>
                     <TableCell>
                       <span
                         className={`px-2 py-1 rounded-full text-xs ${
@@ -792,7 +817,12 @@ export function GatewayPartnerCommission() {
       {selectedPartner && (
         <Card>
           <CardHeader>
-            <CardTitle>Commission Calculator - {selectedPartner}</CardTitle>
+            <CardTitle>
+              Commission Calculator - {selectedPartner}
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                (Calculating for {new Date(selectedMonth + "-01").toLocaleDateString(undefined, { month: 'long', year: 'numeric' })})
+              </span>
+            </CardTitle>
             <CardDescription>Calculate commission based on transaction volume and agreement terms</CardDescription>
           </CardHeader>
           <CardContent>
@@ -817,18 +847,29 @@ export function GatewayPartnerCommission() {
               <div className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="time-period">Time Period</Label>
-                  <Select value={timePeriod} onValueChange={handleDateRangeChange}>
-                    <SelectTrigger id="time-period">
-                      <SelectValue placeholder="Select time period" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="daily">Daily</SelectItem>
-                      <SelectItem value="weekly">Weekly</SelectItem>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="quarterly">Quarterly</SelectItem>
-                      <SelectItem value="yearly">Yearly</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <div className="flex items-center h-10 px-4 border rounded-md bg-background text-sm">
+                    Monthly
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Commission is calculated monthly for the selected month
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="month-selector">Select Month</Label>
+                  <Input 
+                    id="month-selector" 
+                    type="month" 
+                    value={selectedMonth}
+                    onChange={(e) => {
+                      setSelectedMonth(e.target.value);
+                      // Call handleMonthChange to update date range and recalculate
+                      // Pass false to not override manually selected dates
+                      if (e.target.value) {
+                        handleMonthChange(e.target.value, false);
+                      }
+                    }}
+                  />
                 </div>
 
                 <div className="space-y-2">
@@ -837,7 +878,37 @@ export function GatewayPartnerCommission() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="start-date">Start Date</Label>
+                  <div className="flex justify-between items-center">
+                    <Label htmlFor="start-date">Start Date</Label>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => {
+                        // Reset date range to the selected month
+                        const [year, month] = selectedMonth.split('-').map(num => parseInt(num));
+                        const firstDayOfMonth = new Date(year, month - 1, 1);
+                        const lastDayOfMonth = new Date(year, month, 0);
+
+                        const newStartDate = firstDayOfMonth.toISOString().split('T')[0];
+                        const newEndDate = lastDayOfMonth.toISOString().split('T')[0];
+
+                        setStartDate(newStartDate);
+                        setEndDate(newEndDate);
+
+                        // Recalculate if a partner is selected
+                        if (selectedPartnerId) {
+                          calculateCommissionMutation.mutate({
+                            partnerId: selectedPartnerId,
+                            startDate: newStartDate,
+                            endDate: newEndDate,
+                            timePeriod: "monthly"
+                          });
+                        }
+                      }}
+                    >
+                      Reset to Month
+                    </Button>
+                  </div>
                   <Input 
                     id="start-date" 
                     type="date" 
@@ -849,7 +920,7 @@ export function GatewayPartnerCommission() {
                           partnerId: selectedPartnerId,
                           startDate: e.target.value,
                           endDate,
-                          timePeriod
+                          timePeriod: "monthly"
                         });
                       }
                     }}
@@ -869,7 +940,7 @@ export function GatewayPartnerCommission() {
                           partnerId: selectedPartnerId,
                           startDate,
                           endDate: e.target.value,
-                          timePeriod
+                          timePeriod: "monthly"
                         });
                       }
                     }}
@@ -878,46 +949,77 @@ export function GatewayPartnerCommission() {
               </div>
             </div>
           </CardContent>
-          <CardFooter className="flex justify-between">
-            <div className="text-2xl font-bold">
-              Calculated Commission: <span className="text-primary">{formatCurrency(calculatedCommission)}</span>
-            </div>
-            <div className="space-x-2">
-              <Button variant="outline" onClick={() => setSelectedPartner(null)}>
-                Cancel
-              </Button>
-              <Button 
-                onClick={() => selectedPartnerId && calculateCommissionMutation.mutate({
-                  partnerId: selectedPartnerId,
-                  startDate,
-                  endDate,
-                  timePeriod
-                })}
-                disabled={isCalculating}
-                className="mr-2"
-              >
-                {isCalculating ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Calculating...
-                  </>
-                ) : (
-                  "Recalculate"
-                )}
-              </Button>
-              <Button 
-                onClick={handleSaveCalculation}
-                disabled={isCalculating || isSaving || calculatedCommission === 0}
-              >
-                {isSaving ? (
-                  <>
-                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                    Saving...
-                  </>
-                ) : (
-                  "Save Calculation"
-                )}
-              </Button>
+          <CardFooter className="flex flex-col gap-4">
+            <div className="flex justify-between w-full">
+              <div className="space-y-2">
+                <div className="text-2xl font-bold">
+                  Calculated Commission: <span className="text-primary">{formatCurrency(calculatedCommission)}</span>
+                </div>
+                <div className="text-lg">
+                  Additional 1% Commission: <span className="text-emerald-600">{formatCurrency(additionalCommission)}</span>
+                </div>
+                <div className="text-xl font-bold">
+                  Total Commission: <span className="text-indigo-600">{formatCurrency(calculatedCommission + additionalCommission)}</span>
+                </div>
+              </div>
+              <div className="space-x-2">
+                <Button variant="outline" onClick={() => setSelectedPartner(null)}>
+                  Cancel
+                </Button>
+                <Button 
+                  onClick={() => {
+                    if (selectedPartnerId) {
+                      // Check if we have manually selected dates
+                      let useStartDate = startDate;
+                      let useEndDate = endDate;
+
+                      // If no dates are selected, use the selected month's date range
+                      if (!startDate || !endDate) {
+                        const [year, month] = selectedMonth.split('-').map(num => parseInt(num));
+                        const firstDayOfMonth = new Date(year, month - 1, 1);
+                        const lastDayOfMonth = new Date(year, month, 0);
+
+                        useStartDate = firstDayOfMonth.toISOString().split('T')[0];
+                        useEndDate = lastDayOfMonth.toISOString().split('T')[0];
+
+                        setStartDate(useStartDate);
+                        setEndDate(useEndDate);
+                      }
+
+                      calculateCommissionMutation.mutate({
+                        partnerId: selectedPartnerId,
+                        startDate: useStartDate,
+                        endDate: useEndDate,
+                        timePeriod: "monthly"
+                      });
+                    }
+                  }}
+                  disabled={isCalculating}
+                  className="mr-2"
+                >
+                  {isCalculating ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      Calculating...
+                    </>
+                  ) : (
+                    "Recalculate"
+                  )}
+                </Button>
+                <Button 
+                  onClick={handleSaveCalculation}
+                  disabled={isCalculating || isSaving || calculatedCommission === 0}
+                >
+                  {isSaving ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      Saving...
+                    </>
+                  ) : (
+                    "Save Calculation"
+                  )}
+                </Button>
+              </div>
             </div>
           </CardFooter>
         </Card>
@@ -938,6 +1040,8 @@ export function GatewayPartnerCommission() {
                   <TableHead>Transaction Count</TableHead>
                   <TableHead>Transaction Volume</TableHead>
                   <TableHead>Commission</TableHead>
+                  <TableHead>1% Additional</TableHead>
+                  <TableHead>Total Commission</TableHead>
                   <TableHead>Calculated On</TableHead>
                 </TableRow>
               </TableHeader>
@@ -947,10 +1051,15 @@ export function GatewayPartnerCommission() {
                     <TableCell className="font-medium">{calc.partnerName}</TableCell>
                     <TableCell>
                       {format(new Date(calc.startDate), 'MMM d, yyyy')} - {format(new Date(calc.endDate), 'MMM d, yyyy')}
+                      <span className="block text-xs text-muted-foreground">
+                        {format(new Date(calc.startDate), 'MMMM yyyy')}
+                      </span>
                     </TableCell>
                     <TableCell>{calc.transactionCount}</TableCell>
                     <TableCell>{formatCurrency(calc.transactionVolume)}</TableCell>
                     <TableCell>{formatCurrency(calc.calculatedCommission)}</TableCell>
+                    <TableCell>{formatCurrency(calc.additionalCommission || calc.transactionVolume * 0.01)}</TableCell>
+                    <TableCell>{formatCurrency(calc.totalCommission || (calc.calculatedCommission + (calc.additionalCommission || calc.transactionVolume * 0.01)))}</TableCell>
                     <TableCell>{format(new Date(calc.calculatedAt), 'MMM d, yyyy HH:mm')}</TableCell>
                   </TableRow>
                 ))}
@@ -962,4 +1071,3 @@ export function GatewayPartnerCommission() {
     </div>
   )
 }
-
